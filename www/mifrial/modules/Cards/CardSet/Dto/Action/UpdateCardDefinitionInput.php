@@ -20,6 +20,11 @@ final class UpdateCardDefinitionInput implements IActionInput
      * @param string $name Название.
      * @param mixed $fields JSON-объект полей.
      * @param int|null $imageId Файл картинки или null.
+     * @param mixed $imageDisplay Параметры показа картинки.
+     * @param mixed $startingCards Стартовые карты комплекта.
+     * @param mixed $startingCounters Стартовые жетоны.
+     * @param mixed $requiredCards Требуемые карты.
+     * @param mixed $deckable Доступность в конструкторе колоды.
      *
      * @return void
      */
@@ -30,6 +35,11 @@ final class UpdateCardDefinitionInput implements IActionInput
         public readonly string $name,
         public readonly mixed $fields,
         public readonly ?int $imageId,
+        public readonly mixed $imageDisplay = null,
+        public readonly mixed $startingCards = null,
+        public readonly mixed $startingCounters = null,
+        public readonly mixed $requiredCards = null,
+        public readonly mixed $deckable = null,
     ) {
     }
 }

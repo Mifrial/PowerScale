@@ -607,4 +607,160 @@ final class CardTableHttpMysqlTest extends CardTableHttpTestCase
         self::assertSame(3, $duelZones[$duelTable['seats'][0]['id'] . '|hand']['count']);
         self::assertSame(1, $duelZones[$duelTable['seats'][0]['id'] . '|deck']['count']);
     }
+
+    /**
+     * Секции колоды материализуют героя, комплект, жетоны и библиотеку; черновик не допускается.
+     *
+     * @return void
+     */
+    public function testDeckSectionsStartingBundleCountersAndDraftRejection(): void
+    {
+        $this->seedManifests();
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $dki = $this->cardManifests()->getByCode('dki');
+        $manifest = $dki->getManifest()->toArray();
+        foreach ($manifest['modes'][0]['zones'] as $index => $zone) {
+            if ($zone['code'] === 'hero') {
+                $manifest['modes'][0]['zones'][$index]['starting'] = ['source' => 'none'];
+            }
+        }
+        $manifest['modes'][0]['deck'] = [
+            'uniqueField' => 'unique',
+            'sections' => [
+                [
+                    'code' => 'hero',
+                    'title' => 'Герой',
+                    'min' => 1,
+                    'max' => 1,
+                    'cardTypes' => ['hero'],
+                    'excludeCardTypes' => [],
+                    'fieldFilters' => [],
+                    'maxCopies' => 1,
+                    'targetZone' => 'battlefield',
+                    'shuffle' => false,
+                    'faceUp' => null,
+                ],
+                [
+                    'code' => 'library',
+                    'title' => 'Библиотека',
+                    'min' => 1,
+                    'max' => 10,
+                    'cardTypes' => ['wall'],
+                    'excludeCardTypes' => [],
+                    'fieldFilters' => [],
+                    'maxCopies' => 10,
+                    'targetZone' => 'deck',
+                    'shuffle' => true,
+                    'faceUp' => null,
+                ],
+            ],
+        ];
+        $this->admin()->update($dki->getId(), $manifest);
+
+        $this->setCardsActor($alice);
+        $setId = $this->dispatch('cardSet.create', ['ruleset' => 'dki', 'name' => 'DKI Instant'])['data']['id'];
+        $wall = $this->dispatch('card.create', [
+            'setId' => $setId,
+            'form' => 'typed',
+            'types' => ['wall'],
+            'name' => 'Гора Плоти',
+            'fields' => new JsonObject([
+                'wall' => 1,
+                'description' => '<p>Некроконструкт</p>',
+                'unique' => false,
+            ]),
+            'imageId' => null,
+            'startingCounters' => [new JsonObject(['type' => '+1/+1', 'count' => 1])],
+            'deckable' => true,
+        ]);
+        self::assertTrue($wall['success'], json_encode($wall, JSON_UNESCAPED_UNICODE) ?: '');
+        $wallId = $wall['data']['id'];
+        $hero = $this->dispatch('card.create', [
+            'setId' => $setId,
+            'form' => 'typed',
+            'types' => ['hero'],
+            'name' => 'Некромант',
+            'fields' => new JsonObject([
+                'hp' => 20,
+                'attack_base' => 1,
+                'mana_max' => 2,
+                'leadership_max' => 2,
+                'abilities' => '<p>Умения</p>',
+                'xp' => '<p>Опыт</p>',
+            ]),
+            'imageId' => null,
+            'startingCards' => [new JsonObject(['definitionId' => $wallId, 'count' => 1])],
+            'startingCounters' => [new JsonObject(['type' => 'shield', 'count' => 1])],
+            'deckable' => true,
+        ]);
+        self::assertTrue($hero['success'], json_encode($hero, JSON_UNESCAPED_UNICODE) ?: '');
+        $heroId = $hero['data']['id'];
+
+        $deckId = $this->dispatch('cardDeck.create', [
+            'ruleset' => 'dki', 'mode' => 'commander', 'name' => 'Колода Некроманта',
+        ])['data']['id'];
+        $entries = $this->dispatch('cardDeck.updateEntries', [
+            'id' => $deckId,
+            'entries' => [
+                ['definitionId' => $heroId, 'count' => 1, 'sectionCode' => 'hero'],
+                ['definitionId' => $wallId, 'count' => 6, 'sectionCode' => 'library'],
+            ],
+        ]);
+        self::assertTrue($entries['success'], json_encode($entries, JSON_UNESCAPED_UNICODE) ?: '');
+        self::assertSame('hero', $entries['data']['entries'][0]['sectionCode'] ?? null);
+
+        $draftDeckId = $this->dispatch('cardDeck.create', [
+            'ruleset' => 'dki', 'mode' => 'commander', 'name' => 'Черновик',
+        ])['data']['id'];
+        $draft = $this->dispatch('cardDeck.updateEntries', [
+            'id' => $draftDeckId,
+            'entries' => [['definitionId' => $heroId, 'count' => 1, 'sectionCode' => 'hero']],
+        ]);
+        self::assertTrue($draft['success'], json_encode($draft, JSON_UNESCAPED_UNICODE) ?: '');
+
+        $created = $this->dispatch('cardTable.create', [
+            'ruleset' => 'dki',
+            'mode' => 'commander',
+            'name' => 'Instant стол',
+            'seats' => [new JsonObject([]), ['reservedUserId' => $bob]],
+        ]);
+        self::assertTrue($created['success'], json_encode($created, JSON_UNESCAPED_UNICODE) ?: '');
+        $tableId = $created['data']['table']['id'];
+        $seat1 = $created['data']['seats'][0]['id'];
+        $seat2 = $created['data']['seats'][1]['id'];
+        $this->setCardsActor($bob);
+        $this->dispatch('cardTable.join', ['id' => $tableId, 'seatId' => $seat2, 'expectedVersion' => 1]);
+        $draftReject = $this->dispatch('cardTable.setSeatDeck', [
+            'id' => $tableId, 'seatId' => $seat2, 'deckId' => $draftDeckId, 'expectedVersion' => 2,
+        ]);
+        self::assertSame('CARD_INVALID', $draftReject['error']['code'] ?? null);
+        self::assertSame('deckId', $draftReject['error']['details']['field'] ?? null);
+        $this->dispatch('cardTable.setSeatDeck', [
+            'id' => $tableId, 'seatId' => $seat2, 'deckId' => $deckId, 'expectedVersion' => 2,
+        ]);
+        $this->setCardsActor($alice);
+        $this->dispatch('cardTable.setSeatDeck', [
+            'id' => $tableId, 'seatId' => $seat1, 'deckId' => $deckId, 'expectedVersion' => 3,
+        ]);
+        $started = $this->dispatch('cardTable.start', ['id' => $tableId, 'expectedVersion' => 4]);
+        self::assertTrue($started['success'], json_encode($started, JSON_UNESCAPED_UNICODE) ?: '');
+        $zones = [];
+        foreach ($started['data']['zones'] as $zone) {
+            $zones[$zone['seatId'] . '|' . $zone['code']] = $zone;
+        }
+        $battlefield = $zones[$seat1 . '|battlefield'];
+        self::assertSame(2, $battlefield['count']);
+        $heroCard = $battlefield['cards'][0];
+        $bundleCard = $battlefield['cards'][1];
+        self::assertSame($heroId, $heroCard['definitionId']);
+        self::assertSame([['type' => 'shield', 'count' => 1]], $heroCard['counters']);
+        self::assertSame($wallId, $bundleCard['definitionId']);
+        self::assertSame([['type' => '+1/+1', 'count' => 1]], $bundleCard['counters']);
+        self::assertSame(4, $zones[$seat1 . '|hand']['count']);
+        self::assertSame(2, $zones[$seat1 . '|deck']['count']);
+        foreach ($zones[$seat1 . '|hand']['cards'] as $card) {
+            self::assertSame([], $card['counters']);
+        }
+    }
 }

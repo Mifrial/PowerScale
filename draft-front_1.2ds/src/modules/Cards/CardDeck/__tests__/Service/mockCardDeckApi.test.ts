@@ -53,6 +53,7 @@ describe('mockCardDeckApi', () => {
       'deckId',
       'definitionId',
       'count',
+      'sectionCode',
       'definition',
       'setName',
       'setActive',
@@ -324,6 +325,167 @@ describe('mockCardDeckApi', () => {
       code: 'CARD_INVALID',
       details: { field: 'mode' },
     });
+  });
+
+  it('кандидаты секции: фильтр до пагинации, наборы, тиры, требования и deckable', async () => {
+    const initial = await mockCardDeckApi.findCandidates({
+      ruleset: 'dki',
+      mode: 'instant',
+      sectionCode: 'hero',
+    });
+    expect(initial.total).toBe(1);
+    expect(initial.items[0]?.id).toBe(1);
+
+    const secondSet = await mockCardSetApi.createSet({ ruleset: 'dki', name: 'DKI 2' });
+    for (let index = 0; index < 12; index++) {
+      await mockCardSetApi.createCard({
+        setId: secondSet.id,
+        form: 'typed',
+        types: ['artifact'],
+        name: `Заполнитель ${index}`,
+        fields: { mana_cost: '1', description: '<p>шум</p>' },
+        imageId: null,
+      });
+    }
+    const secondHero = await mockCardSetApi.createCard({
+      setId: secondSet.id,
+      form: 'typed',
+      types: ['hero'],
+      name: 'Фея',
+      fields: heroFields,
+      imageId: null,
+    });
+    const talent1 = await mockCardSetApi.createCard({
+      setId: secondSet.id,
+      form: 'typed',
+      types: ['talent'],
+      name: 'Талант I',
+      fields: { tier: 1, bonus: 'б', effect: '<p>э</p>', xp: '<p>0</p>' },
+      imageId: null,
+    });
+    const talent2 = await mockCardSetApi.createCard({
+      setId: secondSet.id,
+      form: 'typed',
+      types: ['talent'],
+      name: 'Талант II',
+      fields: { tier: 2, bonus: 'б', effect: '<p>э</p>', xp: '<p>0</p>' },
+      imageId: null,
+    });
+    await mockCardSetApi.createCard({
+      setId: secondSet.id,
+      form: 'typed',
+      types: ['artifact'],
+      name: 'Скрытый',
+      fields: { mana_cost: '1', description: '<p>скрыт</p>' },
+      imageId: null,
+      deckable: false,
+    });
+    const dependent = await mockCardSetApi.createCard({
+      setId: secondSet.id,
+      form: 'typed',
+      types: ['artifact'],
+      name: 'Требующий',
+      fields: { mana_cost: '1', description: '<p>нужен герой</p>' },
+      imageId: null,
+      requiredCards: [secondHero.id],
+    });
+
+    const paged = await mockCardDeckApi.findCandidates({
+      ruleset: 'dki',
+      mode: 'instant',
+      sectionCode: 'hero',
+      limit: 1,
+      offset: 1,
+    });
+    expect(paged.total).toBe(2);
+    expect(paged.items).toHaveLength(1);
+    expect(paged.items[0]?.id).toBe(secondHero.id);
+
+    expect(
+      (await mockCardDeckApi.findCandidates({ ruleset: 'dki', mode: 'instant', sectionCode: 'hero', q: 'фЕя' }))
+        .items[0]?.id,
+    ).toBe(secondHero.id);
+    expect(
+      (
+        await mockCardDeckApi.findCandidates({
+          ruleset: 'dki',
+          mode: 'instant',
+          sectionCode: 'hero',
+          setId: secondSet.id,
+        })
+      ).total,
+    ).toBe(1);
+
+    const tierOne = await mockCardDeckApi.findCandidates({
+      ruleset: 'dki',
+      mode: 'instant',
+      sectionCode: 'talents1',
+    });
+    expect(tierOne.total).toBe(1);
+    expect(tierOne.items[0]?.id).toBe(talent1.id);
+    const tierTwo = await mockCardDeckApi.findCandidates({
+      ruleset: 'dki',
+      mode: 'instant',
+      sectionCode: 'talents2',
+    });
+    expect(tierTwo.total).toBe(1);
+    expect(tierTwo.items[0]?.id).toBe(talent2.id);
+
+    expect(
+      (
+        await mockCardDeckApi.findCandidates({
+          ruleset: 'dki',
+          mode: 'instant',
+          sectionCode: 'library',
+          q: 'скрытый',
+        })
+      ).total,
+    ).toBe(0);
+    expect(
+      (
+        await mockCardDeckApi.findCandidates({
+          ruleset: 'dki',
+          mode: 'instant',
+          sectionCode: 'library',
+          q: 'требующий',
+        })
+      ).total,
+    ).toBe(0);
+    const withPresent = await mockCardDeckApi.findCandidates({
+      ruleset: 'dki',
+      mode: 'instant',
+      sectionCode: 'library',
+      q: 'требующий',
+      presentDefinitionIds: [secondHero.id],
+    });
+    expect(withPresent.total).toBe(1);
+    expect(withPresent.items[0]?.id).toBe(dependent.id);
+
+    const commander = await mockCardDeckApi.findCandidates({ ruleset: 'dki', mode: 'commander' });
+    expect(commander.total).toBeGreaterThan(0);
+
+    await expect(
+      mockCardDeckApi.findCandidates({ ruleset: 'dki', mode: 'commander', sectionCode: 'hero' }),
+    ).rejects.toMatchObject({ code: 'CARD_INVALID', details: { field: 'sectionCode' } });
+    await expect(
+      mockCardDeckApi.findCandidates({ ruleset: '', mode: 'instant', sectionCode: 'hero' }),
+    ).rejects.toMatchObject({ code: 'CARD_INVALID', details: { field: 'ruleset' } });
+    await expect(
+      mockCardDeckApi.findCandidates({ ruleset: 'dki', mode: '', sectionCode: 'hero' }),
+    ).rejects.toMatchObject({ code: 'CARD_INVALID', details: { field: 'mode' } });
+    await expect(
+      mockCardDeckApi.findCandidates({
+        ruleset: 'dki',
+        mode: 'instant',
+        sectionCode: 'hero',
+        presentDefinitionIds: 'x' as unknown as number[],
+      }),
+    ).rejects.toMatchObject({ code: 'CARD_INVALID', details: { field: 'presentDefinitionIds' } });
+
+    await mockCardSetApi.deactivateCard(secondHero.id);
+    expect((await mockCardDeckApi.findCandidates({ ruleset: 'dki', mode: 'instant', sectionCode: 'hero' })).total).toBe(
+      1,
+    );
   });
 
   it('resetMockCardSetApi сбрасывает общий стор наборов для деки', async () => {

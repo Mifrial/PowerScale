@@ -111,6 +111,50 @@ final class CardDefinitionRulesTest extends TestCase
     }
 
     /**
+     * Metadata комплекта, стартовых жетонов, требований и deckable нормализуется.
+     *
+     * @return void
+     */
+    public function testMetadataRules(): void
+    {
+        $store = $this->manifestStore(true);
+        $rules = new CardDefinitionRules($this->manifests($store), $this->attachments([500]), new CardFieldValueValidator(new CardHtmlSanitizer()));
+        $base = [
+            'setId' => 1,
+            'form' => 'typed',
+            'types' => ['fighter'],
+            'name' => 'Боец',
+            'fields' => new JsonObject(['might' => 3, 'rules' => '<p>Бой</p>']),
+            'imageId' => null,
+        ];
+        $created = $rules->prepareCreate($this->set(), CardDefinitionNew::fromNormalized($base));
+        self::assertSame([], $created['startingCards']);
+        self::assertSame([], $created['startingCounters']);
+        self::assertSame([], $created['requiredCards']);
+        self::assertTrue($created['deckable']);
+
+        $full = $rules->prepareCreate($this->set(), CardDefinitionNew::fromNormalized($base + [
+            'startingCards' => [new JsonObject(['definitionId' => 7, 'count' => 2])],
+            'startingCounters' => [new JsonObject(['type' => 'shield', 'count' => 1])],
+            'requiredCards' => [5],
+            'deckable' => false,
+        ]));
+        self::assertSame([['definitionId' => 7, 'count' => 2]], $full['startingCards']);
+        self::assertSame([['type' => 'shield', 'count' => 1]], $full['startingCounters']);
+        self::assertSame([5], $full['requiredCards']);
+        self::assertFalse($full['deckable']);
+
+        foreach ([
+            'startingCards' => [['definitionId' => 1]],
+            'startingCounters' => [['type' => 'unknown', 'count' => 1]],
+            'requiredCards' => [0],
+            'deckable' => 'yes',
+        ] as $field => $value) {
+            $this->assertCreateFails($rules, $base + [$field => $value], $field);
+        }
+    }
+
+    /**
      * Прежний неактивный тип сохраняется, новый неактивный отвергается.
      *
      * @return void
@@ -243,6 +287,79 @@ final class CardDefinitionRulesTest extends TestCase
         } catch (CardInvalidException $exception) {
             self::assertSame('CARD_INVALID', $exception->getErrorCode());
         }
+    }
+
+    /**
+     * imageDisplay: по умолчанию полноразмерный без сдвига; границы и формат проверяются.
+     *
+     * @return void
+     */
+    public function testImageDisplayDefaultsAndValidation(): void
+    {
+        $store = $this->manifestStore(true);
+        $rules = new CardDefinitionRules(
+            $this->manifests($store),
+            $this->attachments([500]),
+            new CardFieldValueValidator(new CardHtmlSanitizer()),
+        );
+        $base = [
+            'setId' => 1,
+            'form' => 'typed',
+            'types' => ['fighter'],
+            'name' => 'Боец',
+            'fields' => new JsonObject(['might' => 3, 'rules' => '<p>Бой</p>']),
+            'imageId' => null,
+        ];
+        $created = $rules->prepareCreate($this->set(), CardDefinitionNew::fromNormalized($base));
+        self::assertSame(
+            [
+                'mode' => 'full',
+                'transforms' => [
+                    'full' => ['scale' => 1.0, 'x' => 0.0, 'y' => 0.0],
+                    'art' => ['scale' => 1.0, 'x' => 0.0, 'y' => 0.0],
+                ],
+            ],
+            $created['imageDisplay']->toArray(),
+        );
+
+        $custom = $rules->prepareCreate($this->set(), CardDefinitionNew::fromNormalized($base + [
+            'imageDisplay' => [
+                'mode' => 'art',
+                'transforms' => [
+                    'full' => ['scale' => 1.5, 'x' => 0.1, 'y' => -0.2],
+                    'art' => ['scale' => 2.0, 'x' => 0.25, 'y' => 0.0],
+                ],
+            ],
+        ]));
+        self::assertSame('art', $custom['imageDisplay']->toArray()['mode']);
+        self::assertSame(['scale' => 2.0, 'x' => 0.25, 'y' => 0.0], $custom['imageDisplay']->toArray()['transforms']['art']);
+
+        $fromHttp = $rules->prepareCreate($this->set(), CardDefinitionNew::fromNormalized($base + [
+            'imageDisplay' => new JsonObject([
+                'mode' => 'art',
+                'transforms' => new JsonObject([
+                    'full' => new JsonObject(['scale' => 1.25, 'x' => 0.05, 'y' => -0.05]),
+                    'art' => new JsonObject(['scale' => 2.0, 'x' => 0.0, 'y' => 0.1]),
+                ]),
+            ]),
+        ]));
+        self::assertSame('art', $fromHttp['imageDisplay']->toArray()['mode']);
+        self::assertSame(
+            ['scale' => 1.25, 'x' => 0.05, 'y' => -0.05],
+            $fromHttp['imageDisplay']->toArray()['transforms']['full'],
+        );
+
+        $this->assertCreateFails($rules, $base + ['imageDisplay' => ['mode' => 'bad']], 'imageDisplay');
+        $this->assertCreateFails(
+            $rules,
+            $base + ['imageDisplay' => ['mode' => 'full', 'transforms' => ['full' => ['scale' => 0.5]]]],
+            'imageDisplay',
+        );
+        $this->assertCreateFails(
+            $rules,
+            $base + ['imageDisplay' => ['mode' => 'full', 'transforms' => ['full' => ['scale' => 1.0, 'x' => 0, 'y' => 0, 'z' => 1]]]],
+            'imageDisplay',
+        );
     }
 
     /**

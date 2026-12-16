@@ -5,6 +5,7 @@ import type { ManifestZone } from '@/modules/Cards/Card/Dto/ManifestZone';
 import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
 import { manifestMutationService } from '@/modules/Cards/Card/Service/Instance/manifestMutationService';
 import ManifestZoneEditor from '@/modules/Cards/Card/Component/ManifestZoneEditor.vue';
+import ManifestDeckEditor from '@/modules/Cards/Card/Component/ManifestDeckEditor.vue';
 
 const props = defineProps<{
   manifest: RuleSetManifest;
@@ -112,6 +113,12 @@ function removeMode(modeCode: string): void {
             :saved-manifest="props.savedManifest"
             :mode="mode"
             :zone="zone"
+            @update:manifest="emit('update:manifest', $event)"
+          />
+          <ManifestDeckEditor
+            :manifest="props.manifest"
+            :saved-manifest="props.savedManifest"
+            :mode="mode"
             @update:manifest="emit('update:manifest', $event)"
           />
         </v-expansion-panel-text>

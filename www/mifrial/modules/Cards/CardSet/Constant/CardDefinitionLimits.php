@@ -23,6 +23,24 @@ final class CardDefinitionLimits
 
     public const MAX_PAGE_LIMIT = 100;
 
+    public const IMAGE_SCALE_MIN = 1.0;
+
+    public const IMAGE_SCALE_MAX = 4.0;
+
+    public const IMAGE_OFFSET_MIN = -2.0;
+
+    public const IMAGE_OFFSET_MAX = 2.0;
+
+    public const STARTING_CARDS_MAX = 64;
+
+    public const REQUIRED_CARDS_MAX = 64;
+
+    public const STARTING_COUNTERS_MAX = 64;
+
+    public const STARTING_COUNT_MAX = 1000;
+
+    public const COUNTER_TYPE_MAX = 64;
+
     /**
      * Запрещает экземпляр.
      *

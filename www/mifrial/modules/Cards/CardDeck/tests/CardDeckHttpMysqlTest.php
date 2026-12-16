@@ -177,7 +177,7 @@ final class CardDeckHttpMysqlTest extends TestCase
         self::assertCount(1, $detail['data']['entries']);
         $entry = $detail['data']['entries'][0];
         self::assertSame(
-            ['deckId', 'definitionId', 'count', 'definition', 'setName', 'setActive'],
+            ['deckId', 'definitionId', 'count', 'sectionCode', 'definition', 'setName', 'setActive'],
             array_keys($entry),
         );
         self::assertSame($hero, $entry['definitionId']);
@@ -185,7 +185,7 @@ final class CardDeckHttpMysqlTest extends TestCase
         self::assertSame('DKI набор', $entry['setName']);
         self::assertTrue($entry['setActive']);
         self::assertSame(
-            ['id', 'setId', 'ruleset', 'form', 'types', 'name', 'fields', 'imageId', 'active', 'createdAt', 'updatedAt', 'image', 'files'],
+            ['id', 'setId', 'ruleset', 'form', 'types', 'name', 'fields', 'imageId', 'imageDisplay', 'startingCards', 'startingCounters', 'requiredCards', 'deckable', 'active', 'createdAt', 'updatedAt', 'image', 'files'],
             array_keys($entry['definition']),
         );
         self::assertTrue($entry['definition']['active']);
@@ -751,6 +751,194 @@ final class CardDeckHttpMysqlTest extends TestCase
     }
 
     /**
+     * Кандидаты секции: фильтр до пагинации, мульти-наборы, тир, требования и deckable.
+     *
+     * @return void
+     */
+    public function testDeckCandidateFiltersPaginationAndParity(): void
+    {
+        $this->seedManifests();
+        $alice = $this->addUser('alice');
+        $this->setActor($alice, [CardPermissionKeys::SET_CREATE, CardPermissionKeys::DECK_CREATE]);
+        $set1 = $this->dispatch('cardSet.create', ['ruleset' => 'dki', 'name' => 'DKI 1'])['data']['id'];
+        $set2 = $this->dispatch('cardSet.create', ['ruleset' => 'dki', 'name' => 'DKI 2'])['data']['id'];
+        $duelSet = $this->dispatch('cardSet.create', ['ruleset' => 'duel', 'name' => 'Duel'])['data']['id'];
+        $heroFields = [
+            'hp' => 1,
+            'attack_base' => 1,
+            'mana_max' => 1,
+            'leadership_max' => 1,
+            'abilities' => '<p>a</p>',
+            'xp' => '<p>x</p>',
+        ];
+
+        for ($index = 0; $index < 14; $index++) {
+            $this->createTypedCard($set1, ['artifact'], 'Заполнитель ' . $index, [
+                'mana_cost' => '1',
+                'description' => '<p>шум</p>',
+            ]);
+        }
+
+        $heroA = $this->createTypedCard($set1, ['hero'], 'Некромант', $heroFields);
+        $heroB = $this->createTypedCard($set2, ['hero'], 'Фея', $heroFields);
+        $hiddenHero = $this->createTypedCard($set2, ['hero'], 'Скрытый', $heroFields, ['deckable' => false]);
+        $talent1 = $this->createTypedCard($set1, ['talent'], 'Талант I', [
+            'tier' => 1,
+            'bonus' => 'б',
+            'effect' => '<p>э</p>',
+            'xp' => '<p>0</p>',
+        ]);
+        $talent2 = $this->createTypedCard($set2, ['talent'], 'Талант II', [
+            'tier' => 2,
+            'bonus' => 'б',
+            'effect' => '<p>э</p>',
+            'xp' => '<p>0</p>',
+        ]);
+        $dependent = $this->createTypedCard($set2, ['artifact'], 'Требующий', [
+            'mana_cost' => '1',
+            'description' => '<p>нужен герой</p>',
+        ], ['requiredCards' => [$heroA]]);
+        $duelCard = $this->createTypedCard($duelSet, ['fighter'], 'Боец', [
+            'might' => 3,
+            'rules' => '<p>x</p>',
+        ]);
+
+        $this->setActor(0);
+        $firstPage = $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'hero',
+            'limit' => 1,
+            'offset' => 0,
+        ]);
+        self::assertTrue($firstPage['success'], json_encode($firstPage, JSON_UNESCAPED_UNICODE) ?: 'findCandidates failed');
+        self::assertSame(2, $firstPage['data']['total']);
+        self::assertCount(1, $firstPage['data']['items']);
+        self::assertSame($heroA, $firstPage['data']['items'][0]['id']);
+        self::assertSame(['hero'], $firstPage['data']['items'][0]['types']);
+
+        $secondPage = $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'hero',
+            'limit' => 1,
+            'offset' => 1,
+        ]);
+        self::assertSame(2, $secondPage['data']['total']);
+        self::assertSame($heroB, $secondPage['data']['items'][0]['id']);
+        self::assertNotSame($hiddenHero, $secondPage['data']['items'][0]['id']);
+
+        self::assertSame(1, $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'hero',
+            'setId' => $set2,
+        ])['data']['total']);
+        $search = $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'hero',
+            'q' => ' фея ',
+        ]);
+        self::assertSame(1, $search['data']['total']);
+        self::assertSame($heroB, $search['data']['items'][0]['id']);
+        self::assertSame(2, $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'hero',
+            'form' => 'typed',
+        ])['data']['total']);
+        self::assertSame(0, $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'hero',
+            'form' => 'image',
+        ])['data']['total']);
+
+        $tierOne = $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'talents1',
+        ]);
+        self::assertSame(1, $tierOne['data']['total']);
+        self::assertSame($talent1, $tierOne['data']['items'][0]['id']);
+        $tierTwo = $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'talents2',
+        ]);
+        self::assertSame(1, $tierTwo['data']['total']);
+        self::assertSame($talent2, $tierTwo['data']['items'][0]['id']);
+
+        $withoutPresent = $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'library',
+            'q' => 'требующий',
+        ]);
+        self::assertSame(0, $withoutPresent['data']['total']);
+        $withPresent = $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'library',
+            'q' => 'требующий',
+            'presentDefinitionIds' => [$heroA],
+        ]);
+        self::assertSame(1, $withPresent['data']['total']);
+        self::assertSame($dependent, $withPresent['data']['items'][0]['id']);
+
+        $library = $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'library',
+            'limit' => 100,
+        ]);
+        self::assertGreaterThanOrEqual(14, $library['data']['total']);
+        self::assertNotContains($heroA, array_column($library['data']['items'], 'id'));
+        self::assertNotContains($talent1, array_column($library['data']['items'], 'id'));
+        self::assertNotContains($duelCard, array_column($library['data']['items'], 'id'));
+
+        $commander = $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'commander',
+        ]);
+        self::assertTrue($commander['success']);
+        self::assertGreaterThan(0, $commander['data']['total']);
+
+        foreach ([
+            ['ruleset' => '', 'mode' => 'instant', 'sectionCode' => 'hero'],
+            ['ruleset' => 'dki', 'mode' => '', 'sectionCode' => 'hero'],
+            ['ruleset' => 'dki', 'mode' => 'instant', 'sectionCode' => 'missing'],
+            ['ruleset' => 'dki', 'mode' => 'commander', 'sectionCode' => 'hero'],
+            ['ruleset' => 'dki', 'mode' => 'instant', 'sectionCode' => 'hero', 'form' => 'bogus'],
+            ['ruleset' => 'dki', 'mode' => 'instant', 'sectionCode' => 'hero', 'limit' => 0],
+            ['ruleset' => 'dki', 'mode' => 'instant', 'sectionCode' => 'hero', 'presentDefinitionIds' => 'x'],
+        ] as $bad) {
+            $failure = $this->dispatch('cardDeck.findCandidates', $bad);
+            self::assertSame('CARD_INVALID', $failure['error']['code']);
+        }
+        self::assertSame('INVALID_PARAMS', $this->dispatch('cardDeck.findCandidates', [
+            'mode' => 'instant',
+            'sectionCode' => 'hero',
+        ])['error']['code']);
+        self::assertSame('INVALID_PARAMS', $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'hero',
+            'extra' => 1,
+        ])['error']['code']);
+
+        $this->setActor($alice, [CardPermissionKeys::SET_CREATE, CardPermissionKeys::DECK_CREATE]);
+        self::assertTrue($this->dispatch('card.deactivate', ['id' => $heroB])['success']);
+        $this->setActor(0);
+        self::assertSame(1, $this->dispatch('cardDeck.findCandidates', [
+            'ruleset' => 'dki',
+            'mode' => 'instant',
+            'sectionCode' => 'hero',
+        ])['data']['total']);
+    }
+
+    /**
      * Битый stored-манифест даёт CARD_MANIFEST_INVALID; в проде без trace.
      *
      * @return void
@@ -807,19 +995,25 @@ final class CardDeckHttpMysqlTest extends TestCase
      * @param array<int, string> $types Типы.
      * @param string $name Имя.
      * @param array<string, mixed> $fields Поля.
+     * @param array<string, mixed> $extra Дополнительные поля запроса.
      *
      * @return int Id карты.
      */
-    private function createTypedCard(int $setId, array $types, string $name, array $fields): int
-    {
-        $card = $this->dispatch('card.create', [
+    private function createTypedCard(
+        int $setId,
+        array $types,
+        string $name,
+        array $fields,
+        array $extra = [],
+    ): int {
+        $card = $this->dispatch('card.create', array_merge([
             'setId' => $setId,
             'form' => 'typed',
             'types' => $types,
             'name' => $name,
             'fields' => new JsonObject($fields),
             'imageId' => null,
-        ]);
+        ], $extra));
         self::assertTrue($card['success'], json_encode($card, JSON_UNESCAPED_UNICODE) ?: 'card.create failed');
 
         return $card['data']['id'];

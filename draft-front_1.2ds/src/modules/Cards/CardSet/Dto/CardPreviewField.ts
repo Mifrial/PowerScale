@@ -5,6 +5,8 @@ export interface CardPreviewField {
   code: string;
   title: string;
   type: CardFieldType;
+  icon: string | null;
+  color: string | null;
   text: string;
   tags: string[];
   booleanValue: boolean | null;

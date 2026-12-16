@@ -9,6 +9,7 @@ use Mifrial\Cards\Card\Exception\CardInvalidException;
 use Mifrial\Cards\Card\Exception\CardNotFoundException;
 use Mifrial\Cards\CardSet\Dto\CardDefinitionQuery;
 use Mifrial\Cards\CardSet\Dto\CardDefinitionRecord;
+use Mifrial\Cards\CardSet\Dto\CardImageDisplay;
 use Mifrial\Core\Kernel\Value\DateTime;
 use Mifrial\Core\SmartTable\Dto\ListQuery;
 use Mifrial\Core\SmartTable\Dto\ListResult;
@@ -46,6 +47,11 @@ class CardDefinitionRepository
      * @param string $name Название.
      * @param array<string, mixed> $fields Поля.
      * @param int|null $imageId Файл картинки.
+     * @param CardImageDisplay $imageDisplay Параметры показа картинки.
+     * @param array<int, array{definitionId: int, count: int}> $startingCards Стартовые карты.
+     * @param array<int, array{type: string, count: int}> $startingCounters Стартовые жетоны.
+     * @param array<int, int> $requiredCards Требуемые карты.
+     * @param bool $deckable Доступна в конструкторе колоды.
      *
      * @return int Id.
      */
@@ -56,6 +62,11 @@ class CardDefinitionRepository
         string $name,
         array $fields,
         ?int $imageId,
+        CardImageDisplay $imageDisplay,
+        array $startingCards = [],
+        array $startingCounters = [],
+        array $requiredCards = [],
+        bool $deckable = true,
     ): int {
         try {
             return $this->recordStore->add([
@@ -65,6 +76,11 @@ class CardDefinitionRepository
                 'name' => $name,
                 'fields' => $fields,
                 'image_id' => $imageId,
+                'image_display' => $imageDisplay->toArray(),
+                'starting_cards' => $startingCards,
+                'starting_counters' => $startingCounters,
+                'required_cards' => $requiredCards,
+                'deckable' => $deckable,
             ]);
         } catch (
             FieldInvalidException
@@ -210,6 +226,11 @@ class CardDefinitionRepository
      * @param string $name Название.
      * @param array<string, mixed> $fields Поля.
      * @param int|null $imageId Файл.
+     * @param CardImageDisplay $imageDisplay Параметры показа картинки.
+     * @param array<int, array{definitionId: int, count: int}> $startingCards Стартовые карты.
+     * @param array<int, array{type: string, count: int}> $startingCounters Стартовые жетоны.
+     * @param array<int, int> $requiredCards Требуемые карты.
+     * @param bool $deckable Доступна в конструкторе колоды.
      *
      * @return void
      */
@@ -220,6 +241,11 @@ class CardDefinitionRepository
         string $name,
         array $fields,
         ?int $imageId,
+        CardImageDisplay $imageDisplay,
+        array $startingCards = [],
+        array $startingCounters = [],
+        array $requiredCards = [],
+        bool $deckable = true,
     ): void {
         $this->write($id, [
             'form' => $form->value,
@@ -227,6 +253,11 @@ class CardDefinitionRepository
             'name' => $name,
             'fields' => $fields,
             'image_id' => $imageId,
+            'image_display' => $imageDisplay->toArray(),
+            'starting_cards' => $startingCards,
+            'starting_counters' => $startingCounters,
+            'required_cards' => $requiredCards,
+            'deckable' => $deckable,
             'updated_at' => DateTime::now(),
         ]);
     }

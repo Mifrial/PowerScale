@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Mifrial\Cards\Card\Service;
 
 use Mifrial\Cards\Card\Constant\RuleSetManifestSchema;
+use Mifrial\Cards\Card\Dto\ManifestMode;
+use Mifrial\Cards\Card\Dto\ManifestType;
 use Mifrial\Cards\Card\Dto\RuleSetManifest;
 use Mifrial\Cards\Card\Exception\RuleSetManifestInvalidException;
 
@@ -52,7 +54,41 @@ final class RuleSetManifestValidator
         $modes = $this->modeValidator->validateModes($map['modes'], 'manifest.modes');
         $types = $this->typeValidator->validateTypes($map['types'], 'manifest.types');
         $tokenTypes = $this->tokenTypeValidator->validateTokenTypes($map['tokenTypes'], 'manifest.tokenTypes');
+        $this->assertDeckSectionTypes($modes, $types);
 
         return new RuleSetManifest($code, $title, $modes, $types, $tokenTypes);
+    }
+
+    /**
+     * Проверяет, что типы секций колоды объявлены в манифесте.
+     *
+     * @param array<int, ManifestMode> $modes Режимы.
+     * @param array<int, ManifestType> $types Типы карт.
+     *
+     * @return void
+     */
+    private function assertDeckSectionTypes(array $modes, array $types): void
+    {
+        $known = [];
+        foreach ($types as $type) {
+            $known[$type->getCode()] = true;
+        }
+
+        foreach ($modes as $mode) {
+            $deck = $mode->getDeck();
+            if ($deck === null) {
+                continue;
+            }
+
+            foreach ($deck->getSections() as $section) {
+                foreach (array_merge($section->getCardTypes(), $section->getExcludeCardTypes()) as $typeCode) {
+                    if (!isset($known[$typeCode])) {
+                        throw new RuleSetManifestInvalidException(
+                            'manifest deck section references unknown type: ' . $typeCode,
+                        );
+                    }
+                }
+            }
+        }
     }
 }

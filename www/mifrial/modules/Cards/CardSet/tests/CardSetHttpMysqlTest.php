@@ -125,7 +125,7 @@ final class CardSetHttpMysqlTest extends TestCase
             'imageId' => null,
         ]);
         self::assertTrue($card['success']);
-        self::assertSame(['id', 'setId', 'ruleset', 'form', 'types', 'name', 'fields', 'imageId', 'active', 'createdAt', 'updatedAt', 'image', 'files'], array_keys($card['data']));
+        self::assertSame(['id', 'setId', 'ruleset', 'form', 'types', 'name', 'fields', 'imageId', 'imageDisplay', 'startingCards', 'startingCounters', 'requiredCards', 'deckable', 'active', 'createdAt', 'updatedAt', 'image', 'files'], array_keys($card['data']));
         self::assertSame('duel', $card['data']['ruleset']);
         self::assertNull($card['data']['image']);
         self::assertSame([], $card['data']['files']);

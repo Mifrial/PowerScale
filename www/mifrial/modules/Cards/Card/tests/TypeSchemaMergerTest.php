@@ -6,11 +6,11 @@ namespace Mifrial\Cards\Card\Tests;
 
 use Mifrial\Cards\Card\Constant\DkiManifest;
 use Mifrial\Cards\Card\Dto\ManifestField;
-use Mifrial\Cards\Card\Dto\ManifestLayoutBlock;
+use Mifrial\Cards\Card\Dto\ManifestLayoutSlot;
 use Mifrial\Cards\Card\Dto\ManifestType;
 use Mifrial\Cards\Card\Dto\RuleSetManifest;
 use Mifrial\Cards\Card\Enum\CardFieldType;
-use Mifrial\Cards\Card\Enum\CardLayoutBlock;
+use Mifrial\Cards\Card\Enum\CardLayoutSlot;
 use Mifrial\Cards\Card\Exception\CardInvalidException;
 use Mifrial\Cards\Card\Service\RuleSetManifestValidator;
 use Mifrial\Cards\Card\Service\TypeSchemaMerger;
@@ -35,14 +35,15 @@ final class TypeSchemaMergerTest extends TestCase
         );
         self::assertCount(count(array_unique($fieldCodes)), $fieldCodes);
         self::assertSame(
-            ['header', 'art', 'stats', 'tags', 'body'],
-            array_map(static fn (ManifestLayoutBlock $block): string => $block->getBlock()->value, $schema->getBlocks()),
+            ['headerRight', 'art', 'typeLine', 'body', 'corner'],
+            array_map(static fn (ManifestLayoutSlot $slot): string => $slot->getSlot()->value, $schema->getSlots()),
         );
         self::assertSame(
-            ['mana_cost', 'leadership_cost', 'attack', 'health'],
-            $schema->getBlocks()[2]->getFields(),
+            ['mana_cost', 'leadership_cost'],
+            $schema->getSlots()[0]->getFields(),
         );
-        self::assertSame(['tags', 'unique'], $schema->getBlocks()[3]->getFields());
+        self::assertSame(['tags', 'unique'], $schema->getSlots()[2]->getFields());
+        self::assertSame(['attack', 'health'], $schema->getSlots()[4]->getFields());
     }
 
     /**
@@ -57,10 +58,10 @@ final class TypeSchemaMergerTest extends TestCase
         $fieldCodes = array_map(static fn (ManifestField $field): string => $field->getCode(), $schema->getFields());
         self::assertSame(['mana_cost', 'tags', 'unique', 'description', 'wall', 'attack', 'health'], $fieldCodes);
         self::assertSame(
-            ['mana_cost', 'wall', 'attack', 'health'],
-            $schema->getBlocks()[2]->getFields(),
+            ['wall', 'attack', 'health'],
+            $schema->getSlots()[4]->getFields(),
         );
-        self::assertSame(['description'], $schema->getBlocks()[4]->getFields());
+        self::assertSame(['description'], $schema->getSlots()[3]->getFields());
     }
 
     /**
@@ -78,12 +79,12 @@ final class TypeSchemaMergerTest extends TestCase
             $fieldCodes,
         );
         self::assertSame(
-            ['header', 'art', 'stats', 'tags', 'body'],
-            array_map(static fn (ManifestLayoutBlock $block): string => $block->getBlock()->value, $schema->getBlocks()),
+            ['headerRight', 'art', 'typeLine', 'body', 'corner'],
+            array_map(static fn (ManifestLayoutSlot $slot): string => $slot->getSlot()->value, $schema->getSlots()),
         );
-        self::assertSame(['stance', 'trait'], $schema->getBlocks()[0]->getFields());
-        self::assertSame(['might', 'elite', 'agility'], $schema->getBlocks()[2]->getFields());
-        self::assertSame(['portrait'], $schema->getBlocks()[1]->getFields());
+        self::assertSame(['stance', 'trait'], $schema->getSlots()[0]->getFields());
+        self::assertSame(['might', 'elite', 'agility'], $schema->getSlots()[4]->getFields());
+        self::assertSame(['portrait'], $schema->getSlots()[1]->getFields());
     }
 
     /**
@@ -95,17 +96,17 @@ final class TypeSchemaMergerTest extends TestCase
     {
         $first = new ManifestType('first', 'Первый', true, [
             new ManifestField('power', 'Сила', CardFieldType::NUMBER, false),
-        ], [new ManifestLayoutBlock(CardLayoutBlock::STATS, ['power'])]);
+        ], [new ManifestLayoutSlot(CardLayoutSlot::CORNER, ['power'])]);
         $second = new ManifestType('second', 'Второй', true, [
             new ManifestField('power', 'Сила', CardFieldType::NUMBER, true),
-        ], [new ManifestLayoutBlock(CardLayoutBlock::STATS, ['power'])]);
+        ], [new ManifestLayoutSlot(CardLayoutSlot::CORNER, ['power'])]);
         $manifest = new RuleSetManifest('custom', 'Custom', [], [$first, $second], []);
         $schema = (new TypeSchemaMerger())->merge($manifest, ['first', 'second']);
         self::assertTrue($schema->getFields()[0]->isRequired());
 
         $conflict = new ManifestType('third', 'Третий', true, [
             new ManifestField('power', 'Другая сила', CardFieldType::TEXT, true),
-        ], [new ManifestLayoutBlock(CardLayoutBlock::STATS, ['power'])]);
+        ], [new ManifestLayoutSlot(CardLayoutSlot::CORNER, ['power'])]);
         $badManifest = new RuleSetManifest('custom', 'Custom', [], [$first, $conflict], []);
         $this->expectCardInvalid(static function () use ($badManifest): void {
             (new TypeSchemaMerger())->merge($badManifest, ['first', 'third']);
@@ -144,7 +145,7 @@ final class TypeSchemaMergerTest extends TestCase
         $schema = (new TypeSchemaMerger())->merge($manifest, ['fighter', 'scout']);
         $fieldCodes = array_map(static fn (ManifestField $field): string => $field->getCode(), $schema->getFields());
         self::assertNotContains('stance', $fieldCodes);
-        self::assertSame(['trait'], $schema->getBlocks()[0]->getFields());
+        self::assertSame(['trait'], $schema->getSlots()[0]->getFields());
     }
 
     /**

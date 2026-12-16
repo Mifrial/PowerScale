@@ -38,6 +38,16 @@ function update(patch: Partial<ManifestField>): void {
   );
 }
 
+function updateIcon(value: string | null): void {
+  const trimmed = (value ?? '').trim();
+  update({ icon: trimmed === '' ? null : trimmed });
+}
+
+function updateColor(value: string | null): void {
+  const trimmed = (value ?? '').trim();
+  update({ color: trimmed === '' ? null : trimmed });
+}
+
 function toggle(fieldCode: string, active: boolean): void {
   emit('update:manifest', manifestMutationService.setFieldActive(props.manifest, props.type.code, fieldCode, active));
 }
@@ -104,8 +114,44 @@ function remove(): void {
         />
       </v-col>
     </v-row>
-    <div v-if="!props.field.active" class="text-caption text-medium-emphasis">
+    <v-row dense class="align-center mt-1">
+      <v-col cols="12" md="4">
+        <v-text-field
+          :model-value="props.field.icon ?? ''"
+          label="Иконка (MDI, например mdi-star-four-points)"
+          density="compact"
+          hide-details
+          @update:model-value="updateIcon($event)"
+        />
+      </v-col>
+      <v-col cols="12" md="3">
+        <v-text-field
+          :model-value="props.field.color ?? ''"
+          label="Цвет иконки (#RRGGBB)"
+          density="compact"
+          hide-details
+          @update:model-value="updateColor($event)"
+        />
+      </v-col>
+      <v-col v-if="props.field.icon" cols="12" md="5">
+        <span class="manifest-field-editor__icon-preview">
+          <i :class="props.field.icon" :style="{ color: props.field.color ?? undefined }" />
+          {{ props.field.title }}
+        </span>
+      </v-col>
+    </v-row>
+    <div v-if="!props.field.active" class="text-caption text-medium-emphasis mt-1">
       Значения этого поля у существующих карт сохранятся, но перестанут отображаться.
     </div>
   </v-card>
 </template>
+
+<style scoped>
+.manifest-field-editor__icon-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(var(--v-theme-on-surface), 0.78);
+  font-size: 0.9rem;
+}
+</style>

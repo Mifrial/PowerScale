@@ -255,7 +255,7 @@ final class CardDecks implements ICardDecks
     {
         $incoming = [];
         foreach ($entries as $entry) {
-            $incoming[$entry->getDefinitionId()] = $entry->getCount();
+            $incoming[$entry->getDefinitionId()] = $entry;
         }
 
         $existing = [];
@@ -264,9 +264,14 @@ final class CardDecks implements ICardDecks
             $this->syncStoredEntry($record, $incoming);
         }
 
-        foreach ($incoming as $definitionId => $count) {
+        foreach ($incoming as $definitionId => $entry) {
             if (!isset($existing[$definitionId])) {
-                $this->entryRepository->add($deckId, $definitionId, $count);
+                $this->entryRepository->add(
+                    $deckId,
+                    $definitionId,
+                    $entry->getCount(),
+                    $entry->getSectionCode(),
+                );
             }
         }
     }
@@ -275,7 +280,7 @@ final class CardDecks implements ICardDecks
      * Обновляет или удаляет одну сохранённую запись.
      *
      * @param CardDeckEntryRecord $record Сохранённая запись.
-     * @param array<int, int> $incoming Новые количества по definitionId.
+     * @param array<int, CardDeckEntryNew> $incoming Новые записи по definitionId.
      *
      * @return void
      */
@@ -288,8 +293,12 @@ final class CardDecks implements ICardDecks
             return;
         }
 
-        if ($incoming[$definitionId] !== $record->getCount()) {
-            $this->entryRepository->updateCount($record->getId(), $incoming[$definitionId]);
+        $entry = $incoming[$definitionId];
+        if (
+            $entry->getCount() !== $record->getCount()
+            || $entry->getSectionCode() !== $record->getSectionCode()
+        ) {
+            $this->entryRepository->updateEntry($record->getId(), $entry->getCount(), $entry->getSectionCode());
         }
     }
 

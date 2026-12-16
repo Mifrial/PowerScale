@@ -1,8 +1,8 @@
 import { ActionFailure } from '@/modules/Core/Engine/Service/ActionFailure';
-import { EMPTY_LAYOUT_BLOCKS } from '@/modules/Cards/Card/Constant/Manifest/EMPTY_LAYOUT_BLOCKS';
-import type { CardLayoutBlock } from '@/modules/Cards/Card/Enum/CardLayoutBlock';
+import { EMPTY_LAYOUT_SLOTS } from '@/modules/Cards/Card/Constant/Manifest/EMPTY_LAYOUT_SLOTS';
+import type { CardLayoutSlot } from '@/modules/Cards/Card/Enum/CardLayoutSlot';
 import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
-import type { ManifestLayoutBlock } from '@/modules/Cards/Card/Dto/ManifestLayoutBlock';
+import type { ManifestLayoutSlot } from '@/modules/Cards/Card/Dto/ManifestLayoutSlot';
 import type { ManifestType } from '@/modules/Cards/Card/Dto/ManifestType';
 import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
 import type { TypeSchema } from '@/modules/Cards/Card/Dto/TypeSchema';
@@ -23,7 +23,7 @@ export class TypeSchemaService {
     const fields = this.mergeFields(selected);
     const fieldCodes = new Set(fields.map((field) => field.code));
 
-    return { fields, blocks: this.mergeBlocks(selected, fieldCodes) };
+    return { fields, slots: this.mergeSlots(selected, fieldCodes) };
   }
 
   /**
@@ -101,7 +101,12 @@ export class TypeSchemaService {
           continue;
         }
 
-        if (existing.type !== field.type || existing.title !== field.title) {
+        if (
+          existing.type !== field.type ||
+          existing.title !== field.title ||
+          (existing.icon ?? null) !== (field.icon ?? null) ||
+          (existing.color ?? null) !== (field.color ?? null)
+        ) {
           throw new ActionFailure('CARD_INVALID', `Несовместимое объявление поля: ${field.code}`);
         }
 
@@ -112,35 +117,35 @@ export class TypeSchemaService {
     return order.map((code) => byCode.get(code)).filter((field): field is ManifestField => field !== undefined);
   }
 
-  private mergeBlocks(types: ManifestType[], activeFieldCodes: Set<string>): ManifestLayoutBlock[] {
-    const order: CardLayoutBlock[] = [];
-    const fieldsByBlock = new Map<CardLayoutBlock, string[]>();
-    const seen = new Map<CardLayoutBlock, Set<string>>();
+  private mergeSlots(types: ManifestType[], activeFieldCodes: Set<string>): ManifestLayoutSlot[] {
+    const order: CardLayoutSlot[] = [];
+    const fieldsBySlot = new Map<CardLayoutSlot, string[]>();
+    const seen = new Map<CardLayoutSlot, Set<string>>();
     for (const type of types) {
-      for (const block of type.layout) {
-        if (!fieldsByBlock.has(block.block)) {
-          order.push(block.block);
-          fieldsByBlock.set(block.block, []);
-          seen.set(block.block, new Set());
+      for (const slot of type.layout) {
+        if (!fieldsBySlot.has(slot.slot)) {
+          order.push(slot.slot);
+          fieldsBySlot.set(slot.slot, []);
+          seen.set(slot.slot, new Set());
         }
 
-        const blockFields = fieldsByBlock.get(block.block) ?? [];
-        const blockSeen = seen.get(block.block) ?? new Set<string>();
-        for (const fieldCode of block.fields) {
-          if (!activeFieldCodes.has(fieldCode) || blockSeen.has(fieldCode)) continue;
-          blockSeen.add(fieldCode);
-          blockFields.push(fieldCode);
+        const slotFields = fieldsBySlot.get(slot.slot) ?? [];
+        const slotSeen = seen.get(slot.slot) ?? new Set<string>();
+        for (const fieldCode of slot.fields) {
+          if (!activeFieldCodes.has(fieldCode) || slotSeen.has(fieldCode)) continue;
+          slotSeen.add(fieldCode);
+          slotFields.push(fieldCode);
         }
       }
     }
 
-    const blocks: ManifestLayoutBlock[] = [];
-    for (const block of order) {
-      const fields = fieldsByBlock.get(block) ?? [];
-      if (fields.length === 0 && !EMPTY_LAYOUT_BLOCKS.includes(block)) continue;
-      blocks.push({ block, fields });
+    const slots: ManifestLayoutSlot[] = [];
+    for (const slot of order) {
+      const fields = fieldsBySlot.get(slot) ?? [];
+      if (fields.length === 0 && !EMPTY_LAYOUT_SLOTS.includes(slot)) continue;
+      slots.push({ slot, fields });
     }
 
-    return blocks;
+    return slots;
   }
 }

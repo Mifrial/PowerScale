@@ -49,6 +49,107 @@ final class DkiManifest
                     self::zone('stack', 'Стек', 'table', 'stack', 'public', false, ['source' => 'none']),
                 ]),
             ],
+            self::instantMode(),
+        ];
+    }
+
+    /**
+     * Режим Instant: герой и комплект на поляне, таланты тремя стопками, библиотека 30 карт.
+     *
+     * @return array<string, mixed> Режим.
+     */
+    private static function instantMode(): array
+    {
+        return [
+            'code' => 'instant',
+            'title' => 'Instant',
+            'zones' => [
+                self::zone('hand', 'Рука', 'seat', 'hand', 'private', true, [
+                    'source' => 'drawFromDeck',
+                    'count' => 4,
+                ]),
+                self::zone('deck', 'Колода', 'seat', 'deck', 'private', true, [
+                    'source' => 'seatDeck',
+                    'shuffle' => true,
+                ]),
+                self::zone('graveyard', 'Кладбище', 'seat', 'graveyard', 'public', true, ['source' => 'none']),
+                self::zone('exile', 'Изгнание', 'seat', 'exile', 'public', true, ['source' => 'none']),
+                self::zone('battlefield', 'Поляна', 'seat', 'battlefield', 'public', true, ['source' => 'none']),
+                self::zone('talents1', 'Таланты I тира', 'seat', 'storage', 'private', true, ['source' => 'none']),
+                self::zone('talents2', 'Таланты II тира', 'seat', 'storage', 'private', true, ['source' => 'none']),
+                self::zone('talents3', 'Таланты III тира', 'seat', 'storage', 'private', true, ['source' => 'none']),
+                self::zone('stack', 'Стек', 'table', 'stack', 'public', false, ['source' => 'none']),
+            ],
+            'deck' => [
+                'uniqueField' => 'unique',
+                'sections' => [
+                    [
+                        'code' => 'hero',
+                        'title' => 'Герой',
+                        'min' => 1,
+                        'max' => 1,
+                        'cardTypes' => ['hero'],
+                        'excludeCardTypes' => [],
+                        'fieldFilters' => [],
+                        'maxCopies' => 1,
+                        'targetZone' => 'battlefield',
+                        'shuffle' => false,
+                        'faceUp' => null,
+                    ],
+                    [
+                        'code' => 'talents1',
+                        'title' => 'Таланты I тира',
+                        'min' => 4,
+                        'max' => 4,
+                        'cardTypes' => ['talent'],
+                        'excludeCardTypes' => [],
+                        'fieldFilters' => [['field' => 'tier', 'value' => 1]],
+                        'maxCopies' => 1,
+                        'targetZone' => 'talents1',
+                        'shuffle' => true,
+                        'faceUp' => false,
+                    ],
+                    [
+                        'code' => 'talents2',
+                        'title' => 'Таланты II тира',
+                        'min' => 4,
+                        'max' => 4,
+                        'cardTypes' => ['talent'],
+                        'excludeCardTypes' => [],
+                        'fieldFilters' => [['field' => 'tier', 'value' => 2]],
+                        'maxCopies' => 1,
+                        'targetZone' => 'talents2',
+                        'shuffle' => true,
+                        'faceUp' => false,
+                    ],
+                    [
+                        'code' => 'talents3',
+                        'title' => 'Таланты III тира',
+                        'min' => 4,
+                        'max' => 4,
+                        'cardTypes' => ['talent'],
+                        'excludeCardTypes' => [],
+                        'fieldFilters' => [['field' => 'tier', 'value' => 3]],
+                        'maxCopies' => 1,
+                        'targetZone' => 'talents3',
+                        'shuffle' => true,
+                        'faceUp' => false,
+                    ],
+                    [
+                        'code' => 'library',
+                        'title' => 'Колода',
+                        'min' => 30,
+                        'max' => 30,
+                        'cardTypes' => [],
+                        'excludeCardTypes' => ['hero', 'talent'],
+                        'fieldFilters' => [],
+                        'maxCopies' => 2,
+                        'targetZone' => 'deck',
+                        'shuffle' => false,
+                        'faceUp' => null,
+                    ],
+                ],
+            ],
         ];
     }
 
@@ -167,18 +268,47 @@ final class DkiManifest
             'code' => 'hero',
             'title' => 'Герой',
             'fields' => [
-                ['code' => 'hp', 'title' => 'Здоровье', 'type' => 'number', 'required' => true],
-                ['code' => 'attack_base', 'title' => 'Атака', 'type' => 'number', 'required' => true],
-                ['code' => 'mana_max', 'title' => 'Мана', 'type' => 'number', 'required' => true],
-                ['code' => 'leadership_max', 'title' => 'Лидерство', 'type' => 'number', 'required' => true],
-                ['code' => 'abilities', 'title' => 'Умения', 'type' => 'html', 'required' => true],
-                ['code' => 'xp', 'title' => 'Опыт', 'type' => 'html', 'required' => true],
+                [
+                    'code' => 'hp',
+                    'title' => 'Здоровье',
+                    'type' => 'number',
+                    'required' => true,
+                    'icon' => 'mdi-heart-outline',
+                    'color' => '#4c8a58',
+                ],
+                [
+                    'code' => 'attack_base',
+                    'title' => 'Атака',
+                    'type' => 'number',
+                    'required' => true,
+                    'icon' => 'mdi-sword',
+                    'color' => '#b5483b',
+                ],
+                [
+                    'code' => 'mana_max',
+                    'title' => 'Мана',
+                    'type' => 'number',
+                    'required' => true,
+                    'icon' => 'mdi-star-four-points',
+                    'color' => '#3b8ec2',
+                ],
+                [
+                    'code' => 'leadership_max',
+                    'title' => 'Лидерство',
+                    'type' => 'number',
+                    'required' => true,
+                    'icon' => 'mdi-crown-outline',
+                    'color' => '#c99a16',
+                ],
+                ['code' => 'abilities', 'title' => 'Умения', 'type' => 'html', 'required' => true,],
+                ['code' => 'xp', 'title' => 'Опыт', 'type' => 'html', 'required' => true,],
             ],
             'layout' => [
-                ['block' => 'header', 'fields' => []],
-                ['block' => 'art', 'fields' => []],
-                ['block' => 'stats', 'fields' => ['hp', 'attack_base', 'mana_max', 'leadership_max']],
-                ['block' => 'body', 'fields' => ['abilities', 'xp']],
+                ['slot' => 'headerRight', 'fields' => []],
+                ['slot' => 'art', 'fields' => []],
+                ['slot' => 'typeLine', 'fields' => []],
+                ['slot' => 'body', 'fields' => ['abilities', 'xp']],
+                ['slot' => 'corner', 'fields' => ['hp', 'attack_base', 'mana_max', 'leadership_max']],
             ],
         ];
     }
@@ -194,20 +324,46 @@ final class DkiManifest
             'code' => 'creature',
             'title' => 'Существо',
             'fields' => [
-                ['code' => 'mana_cost', 'title' => 'Мана', 'type' => 'text'],
-                ['code' => 'leadership_cost', 'title' => 'Лидерство', 'type' => 'text'],
-                ['code' => 'attack', 'title' => 'Атака', 'type' => 'text', 'required' => true],
-                ['code' => 'health', 'title' => 'Здоровье', 'type' => 'text', 'required' => true],
-                ['code' => 'tags', 'title' => 'Признаки', 'type' => 'tags'],
-                ['code' => 'unique', 'title' => 'Уникальное', 'type' => 'bool'],
-                ['code' => 'description', 'title' => 'Текст', 'type' => 'html', 'required' => true],
+                [
+                    'code' => 'mana_cost',
+                    'title' => 'Мана',
+                    'type' => 'text',
+                    'icon' => 'mdi-star-four-points',
+                    'color' => '#3b8ec2',
+                ],
+                [
+                    'code' => 'leadership_cost',
+                    'title' => 'Лидерство',
+                    'type' => 'text',
+                    'icon' => 'mdi-crown-outline',
+                    'color' => '#c99a16',
+                ],
+                [
+                    'code' => 'attack',
+                    'title' => 'Атака',
+                    'type' => 'text',
+                    'required' => true,
+                    'icon' => 'mdi-sword',
+                    'color' => '#b5483b',
+                ],
+                [
+                    'code' => 'health',
+                    'title' => 'Здоровье',
+                    'type' => 'text',
+                    'required' => true,
+                    'icon' => 'mdi-heart-outline',
+                    'color' => '#4c8a58',
+                ],
+                ['code' => 'tags', 'title' => 'Признаки', 'type' => 'tags',],
+                ['code' => 'unique', 'title' => 'Уникальное', 'type' => 'bool',],
+                ['code' => 'description', 'title' => 'Текст', 'type' => 'html', 'required' => true,],
             ],
             'layout' => [
-                ['block' => 'header', 'fields' => []],
-                ['block' => 'art', 'fields' => []],
-                ['block' => 'stats', 'fields' => ['mana_cost', 'leadership_cost', 'attack', 'health']],
-                ['block' => 'tags', 'fields' => ['tags', 'unique']],
-                ['block' => 'body', 'fields' => ['description']],
+                ['slot' => 'headerRight', 'fields' => ['mana_cost', 'leadership_cost']],
+                ['slot' => 'art', 'fields' => []],
+                ['slot' => 'typeLine', 'fields' => ['tags', 'unique']],
+                ['slot' => 'body', 'fields' => ['description']],
+                ['slot' => 'corner', 'fields' => ['attack', 'health']],
             ],
         ];
     }
@@ -223,20 +379,45 @@ final class DkiManifest
             'code' => 'wall',
             'title' => 'Стена',
             'fields' => [
-                ['code' => 'mana_cost', 'title' => 'Мана', 'type' => 'text'],
-                ['code' => 'wall', 'title' => 'Стена X', 'type' => 'number', 'required' => true],
-                ['code' => 'attack', 'title' => 'Атака', 'type' => 'text'],
-                ['code' => 'health', 'title' => 'Здоровье', 'type' => 'text'],
-                ['code' => 'tags', 'title' => 'Признаки', 'type' => 'tags'],
-                ['code' => 'unique', 'title' => 'Уникальное', 'type' => 'bool'],
-                ['code' => 'description', 'title' => 'Текст', 'type' => 'html', 'required' => true],
+                [
+                    'code' => 'mana_cost',
+                    'title' => 'Мана',
+                    'type' => 'text',
+                    'icon' => 'mdi-star-four-points',
+                    'color' => '#3b8ec2',
+                ],
+                [
+                    'code' => 'wall',
+                    'title' => 'Стена X',
+                    'type' => 'number',
+                    'required' => true,
+                    'icon' => 'mdi-shield-outline',
+                    'color' => '#6b7c93',
+                ],
+                [
+                    'code' => 'attack',
+                    'title' => 'Атака',
+                    'type' => 'text',
+                    'icon' => 'mdi-sword',
+                    'color' => '#b5483b',
+                ],
+                [
+                    'code' => 'health',
+                    'title' => 'Здоровье',
+                    'type' => 'text',
+                    'icon' => 'mdi-heart-outline',
+                    'color' => '#4c8a58',
+                ],
+                ['code' => 'tags', 'title' => 'Признаки', 'type' => 'tags',],
+                ['code' => 'unique', 'title' => 'Уникальное', 'type' => 'bool',],
+                ['code' => 'description', 'title' => 'Текст', 'type' => 'html', 'required' => true,],
             ],
             'layout' => [
-                ['block' => 'header', 'fields' => []],
-                ['block' => 'art', 'fields' => []],
-                ['block' => 'stats', 'fields' => ['mana_cost', 'wall', 'attack', 'health']],
-                ['block' => 'tags', 'fields' => ['tags', 'unique']],
-                ['block' => 'body', 'fields' => ['description']],
+                ['slot' => 'headerRight', 'fields' => ['mana_cost']],
+                ['slot' => 'art', 'fields' => []],
+                ['slot' => 'typeLine', 'fields' => ['tags', 'unique']],
+                ['slot' => 'body', 'fields' => ['description']],
+                ['slot' => 'corner', 'fields' => ['wall', 'attack', 'health']],
             ],
         ];
     }
@@ -282,16 +463,24 @@ final class DkiManifest
             'code' => 'talent',
             'title' => 'Талант',
             'fields' => [
-                ['code' => 'tier', 'title' => 'Тир', 'type' => 'number', 'required' => true],
-                ['code' => 'bonus', 'title' => 'Бонус', 'type' => 'text', 'required' => true],
-                ['code' => 'effect', 'title' => 'Эффект', 'type' => 'html', 'required' => true],
-                ['code' => 'xp', 'title' => 'Опыт', 'type' => 'html', 'required' => true],
+                [
+                    'code' => 'tier',
+                    'title' => 'Тир',
+                    'type' => 'number',
+                    'required' => true,
+                    'icon' => 'mdi-layers-outline',
+                    'color' => '#7c5cb0',
+                ],
+                ['code' => 'bonus', 'title' => 'Бонус', 'type' => 'text', 'required' => true,],
+                ['code' => 'effect', 'title' => 'Эффект', 'type' => 'html', 'required' => true,],
+                ['code' => 'xp', 'title' => 'Опыт', 'type' => 'html', 'required' => true,],
             ],
             'layout' => [
-                ['block' => 'header', 'fields' => []],
-                ['block' => 'art', 'fields' => []],
-                ['block' => 'stats', 'fields' => ['tier']],
-                ['block' => 'body', 'fields' => ['bonus', 'effect', 'xp']],
+                ['slot' => 'headerRight', 'fields' => []],
+                ['slot' => 'art', 'fields' => []],
+                ['slot' => 'typeLine', 'fields' => []],
+                ['slot' => 'body', 'fields' => ['bonus', 'effect', 'xp']],
+                ['slot' => 'corner', 'fields' => ['tier']],
             ],
         ];
     }
@@ -319,10 +508,16 @@ final class DkiManifest
     private static function simpleTypeFields(): array
     {
         return [
-            ['code' => 'mana_cost', 'title' => 'Мана', 'type' => 'text'],
-            ['code' => 'tags', 'title' => 'Признаки', 'type' => 'tags'],
-            ['code' => 'unique', 'title' => 'Уникальное', 'type' => 'bool'],
-            ['code' => 'description', 'title' => 'Текст', 'type' => 'html', 'required' => true],
+            [
+                'code' => 'mana_cost',
+                'title' => 'Мана',
+                'type' => 'text',
+                'icon' => 'mdi-star-four-points',
+                'color' => '#3b8ec2',
+            ],
+            ['code' => 'tags', 'title' => 'Признаки', 'type' => 'tags',],
+            ['code' => 'unique', 'title' => 'Уникальное', 'type' => 'bool',],
+            ['code' => 'description', 'title' => 'Текст', 'type' => 'html', 'required' => true,],
         ];
     }
 
@@ -334,11 +529,10 @@ final class DkiManifest
     private static function simpleTypeLayout(): array
     {
         return [
-            ['block' => 'header', 'fields' => []],
-            ['block' => 'art', 'fields' => []],
-            ['block' => 'stats', 'fields' => ['mana_cost']],
-            ['block' => 'tags', 'fields' => ['tags', 'unique']],
-            ['block' => 'body', 'fields' => ['description']],
+            ['slot' => 'headerRight', 'fields' => ['mana_cost']],
+            ['slot' => 'art', 'fields' => []],
+            ['slot' => 'typeLine', 'fields' => ['tags', 'unique']],
+            ['slot' => 'body', 'fields' => ['description']],
         ];
     }
 
@@ -350,18 +544,18 @@ final class DkiManifest
     private static function tokenTypes(): array
     {
         return [
-            ['code' => 'hp', 'title' => 'Здоровье'],
-            ['code' => 'mana', 'title' => 'Мана'],
-            ['code' => 'leadership', 'title' => 'Лидерство'],
-            ['code' => 'attack', 'title' => 'Атака'],
-            ['code' => 'xp', 'title' => 'Опыт'],
-            ['code' => 'level', 'title' => 'Уровень'],
-            ['code' => 'reaction', 'title' => 'Жетон реакции'],
-            ['code' => 'bond', 'title' => 'Жетон Уз'],
-            ['code' => 'flesh', 'title' => 'Плоть'],
-            ['code' => 'bone', 'title' => 'Кость'],
-            ['code' => '+1/+1', 'title' => 'Жетон +1/+1'],
-            ['code' => 'shield', 'title' => 'Щит'],
+            ['code' => 'hp', 'title' => 'Здоровье',],
+            ['code' => 'mana', 'title' => 'Мана',],
+            ['code' => 'leadership', 'title' => 'Лидерство',],
+            ['code' => 'attack', 'title' => 'Атака',],
+            ['code' => 'xp', 'title' => 'Опыт',],
+            ['code' => 'level', 'title' => 'Уровень',],
+            ['code' => 'reaction', 'title' => 'Жетон реакции',],
+            ['code' => 'bond', 'title' => 'Жетон Уз',],
+            ['code' => 'flesh', 'title' => 'Плоть',],
+            ['code' => 'bone', 'title' => 'Кость',],
+            ['code' => '+1/+1', 'title' => 'Жетон +1/+1',],
+            ['code' => 'shield', 'title' => 'Щит',],
         ];
     }
 }

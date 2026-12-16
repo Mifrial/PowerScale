@@ -8,6 +8,7 @@ import { cardSetStore } from '@/modules/Cards/CardSet/Mock/cardSetStore';
 import { cardDeckStore } from '@/modules/Cards/CardDeck/Mock/cardDeckStore';
 import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
 import type { CardInstance } from '@/modules/Cards/CardTable/Dto/CardInstance';
+import type { CounterRow } from '@/modules/Cards/CardTable/Dto/CounterRow';
 import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardTableInfo } from '@/modules/Cards/CardTable/Dto/CardTableInfo';
@@ -375,6 +376,27 @@ function validateDeck(table: CardTableInfo, deckId: number): void {
   if (deck.ruleset !== table.ruleset || deck.mode !== table.mode) {
     throw invalid('deckId', 'Тип колоды не совпадает с типом стола');
   }
+  const record = rulesetStore.getByCode(table.ruleset);
+  const mode = record ? findMode(record.manifest, table.mode) : null;
+  const deckConfig = mode?.deck ?? null;
+  if (!deckConfig) return;
+  const deckEntries = cardDeckStore.getEntries().filter((entry) => entry.deckId === deck.id);
+  const totals = new Map<string, number>();
+  for (const entry of deckEntries) {
+    const definition = cardSetStore.getDefinitionById(entry.definitionId);
+    const set = definition ? cardSetStore.getSetById(definition.setId) : undefined;
+    if (!definition || !definition.active || !set || !set.active || definition.deckable === false) {
+      throw invalid('deckId', 'В колоде есть недоступная карта');
+    }
+    if (!entry.sectionCode) throw invalid('deckId', 'Черновик колоды не заполнен');
+    totals.set(entry.sectionCode, (totals.get(entry.sectionCode) ?? 0) + entry.count);
+  }
+  for (const section of deckConfig.sections) {
+    const total = totals.get(section.code) ?? 0;
+    if (total < section.min || total > section.max) {
+      throw invalid('deckId', 'Черновик колоды не может быть подан на игру');
+    }
+  }
 }
 
 function deckDefinitionIds(deckId: number): number[] {
@@ -382,6 +404,23 @@ function deckDefinitionIds(deckId: number): number[] {
   cardDeckStore
     .getEntries()
     .filter((entry) => entry.deckId === deckId)
+    .forEach((entry) => {
+      for (let index = 0; index < entry.count; index += 1) ids.push(entry.definitionId);
+    });
+
+  return ids;
+}
+
+function deckDefinitionIdsForZone(deckId: number, mode: ManifestMode, deckZoneCode: string | null): number[] {
+  if (!mode.deck) return deckDefinitionIds(deckId);
+  if (deckZoneCode === null) return [];
+  const codes = new Set(
+    mode.deck.sections.filter((section) => section.targetZone === deckZoneCode).map((section) => section.code),
+  );
+  const ids: number[] = [];
+  cardDeckStore
+    .getEntries()
+    .filter((entry) => entry.deckId === deckId && entry.sectionCode && codes.has(entry.sectionCode))
     .forEach((entry) => {
       for (let index = 0; index < entry.count; index += 1) ids.push(entry.definitionId);
     });
@@ -766,6 +805,8 @@ function validateStart(
   const plan = deckPlan(mode);
   if (plan.hasSource) {
     if (!plan.deckZone) throw invalid('mode', 'Нет единственной колоды-источника');
+  }
+  if (plan.hasSource || mode.deck) {
     seats.forEach((seat) => {
       if (seat.userId === null) return;
       if (seat.deckId === null) throw invalid('deckId', 'Нужна дека стула');
@@ -778,7 +819,8 @@ function validateStart(
     const drawTotal = plan.drawZones.reduce((sum, zone) => sum + (zone.starting.count ?? 0), 0);
     seats.forEach((seat) => {
       if (seat.userId === null || seat.deckId === null) return;
-      if (deckDefinitionIds(seat.deckId).length < drawTotal) throw invalid('deck', 'В колоде недостаточно карт');
+      const ids = deckDefinitionIdsForZone(seat.deckId, mode, plan.deckZone?.code ?? null);
+      if (ids.length < drawTotal) throw invalid('deck', 'В колоде недостаточно карт');
     });
   }
 }
@@ -792,8 +834,10 @@ function materializeStart(
   const occupied = seats.filter((seat) => seat.userId !== null);
   const zoneRecords: CardTableZoneRecord[] = [];
   const zoneIds = new Map<string, number>();
+  const manifestZones = new Map<string, ManifestZone>();
   mode.zones.forEach((zone, index) => {
     if (!zoneIsActive(zone)) return;
+    manifestZones.set(zone.code, zone);
     if (zone.scope === 'table') {
       const id = cardTableStore.nextZoneId();
       zoneRecords.push({ id, tableId: table.id, seatId: null, scopeKey: 'table', code: zone.code, position: index });
@@ -811,12 +855,66 @@ function materializeStart(
   });
 
   const newInstances: CardInstance[] = [];
+  const newCounters: CounterRow[] = [];
+  const nextPositions = new Map<number, number>();
+  const nextPosition = (zoneId: number): number => {
+    const position = nextPositions.get(zoneId) ?? 0;
+    nextPositions.set(zoneId, position + 1);
+
+    return position;
+  };
+  const queueCard = (
+    zoneId: number,
+    definitionId: number,
+    ownerSeatId: number | null,
+    faceUp: boolean,
+    applyCounters: boolean,
+  ): void => {
+    const instance = createInstance(zoneId, definitionId, ownerSeatId, faceUp, nextPosition(zoneId));
+    newInstances.push(instance);
+    if (!applyCounters) return;
+    const definition = cardSetStore.getDefinitionById(definitionId);
+    if (!definition) return;
+    for (const counter of definition.startingCounters ?? []) {
+      newCounters.push({
+        tableId: table.id,
+        targetType: 'card',
+        targetId: instance.id,
+        type: counter.type,
+        count: counter.count,
+      });
+    }
+  };
+  const queueWithBundle = (
+    zoneId: number,
+    manifestZone: ManifestZone,
+    definitionId: number,
+    ownerSeatId: number | null,
+    faceUp: boolean,
+  ): void => {
+    const startingZone = manifestZone.kind !== 'deck' && manifestZone.kind !== 'hand';
+    queueCard(zoneId, definitionId, ownerSeatId, faceUp, startingZone);
+    if (!startingZone) return;
+    const host = cardSetStore.getDefinitionById(definitionId);
+    if (!host) throw invalid('startingCards', 'Определение карты не найдено');
+    for (const entry of host.startingCards ?? []) {
+      const child = cardSetStore.getDefinitionById(entry.definitionId);
+      const childSet = child ? cardSetStore.getSetById(child.setId) : undefined;
+      if (!child || !child.active || !childSet || !childSet.active) {
+        throw invalid('startingCards', 'Стартовая карта комплекта недоступна');
+      }
+      for (let index = 0; index < entry.count; index += 1) {
+        queueCard(zoneId, entry.definitionId, ownerSeatId, faceUp, true);
+      }
+    }
+  };
+
   const plan = deckPlan(mode);
   occupied.forEach((seat) => {
-    if (plan.hasSource && plan.deckZone) {
+    if (seat.deckId !== null && plan.deckZone) {
       const deckZoneId = zoneIds.get(`seat:${seat.id}|${plan.deckZone.code}`);
-      if (!deckZoneId || seat.deckId === null) throw invalid('mode', 'Зона колоды не создана');
-      let definitions = seat.deckId === null ? [] : deckDefinitionIds(seat.deckId);
+      if (!deckZoneId) throw invalid('mode', 'Зона колоды не создана');
+      let definitions = deckDefinitionIdsForZone(seat.deckId, mode, plan.deckZone.code);
       if (plan.deckZone.starting.shuffle === true) definitions = shuffleList(definitions);
       const remaining = [...definitions];
       plan.drawZones.forEach((drawZone) => {
@@ -826,12 +924,31 @@ function materializeStart(
         for (let index = 0; index < count; index += 1) {
           const definitionId = remaining.shift();
           if (definitionId === undefined) throw invalid('deck', 'В колоде недостаточно карт');
-          newInstances.push(createInstance(targetId, definitionId, seat.id, false, index));
+          queueCard(targetId, definitionId, seat.id, false, false);
         }
       });
-      remaining.forEach((definitionId, index) => {
-        newInstances.push(createInstance(deckZoneId, definitionId, seat.id, false, index));
+      remaining.forEach((definitionId) => {
+        queueCard(deckZoneId, definitionId, seat.id, false, false);
       });
+    }
+
+    if (mode.deck) {
+      const entries =
+        seat.deckId === null ? [] : cardDeckStore.getEntries().filter((entry) => entry.deckId === seat.deckId);
+      for (const section of mode.deck.sections) {
+        if (plan.deckZone && section.targetZone === plan.deckZone.code) continue;
+        const sectionEntries = entries.filter((entry) => entry.sectionCode === section.code);
+        let ids: number[] = [];
+        for (const entry of sectionEntries) {
+          for (let index = 0; index < entry.count; index += 1) ids.push(entry.definitionId);
+        }
+        if (section.shuffle) ids = shuffleList(ids);
+        const zoneId = zoneIds.get(`seat:${seat.id}|${section.targetZone}`);
+        const manifestZone = manifestZones.get(section.targetZone);
+        if (!zoneId || !manifestZone) throw invalid('mode', 'Зона секции колоды не создана');
+        const faceUp = section.faceUp ?? (manifestZone.kind !== 'deck' && manifestZone.kind !== 'hand');
+        ids.forEach((definitionId) => queueWithBundle(zoneId, manifestZone, definitionId, seat.id, faceUp));
+      }
     }
 
     mode.zones.forEach((zone) => {
@@ -843,9 +960,7 @@ function materializeStart(
         .filter((row) => row.tableId === table.id && row.seatId === seat.id && row.zoneCode === zone.code)
         .sort((left, right) => left.position - right.position);
       const faceUp = zone.kind !== 'deck' && zone.kind !== 'hand';
-      rows.forEach((row, index) => {
-        newInstances.push(createInstance(zoneId, row.definitionId, seat.id, faceUp, index));
-      });
+      rows.forEach((row) => queueWithBundle(zoneId, zone, row.definitionId, seat.id, faceUp));
     });
   });
 
@@ -858,13 +973,12 @@ function materializeStart(
       .filter((row) => row.tableId === table.id && row.seatId === null && row.zoneCode === zone.code)
       .sort((left, right) => left.position - right.position);
     const faceUp = zone.kind !== 'deck' && zone.kind !== 'hand';
-    rows.forEach((row, index) => {
-      newInstances.push(createInstance(zoneId, row.definitionId, null, faceUp, index));
-    });
+    rows.forEach((row) => queueWithBundle(zoneId, zone, row.definitionId, null, faceUp));
   });
 
   cardTableStore.replaceZones([...cardTableStore.getZones(), ...zoneRecords]);
   cardTableStore.replaceInstances([...cardTableStore.getInstances(), ...newInstances]);
+  cardTableStore.replaceCounterRows([...cardTableStore.getCounterRows(), ...newCounters]);
   clearSetup(table.id);
 }
 

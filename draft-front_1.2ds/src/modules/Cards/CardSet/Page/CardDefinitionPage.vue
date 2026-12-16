@@ -111,19 +111,45 @@ onMounted(load);
       </template>
 
       <template v-else-if="definition">
-        <v-row>
-          <v-col cols="12" md="6">
-            <v-card class="pa-3">
-              <v-text-field :model-value="definition.name" label="Название" readonly />
-              <v-text-field :model-value="definition.form" label="Форма" readonly />
-              <v-text-field :model-value="definition.types.join(', ')" label="Типы" readonly />
-            </v-card>
-          </v-col>
-          <v-col cols="12" md="6">
-            <CardPreview :definition="definition" :manifest="manifest" />
-          </v-col>
-        </v-row>
+        <div class="card-definition-page__layout">
+          <v-card class="card-definition-page__info pa-4">
+            <v-text-field :model-value="definition.name" label="Название" readonly />
+            <v-text-field :model-value="definition.form" label="Форма" readonly />
+            <v-text-field :model-value="definition.types.join(', ')" label="Типы" readonly />
+          </v-card>
+          <aside class="card-definition-page__preview">
+            <div class="card-definition-page__preview-sticky">
+              <CardPreview :definition="definition" :manifest="manifest" />
+            </div>
+          </aside>
+        </div>
       </template>
     </template>
   </v-container>
 </template>
+
+<style scoped>
+.card-definition-page__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 24px;
+  align-items: start;
+}
+
+.card-definition-page__preview-sticky {
+  position: sticky;
+  top: 16px;
+}
+
+@media (max-width: 960px) {
+  .card-definition-page__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-definition-page__preview-sticky {
+    position: static;
+    max-width: 360px;
+    margin-inline: auto;
+  }
+}
+</style>

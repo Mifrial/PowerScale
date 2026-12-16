@@ -10,8 +10,18 @@ const props = withDefaults(
     previewUrl?: string;
     alt?: string;
     compact?: boolean;
+    fill?: boolean;
+    fit?: 'contain' | 'cover';
   }>(),
-  { fileId: null, summary: null, previewUrl: '', alt: 'Изображение карты', compact: false },
+  {
+    fileId: null,
+    summary: null,
+    previewUrl: '',
+    alt: 'Изображение карты',
+    compact: false,
+    fill: false,
+    fit: 'contain',
+  },
 );
 
 const emit = defineEmits<{ loadError: [fileId: number | null] }>();
@@ -40,7 +50,13 @@ watch(
 </script>
 
 <template>
-  <div class="card-image-preview" :class="{ 'card-image-preview--compact': props.compact }">
+  <div
+    class="card-image-preview"
+    :class="[
+      `card-image-preview--${props.fit}`,
+      { 'card-image-preview--compact': props.compact, 'card-image-preview--fill': props.fill },
+    ]"
+  >
     <img v-if="src" :src="src" :alt="props.alt" loading="lazy" decoding="async" @error="onError" />
     <div v-else class="card-image-preview__placeholder">
       <v-icon icon="mdi-image-off-outline" size="36" />
@@ -61,6 +77,7 @@ watch(
 }
 
 .card-image-preview img {
+  display: block;
   max-width: 100%;
   max-height: 360px;
   object-fit: contain;
@@ -74,6 +91,24 @@ watch(
   max-height: 140px;
 }
 
+.card-image-preview--fill {
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+}
+
+.card-image-preview--fill img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}
+
+.card-image-preview--fill.card-image-preview--cover img {
+  object-fit: cover;
+}
+
 .card-image-preview__placeholder {
   display: flex;
   align-items: center;
@@ -81,5 +116,9 @@ watch(
   width: 100%;
   min-height: inherit;
   color: rgba(var(--v-theme-on-surface), 0.45);
+}
+
+.card-image-preview--fill .card-image-preview__placeholder {
+  height: 100%;
 }
 </style>

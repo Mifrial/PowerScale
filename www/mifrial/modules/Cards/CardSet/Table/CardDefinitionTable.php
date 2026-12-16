@@ -85,6 +85,11 @@ final class CardDefinitionTable extends SmartTableDefinition
                 FieldSettings::fromOptions(['required' => false, 'indexed' => true]),
                 'setNull',
             ),
+            new JsonField('image_display', FieldSettings::fromOptions(['required' => true, 'default' => []])),
+            new JsonField('starting_cards', FieldSettings::fromOptions(['required' => true, 'default' => []])),
+            new JsonField('starting_counters', FieldSettings::fromOptions(['required' => true, 'default' => []])),
+            new JsonField('required_cards', FieldSettings::fromOptions(['required' => true, 'default' => []])),
+            new BoolField('deckable', FieldSettings::fromOptions(['required' => true, 'default' => true])),
         ];
     }
 

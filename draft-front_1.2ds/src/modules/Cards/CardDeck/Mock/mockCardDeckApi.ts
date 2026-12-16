@@ -1,7 +1,9 @@
 import { ActionFailure } from '@/modules/Core/Engine/Service/ActionFailure';
+import type { ManifestDeckSection } from '@/modules/Cards/Card/Dto/ManifestDeckSection';
 import type { RuleSetRecord } from '@/modules/Cards/Card/Dto/RuleSetRecord';
 import { rulesetStore } from '@/modules/Cards/Card/Mock/rulesetStore';
 import type { CardDeck } from '@/modules/Cards/CardDeck/Dto/CardDeck';
+import type { CardDeckCandidateQuery } from '@/modules/Cards/CardDeck/Dto/CardDeckCandidateQuery';
 import type { CardDeckCreateRequest } from '@/modules/Cards/CardDeck/Dto/CardDeckCreateRequest';
 import type { CardDeckDetail } from '@/modules/Cards/CardDeck/Dto/CardDeckDetail';
 import type { CardDeckEntriesUpdateRequest } from '@/modules/Cards/CardDeck/Dto/CardDeckEntriesUpdateRequest';
@@ -12,7 +14,10 @@ import type { CardDeckPage } from '@/modules/Cards/CardDeck/Dto/CardDeckPage';
 import type { CardDeckQuery } from '@/modules/Cards/CardDeck/Dto/CardDeckQuery';
 import type { CardDeckUpdateRequest } from '@/modules/Cards/CardDeck/Dto/CardDeckUpdateRequest';
 import type { ICardDecksApi } from '@/modules/Cards/CardDeck/Interface/ICardDecksApi';
+import { cardDeckCompositionService } from '@/modules/Cards/CardDeck/Service/Instance/cardDeckCompositionService';
 import { CardDefinitionLimits } from '@/modules/Cards/CardSet/Constant/CardDefinitionLimits';
+import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
+import type { CardDefinitionPage } from '@/modules/Cards/CardSet/Dto/CardDefinitionPage';
 import { cardSetStore } from '@/modules/Cards/CardSet/Mock/cardSetStore';
 import { cardDeckStore } from '@/modules/Cards/CardDeck/Mock/cardDeckStore';
 
@@ -101,12 +106,16 @@ function countsMap(list: CardDeckEntryInput[]): Map<number, number> {
 
 function sameCounts(left: CardDeckEntryInput[], right: CardDeckEntryInput[]): boolean {
   if (left.length !== right.length) return false;
-  const map = countsMap(right);
+  const map = new Map(right.map((entry) => [entry.definitionId, entry]));
 
-  return left.every((entry) => map.get(entry.definitionId) === entry.count);
+  return left.every((entry) => {
+    const other = map.get(entry.definitionId);
+
+    return other?.count === entry.count && (other?.sectionCode ?? null) === (entry.sectionCode ?? null);
+  });
 }
 
-function invalidEntry(index: number, field: 'definitionId' | 'count', message: string): ActionFailure {
+function invalidEntry(index: number, field: 'definitionId' | 'count' | 'sectionCode', message: string): ActionFailure {
   return new ActionFailure('CARD_INVALID', message, { field: `entries.${index}.${field}` });
 }
 
@@ -121,7 +130,11 @@ function parseEntries(raw: unknown): CardDeckEntryInput[] {
 
     const map = element as Record<string, unknown>;
     const keys = Object.keys(map);
-    if (keys.some((key) => key !== 'definitionId' && key !== 'count') || keys.length !== 2) {
+    if (
+      keys.some((key) => key !== 'definitionId' && key !== 'count' && key !== 'sectionCode') ||
+      !keys.includes('definitionId') ||
+      !keys.includes('count')
+    ) {
       throw invalidEntry(index, 'definitionId', 'Некорректные ключи записи состава');
     }
 
@@ -135,9 +148,19 @@ function parseEntries(raw: unknown): CardDeckEntryInput[] {
       throw invalidEntry(index, 'count', 'Некорректное количество');
     }
 
+    let sectionCode: string | null = null;
+    if (map.sectionCode !== undefined && map.sectionCode !== null) {
+      if (typeof map.sectionCode !== 'string' || map.sectionCode.trim() === '' || map.sectionCode.length > 64) {
+        throw new ActionFailure('CARD_INVALID', 'Некорректная секция колоды', {
+          field: `entries.${index}.sectionCode`,
+        });
+      }
+      sectionCode = map.sectionCode.trim();
+    }
+
     if (seen.has(definitionId)) throw invalidEntry(index, 'definitionId', 'Карта указана дважды');
     seen.add(definitionId);
-    parsed.push({ definitionId, count });
+    parsed.push({ definitionId, count, sectionCode });
   });
 
   return parsed;
@@ -145,6 +168,11 @@ function parseEntries(raw: unknown): CardDeckEntryInput[] {
 
 function validateAvailableEntries(deck: CardDeck, input: CardDeckEntryInput[]): void {
   const saved = new Map(deckEntries(deck.id).map((entry) => [entry.definitionId, entry.count]));
+  const record = rulesetStore.getByCode(deck.ruleset);
+  const mode = record?.manifest.modes.find((entry) => entry.code === deck.mode);
+  const deckConfig = mode?.deck ?? null;
+  const present = new Set(input.map((entry) => entry.definitionId));
+  const sectionTotals = new Map<string, number>();
   input.forEach((entry, index) => {
     const definition = cardSetStore.getDefinitionById(entry.definitionId);
     if (!definition) throw invalidEntry(index, 'definitionId', 'Карта не найдена');
@@ -153,15 +181,88 @@ function validateAvailableEntries(deck: CardDeck, input: CardDeckEntryInput[]): 
       throw invalidEntry(index, 'definitionId', 'Набор из другой системы правил');
     }
 
-    if (definition.active && set.active) return;
-    if (!saved.has(entry.definitionId)) {
-      throw invalidEntry(index, 'definitionId', 'Карта или набор выключены');
+    if (!definition.active || !set.active || definition.deckable === false) {
+      if (!saved.has(entry.definitionId)) {
+        throw invalidEntry(index, 'definitionId', 'Карта или набор выключены');
+      }
+
+      if (saved.get(entry.definitionId) !== entry.count) {
+        throw invalidEntry(index, 'count', 'Нельзя менять количество выключенной карты');
+      }
+
+      return;
     }
 
-    if (saved.get(entry.definitionId) !== entry.count) {
-      throw invalidEntry(index, 'count', 'Нельзя менять количество выключенной карты');
+    for (const requiredId of definition.requiredCards ?? []) {
+      if (!present.has(requiredId)) {
+        throw invalidEntry(index, 'definitionId', 'Карта требует другую карту в колоде');
+      }
     }
+
+    if (!deckConfig) return;
+    const section = deckConfig.sections.find((item) => item.code === entry.sectionCode);
+    if (!entry.sectionCode || !section) {
+      throw invalidEntry(index, 'sectionCode', 'Секция колоды не найдена');
+    }
+    if (section.cardTypes.length > 0 && !definition.types.some((type) => section.cardTypes.includes(type))) {
+      throw invalidEntry(index, 'definitionId', 'Карта не подходит к секции');
+    }
+    if (definition.types.some((type) => section.excludeCardTypes.includes(type))) {
+      throw invalidEntry(index, 'definitionId', 'Тип карты исключён из секции');
+    }
+    for (const filter of section.fieldFilters) {
+      const stored = definition.fields[filter.field];
+      const matches =
+        typeof stored === 'number' && typeof filter.value === 'number'
+          ? stored === filter.value
+          : stored === filter.value;
+      if (!matches) throw invalidEntry(index, 'definitionId', 'Карта не подходит к фильтру секции');
+    }
+    if (entry.count > section.maxCopies) {
+      throw invalidEntry(index, 'count', 'Слишком много копий в секции');
+    }
+    if (deckConfig.uniqueField && definition.fields[deckConfig.uniqueField] === true && entry.count > 1) {
+      throw invalidEntry(index, 'count', 'Уникальную карту можно взять только один раз');
+    }
+    sectionTotals.set(section.code, (sectionTotals.get(section.code) ?? 0) + entry.count);
   });
+  if (deckConfig) {
+    for (const section of deckConfig.sections) {
+      if ((sectionTotals.get(section.code) ?? 0) > section.max) {
+        throw new ActionFailure('CARD_INVALID', 'Секция колоды переполнена', { field: 'entries' });
+      }
+    }
+  }
+}
+
+function resolveCandidateContext(query: CardDeckCandidateQuery): {
+  ruleset: string;
+  section: ManifestDeckSection | null;
+} {
+  const ruleset = query.ruleset.trim();
+  if (ruleset === '') throw new ActionFailure('CARD_INVALID', 'Система правил не указана', { field: 'ruleset' });
+  const record = requireDeckRecord(ruleset);
+  if (!record.active) throw new ActionFailure('CARD_INVALID', 'Система правил выключена', { field: 'ruleset' });
+  const modeCode = query.mode.trim();
+  if (modeCode === '') throw new ActionFailure('CARD_INVALID', 'Режим не указан', { field: 'mode' });
+  const mode = record.manifest.modes.find((entry) => entry.code === modeCode);
+  if (!mode || mode.active === false) {
+    throw new ActionFailure('CARD_INVALID', 'Режим выключен или отсутствует', { field: 'mode' });
+  }
+
+  const sectionCode = (query.sectionCode ?? '').trim();
+  if (!mode.deck) {
+    if (sectionCode !== '') {
+      throw new ActionFailure('CARD_INVALID', 'Секция колоды не найдена', { field: 'sectionCode' });
+    }
+
+    return { ruleset, section: null };
+  }
+
+  const section = mode.deck.sections.find((entry) => entry.code === sectionCode);
+  if (!section) throw new ActionFailure('CARD_INVALID', 'Секция колоды не найдена', { field: 'sectionCode' });
+
+  return { ruleset, section };
 }
 
 async function buildDetail(deck: CardDeck): Promise<CardDeckDetail> {
@@ -174,6 +275,7 @@ async function buildDetail(deck: CardDeck): Promise<CardDeckDetail> {
       deckId: deck.id,
       definitionId: entry.definitionId,
       count: entry.count,
+      sectionCode: entry.sectionCode ?? null,
       definition: await cardSetStore.createDefinitionView(definition),
       setName: set?.name ?? '',
       setActive: set?.active ?? false,
@@ -202,6 +304,66 @@ export const mockCardDeckApi: ICardDecksApi = {
     });
 
     return { items: structuredClone(matched.slice(offset, offset + limit)), total: matched.length };
+  },
+
+  async findCandidates(query: CardDeckCandidateQuery, _signal?: AbortSignal): Promise<CardDefinitionPage> {
+    const context = resolveCandidateContext(query);
+    const limit = query.limit ?? CardDefinitionLimits.defaultPageLimit;
+    const offset = query.offset ?? 0;
+    if (limit < 1 || limit > CardDefinitionLimits.maxPageLimit || offset < 0) {
+      throw new ActionFailure('CARD_INVALID', 'Некорректные границы страницы');
+    }
+
+    const rawForm: unknown = query.form;
+    if (rawForm !== undefined && rawForm !== 'typed' && rawForm !== 'image') {
+      throw new ActionFailure('CARD_INVALID', 'Некорректная форма карты', { field: 'form' });
+    }
+    const form = rawForm as 'typed' | 'image' | undefined;
+
+    const rawPresent: unknown = query.presentDefinitionIds ?? [];
+    if (!Array.isArray(rawPresent)) {
+      throw new ActionFailure('CARD_INVALID', 'Список присутствующих карт должен быть массивом', {
+        field: 'presentDefinitionIds',
+      });
+    }
+    const present = new Set<number>();
+    for (const rawId of rawPresent as unknown[]) {
+      if (typeof rawId !== 'number' || !Number.isInteger(rawId) || rawId < 1) {
+        throw new ActionFailure('CARD_INVALID', 'Некорректный id присутствующей карты', {
+          field: 'presentDefinitionIds',
+        });
+      }
+      present.add(rawId);
+    }
+
+    if (query.setId !== undefined) {
+      const set = cardSetStore.getSetById(query.setId);
+      if (!set || !set.active) throw new ActionFailure('CARD_NOT_FOUND', 'Набор карт не найден');
+    }
+
+    const activeIds = cardSetStore.getActiveSetIds();
+    const q = (query.q ?? '').trim().toLowerCase();
+    const matched = cardSetStore.getDefinitions().filter((definition) => {
+      if (!definition.active || !activeIds.has(definition.setId)) return false;
+      const set = cardSetStore.getSetById(definition.setId);
+      if (!set || set.ruleset !== context.ruleset) return false;
+      if (query.setId !== undefined && definition.setId !== query.setId) return false;
+      if (form !== undefined && definition.form !== form) return false;
+      if (q !== '' && !definition.name.toLowerCase().includes(q)) return false;
+      if (definition.deckable === false) return false;
+      for (const requiredId of definition.requiredCards ?? []) {
+        if (!present.has(requiredId)) return false;
+      }
+
+      return !context.section || cardDeckCompositionService.matchesSection(definition, context.section);
+    });
+
+    const items: CardDefinition[] = [];
+    for (const definition of matched.slice(offset, offset + limit)) {
+      items.push(await cardSetStore.createDefinitionView(definition));
+    }
+
+    return { items, total: matched.length };
   },
 
   async getDeck(id: number, _signal?: AbortSignal): Promise<CardDeckDetail> {
@@ -250,7 +412,11 @@ export const mockCardDeckApi: ICardDecksApi = {
     if (!deck.active) throw new ActionFailure('CARD_INVALID', 'Колода выключена');
     const input = parseEntries(request.entries);
     const stored = deckEntries(deck.id);
-    const storedInput = stored.map((entry) => ({ definitionId: entry.definitionId, count: entry.count }));
+    const storedInput = stored.map((entry) => ({
+      definitionId: entry.definitionId,
+      count: entry.count,
+      sectionCode: entry.sectionCode ?? null,
+    }));
     const disabled = disabledTypeField(deck);
     if (disabled !== null) {
       if (!sameCounts(input, storedInput)) {
@@ -261,17 +427,27 @@ export const mockCardDeckApi: ICardDecksApi = {
     }
 
     validateAvailableEntries(deck, input);
-    const inputMap = countsMap(input);
+    const inputMap = new Map(input.map((entry) => [entry.definitionId, entry]));
     const savedMap = countsMap(storedInput);
     const kept: CardDeckEntry[] = stored.filter((entry) => inputMap.has(entry.definitionId));
-    const updatedKept = kept.map((entry) => ({
-      deckId: deck.id,
-      definitionId: entry.definitionId,
-      count: inputMap.get(entry.definitionId) ?? entry.count,
-    }));
+    const updatedKept = kept.map((entry) => {
+      const next = inputMap.get(entry.definitionId);
+
+      return {
+        deckId: deck.id,
+        definitionId: entry.definitionId,
+        count: next?.count ?? entry.count,
+        sectionCode: next?.sectionCode ?? null,
+      };
+    });
     const added: CardDeckEntry[] = input
       .filter((entry) => !savedMap.has(entry.definitionId))
-      .map((entry) => ({ deckId: deck.id, definitionId: entry.definitionId, count: entry.count }));
+      .map((entry) => ({
+        deckId: deck.id,
+        definitionId: entry.definitionId,
+        count: entry.count,
+        sectionCode: entry.sectionCode ?? null,
+      }));
     cardDeckStore.replaceEntries([...entries().filter((entry) => entry.deckId !== deck.id), ...updatedKept, ...added]);
 
     return buildDetail(deck);

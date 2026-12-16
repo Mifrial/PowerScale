@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Cards\CardTable\Service;
 
+use Mifrial\Cards\Card\Dto\ManifestDeck;
+use Mifrial\Cards\Card\Dto\ManifestDeckSection;
 use Mifrial\Cards\Card\Dto\ManifestMode;
 use Mifrial\Cards\Card\Dto\ManifestZone;
 use Mifrial\Cards\Card\Enum\StartingSource;
@@ -15,7 +17,11 @@ use Mifrial\Cards\Card\Enum\ZoneKind;
 use Mifrial\Cards\Card\Enum\ZoneScope;
 use Mifrial\Cards\Card\Exception\CardInvalidException;
 use Mifrial\Cards\Card\Exception\CardNotFoundException;
+use Mifrial\Cards\CardDeck\Dto\CardDeckEntryRecord;
 use Mifrial\Cards\CardDeck\Interface\Service\ICardDecks;
+use Mifrial\Cards\CardSet\Dto\CardDefinitionRecord;
+use Mifrial\Cards\CardSet\Interface\Service\ICardDefinitions;
+use Mifrial\Cards\CardTable\Dto\CardCounterNew;
 use Mifrial\Cards\CardTable\Dto\CardTableCommandMeta;
 use Mifrial\Cards\CardTable\Dto\CardTableNew;
 use Mifrial\Cards\CardTable\Dto\CardTablePage;
@@ -25,10 +31,12 @@ use Mifrial\Cards\CardTable\Dto\CardTableSeatRecord;
 use Mifrial\Cards\CardTable\Dto\CardTableSnapshot;
 use Mifrial\Cards\CardTable\Dto\CardTableSummary;
 use Mifrial\Cards\CardTable\Dto\TableSetupChoiceRecord;
+use Mifrial\Cards\CardTable\Enum\CounterTargetType;
 use Mifrial\Cards\CardTable\Enum\TableStatus;
 use Mifrial\Cards\CardTable\Exception\CardTableConflictException;
 use Mifrial\Cards\CardTable\Exception\CardTableDeniedException;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTables;
+use Mifrial\Cards\CardTable\Repository\CardCounterRepository;
 use Mifrial\Cards\CardTable\Repository\CardInstanceRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableDeliveryRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableRepository;
@@ -60,6 +68,8 @@ final class CardTables implements ICardTables
      * @param ITransactionRunner $transactionRunner Транзакции.
      * @param CardTableCommandMetaFactory $metaFactory Фабрика метаданных.
      * @param CardTableDeliveryRepository $delivery Outbox-строки доставки.
+     * @param ICardDefinitions $definitions Определения карт.
+     * @param CardCounterRepository $counters Счётчики стола.
      *
      * @return void
      */
@@ -77,6 +87,8 @@ final class CardTables implements ICardTables
         private readonly ITransactionRunner $transactionRunner,
         private readonly CardTableCommandMetaFactory $metaFactory,
         private readonly CardTableDeliveryRepository $delivery,
+        private readonly ICardDefinitions $definitions,
+        private readonly CardCounterRepository $counters,
     ) {
     }
 
@@ -341,10 +353,17 @@ final class CardTables implements ICardTables
             $manifest = $this->setupRules->requireActiveTableManifest($table);
             $choices = $this->setup->findByTableId($tableId);
             $this->setupRules->validateStart($table, $manifest['record'], $manifest['mode'], $seats, $choices);
-            $deckDefinitions = $this->collectDeckDefinitions($seats, $manifest['mode']);
-            $this->setupRules->validateDrawCounts($manifest['mode'], $deckDefinitions);
+            $deckData = $this->collectDeckData($seats, $manifest['mode']);
+            $this->setupRules->validateDrawCounts($manifest['mode'], $deckData['deck']);
             $this->rules->assertVersion($table, $expectedVersion);
-            $created = $this->materialize($table, $seats, $manifest['mode'], $choices, $deckDefinitions);
+            $created = $this->materialize(
+                $table,
+                $seats,
+                $manifest['mode'],
+                $choices,
+                $deckData['deck'],
+                $deckData['sections'],
+            );
             $this->setup->deleteByTableId($tableId);
             $hostSeat = $this->rules->getHostSeat($seats);
             $this->updateConditional($tableId, $expectedVersion, [
@@ -622,37 +641,94 @@ final class CardTables implements ICardTables
     }
 
     /**
-     * Разворачивает определения деки по занятым стульям.
+     * Собирает определения колоды для зоны колоды/добора и секции других зон.
      *
      * @param array<int, CardTableSeatRecord> $seats Стулья.
      * @param ManifestMode $mode Режим.
      *
-     * @return array<int, array<int, int>> Определения по seatId.
+     * @return array{deck: array<int, array<int, int>>,
+     *     sections: array<int, array<int, array{section: ManifestDeckSection, definitionIds: array<int, int>}>>} Данные.
      */
-    private function collectDeckDefinitions(array $seats, ManifestMode $mode): array
+    private function collectDeckData(array $seats, ManifestMode $mode): array
     {
         $plan = $this->setupRules->getDeckPlan($mode);
-        if (!$plan['hasSource']) {
-            return [];
+        $deckConfig = $mode->getDeck();
+        if (!$plan['hasSource'] && !$deckConfig instanceof ManifestDeck) {
+            return ['deck' => [], 'sections' => []];
         }
 
-        $result = [];
+        $deckZoneCode = $plan['deckZone']?->getCode();
+        $result = ['deck' => [], 'sections' => []];
         foreach ($seats as $seat) {
             if ($seat->getUserId() === null || $seat->getDeckId() === null) {
                 continue;
             }
 
-            $definitionIds = [];
-            foreach ($this->decks->findDeckEntries($seat->getDeckId()) as $entry) {
-                for ($index = 0; $index < $entry->getCount(); $index++) {
-                    $definitionIds[] = $entry->getDefinitionId();
+            $entries = $this->decks->findDeckEntries($seat->getDeckId());
+            if (!$deckConfig instanceof ManifestDeck) {
+                $result['deck'][$seat->getId()] = $this->expandEntryIds($entries);
+
+                continue;
+            }
+
+            $bySection = [];
+            foreach ($entries as $entry) {
+                $code = $entry->getSectionCode();
+                if ($code === null) {
+                    throw new CardInvalidException('Card deck section is invalid', null, ['field' => 'deckId']);
+                }
+
+                $bySection[$code][] = $entry;
+            }
+
+            $known = [];
+            $deckIds = [];
+            foreach ($deckConfig->getSections() as $section) {
+                $known[$section->getCode()] = true;
+                $sectionIds = $this->expandEntryIds($bySection[$section->getCode()] ?? []);
+                if ($section->isShuffle()) {
+                    $sectionIds = $this->shuffler->shuffle($sectionIds);
+                }
+
+                if ($deckZoneCode !== null && $section->getTargetZone() === $deckZoneCode) {
+                    $deckIds = array_merge($deckIds, $sectionIds);
+                } elseif ($sectionIds !== []) {
+                    $result['sections'][$seat->getId()][] = [
+                        'section' => $section,
+                        'definitionIds' => $sectionIds,
+                    ];
                 }
             }
 
-            $result[$seat->getId()] = $definitionIds;
+            foreach (array_keys($bySection) as $code) {
+                if (!isset($known[$code])) {
+                    throw new CardInvalidException('Card deck section is invalid', null, ['field' => 'deckId']);
+                }
+            }
+
+            $result['deck'][$seat->getId()] = $deckIds;
         }
 
         return $result;
+    }
+
+    /**
+     * Разворачивает записи состава в плоский список определений.
+     *
+     * @param array<int, CardDeckEntryRecord> $entries Записи.
+     *
+     * @return array<int, int> Id определений.
+     */
+    private function expandEntryIds(array $entries): array
+    {
+        $ids = [];
+        foreach ($entries as $entry) {
+            for ($index = 0; $index < $entry->getCount(); $index++) {
+                $ids[] = $entry->getDefinitionId();
+            }
+        }
+
+        return $ids;
     }
 
     /**
@@ -663,6 +739,7 @@ final class CardTables implements ICardTables
      * @param ManifestMode $mode Режим.
      * @param array<int, TableSetupChoiceRecord> $choices Выборы.
      * @param array<int, array<int, int>> $deckDefinitions Деки.
+     * @param array<int, array<int, array{section: ManifestDeckSection, definitionIds: array<int, int>}>> $seatSections Секции.
      *
      * @return array{zoneIds: array<int, int>, instanceIds: array<int, int>} Созданные id.
      */
@@ -672,24 +749,168 @@ final class CardTables implements ICardTables
         ManifestMode $mode,
         array $choices,
         array $deckDefinitions,
+        array $seatSections,
     ): array {
         $createdZones = $this->createZones($table, $seats, $mode);
         $zoneMap = $createdZones['map'];
-        $rows = [];
+        $definitions = $this->loadStartDefinitions($deckDefinitions, $seatSections, $choices);
+        $bundleCache = [];
+        $placements = [];
+        $nextPositions = [];
         $plan = $this->setupRules->getDeckPlan($mode);
         foreach ($seats as $seat) {
             if ($seat->getUserId() === null) {
                 continue;
             }
 
-            $this->appendSeatDeckRows($rows, $seat, $zoneMap, $plan, $deckDefinitions);
-            $this->appendManualRows($rows, $seat, $mode, $zoneMap, $choices);
+            $this->appendSeatDeckPlacements(
+                $placements,
+                $nextPositions,
+                $seat,
+                $zoneMap,
+                $plan,
+                $deckDefinitions,
+            );
+            foreach ($seatSections[$seat->getId()] ?? [] as $sectionData) {
+                $section = $sectionData['section'];
+                $zone = $this->findZone($mode, $section->getTargetZone());
+                $zoneId = $zoneMap['seat:' . $seat->getId() . '|' . $section->getTargetZone()] ?? null;
+                if ($zone === null || !is_int($zoneId)) {
+                    throw new CardInvalidException('Card deck section zone is missing');
+                }
+
+                $faceUp = $section->getFaceUp() ?? $this->defaultFaceUp($zone);
+                foreach ($sectionData['definitionIds'] as $definitionId) {
+                    $this->queueWithBundle(
+                        $placements,
+                        $nextPositions,
+                        $zoneId,
+                        $definitionId,
+                        $seat->getId(),
+                        $seat->getId(),
+                        $faceUp,
+                        $zone,
+                        $definitions,
+                        $bundleCache,
+                    );
+                }
+            }
+
+            $this->appendManualSeatPlacements(
+                $placements,
+                $nextPositions,
+                $seat,
+                $mode,
+                $zoneMap,
+                $choices,
+                $definitions,
+                $bundleCache,
+            );
         }
 
-        $this->appendManualTableRows($rows, $mode, $zoneMap, $choices);
+        $this->appendManualTablePlacements(
+            $placements,
+            $nextPositions,
+            $mode,
+            $zoneMap,
+            $choices,
+            $definitions,
+            $bundleCache,
+        );
+        $rows = [];
+        foreach ($placements as $placement) {
+            $rows[] = $this->instanceRow(
+                $placement['zoneId'],
+                $placement['definitionId'],
+                $placement['ownerSeatId'],
+                $placement['controllerSeatId'],
+                $placement['faceUp'],
+                $placement['position'],
+            );
+        }
+
         $instanceIds = $rows === [] ? [] : $this->instances->addMany($rows);
+        foreach ($placements as $index => $placement) {
+            $instanceId = $instanceIds[$index] ?? null;
+            if (!is_int($instanceId) || !$placement['applyCounters']) {
+                continue;
+            }
+
+            $definition = $definitions[$placement['definitionId']] ?? null;
+            if (!$definition instanceof CardDefinitionRecord) {
+                continue;
+            }
+
+            foreach ($definition->getStartingCounters() as $counter) {
+                $this->counters->add(CardCounterNew::fromNormalized([
+                    'tableId' => $table->getId(),
+                    'targetType' => CounterTargetType::CARD,
+                    'targetId' => $instanceId,
+                    'type' => $counter['type'],
+                    'count' => $counter['count'],
+                ]));
+            }
+        }
 
         return ['zoneIds' => $createdZones['ids'], 'instanceIds' => $instanceIds];
+    }
+
+    /**
+     * Загружает определения стартовых карт и комплектов.
+     *
+     * @param array<int, array<int, int>> $deckDefinitions Деки.
+     * @param array<int, array<int, array{section: ManifestDeckSection, definitionIds: array<int, int>}>> $seatSections Секции.
+     * @param array<int, TableSetupChoiceRecord> $choices Выборы.
+     *
+     * @return array<int, CardDefinitionRecord> Определения по id.
+     */
+    private function loadStartDefinitions(
+        array $deckDefinitions,
+        array $seatSections,
+        array $choices,
+    ): array {
+        $ids = [];
+        foreach ($deckDefinitions as $list) {
+            foreach ($list as $id) {
+                $ids[$id] = $id;
+            }
+        }
+
+        foreach ($seatSections as $sections) {
+            foreach ($sections as $sectionData) {
+                foreach ($sectionData['definitionIds'] as $id) {
+                    $ids[$id] = $id;
+                }
+            }
+        }
+
+        foreach ($choices as $choice) {
+            $id = $choice->getDefinitionId();
+            $ids[$id] = $id;
+        }
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $definitions = $this->definitions->findByIds(array_values($ids), true);
+        $childIds = [];
+        foreach ($definitions as $definition) {
+            foreach ($definition->getStartingCards() as $entry) {
+                $childIds[$entry['definitionId']] = true;
+            }
+        }
+
+        if ($childIds !== []) {
+            $active = $this->definitions->findByIds(array_keys($childIds), false);
+            foreach ($active as $id => $definition) {
+                if (!isset($definitions[$id])) {
+                    $definitions[$id] = $definition;
+                }
+            }
+        }
+
+        return $definitions;
     }
 
     /**
@@ -752,9 +973,10 @@ final class CardTables implements ICardTables
     }
 
     /**
-     * Добавляет строки колоды и drawFromDeck для стула.
+     * Добавляет размещения колоды и drawFromDeck для стула.
      *
-     * @param array<int, array<string, mixed>> $rows Строки.
+     * @param array<int, array<string, mixed>> $placements Размещения.
+     * @param array<int, int> $nextPositions Следующие позиции зон.
      * @param CardTableSeatRecord $seat Стул.
      * @param array<string, int> $zoneMap Зоны.
      * @param array{hasSource: bool, deckZone: ManifestZone|null, drawZones: array<int, ManifestZone>} $plan План.
@@ -762,8 +984,9 @@ final class CardTables implements ICardTables
      *
      * @return void
      */
-    private function appendSeatDeckRows(
-        array &$rows,
+    private function appendSeatDeckPlacements(
+        array &$placements,
+        array &$nextPositions,
         CardTableSeatRecord $seat,
         array $zoneMap,
         array $plan,
@@ -784,32 +1007,8 @@ final class CardTables implements ICardTables
             throw new CardInvalidException('Card deck zone is missing');
         }
 
-        $remaining = $this->appendDrawRows($rows, $seat, $plan['drawZones'], $zoneMap, $definitions);
-        foreach (array_values($remaining) as $position => $definitionId) {
-            $rows[] = $this->instanceRow($deckZoneId, $definitionId, $seat->getId(), $seat->getId(), false, $position);
-        }
-    }
-
-    /**
-     * Добавляет строки drawFromDeck и возвращает остаток колоды.
-     *
-     * @param array<int, array<string, mixed>> $rows Строки.
-     * @param CardTableSeatRecord $seat Стул.
-     * @param array<int, ManifestZone> $drawZones Зоны добора.
-     * @param array<string, int> $zoneMap Зоны.
-     * @param array<int, int> $definitions Дека.
-     *
-     * @return array<int, int> Остаток колоды.
-     */
-    private function appendDrawRows(
-        array &$rows,
-        CardTableSeatRecord $seat,
-        array $drawZones,
-        array $zoneMap,
-        array $definitions,
-    ): array {
         $remaining = array_values($definitions);
-        foreach ($drawZones as $drawZone) {
+        foreach ($plan['drawZones'] as $drawZone) {
             $count = $drawZone->getStarting()->getCount() ?? 0;
             $targetId = $zoneMap['seat:' . $seat->getId() . '|' . $drawZone->getCode()] ?? null;
             if (!is_int($targetId)) {
@@ -822,29 +1021,56 @@ final class CardTables implements ICardTables
                     throw new CardInvalidException('Card deck has not enough cards', null, ['field' => 'deck']);
                 }
 
-                $rows[] = $this->instanceRow($targetId, $definitionId, $seat->getId(), $seat->getId(), false, $index);
+                $this->queuePlacement(
+                    $placements,
+                    $nextPositions,
+                    $targetId,
+                    $definitionId,
+                    $seat->getId(),
+                    $seat->getId(),
+                    false,
+                    false,
+                );
             }
         }
 
-        return $remaining;
+        foreach ($remaining as $definitionId) {
+            $this->queuePlacement(
+                $placements,
+                $nextPositions,
+                $deckZoneId,
+                $definitionId,
+                $seat->getId(),
+                $seat->getId(),
+                false,
+                false,
+            );
+        }
     }
 
     /**
-     * Добавляет строки ручных зон стула.
+     * Добавляет размещения ручных зон стула.
      *
-     * @param array<int, array<string, mixed>> $rows Строки.
+     * @param array<int, array<string, mixed>> $placements Размещения.
+     * @param array<int, int> $nextPositions Следующие позиции зон.
      * @param CardTableSeatRecord $seat Стул.
+     * @param ManifestMode $mode Режим.
      * @param array<string, int> $zoneMap Зоны.
      * @param array<int, TableSetupChoiceRecord> $choices Выборы.
+     * @param array<int, CardDefinitionRecord> $definitions Определения.
+     * @param array<int, CardDefinitionRecord> $bundleCache Кэш активных карт комплектов.
      *
      * @return void
      */
-    private function appendManualRows(
-        array &$rows,
+    private function appendManualSeatPlacements(
+        array &$placements,
+        array &$nextPositions,
         CardTableSeatRecord $seat,
         ManifestMode $mode,
         array $zoneMap,
         array $choices,
+        array &$definitions,
+        array &$bundleCache,
     ): void {
         foreach ($mode->getZones() as $zone) {
             if (!$this->isActiveManual($zone, ZoneScope::SEAT)) {
@@ -853,26 +1079,44 @@ final class CardTables implements ICardTables
 
             $zoneChoiceRows = $this->choicesFor($choices, $seat->getId(), $zone->getCode());
             $zoneId = $zoneMap['seat:' . $seat->getId() . '|' . $zone->getCode()] ?? null;
-            $faceUp = $zone->getKind() !== ZoneKind::DECK && $zone->getKind() !== ZoneKind::HAND;
-            $this->appendChoiceInstances($rows, $zoneId, $zoneChoiceRows, $seat->getId(), $faceUp);
+            if (!is_int($zoneId)) {
+                continue;
+            }
+
+            $this->appendChoicePlacements(
+                $placements,
+                $nextPositions,
+                $zoneId,
+                $zoneChoiceRows,
+                $zone,
+                $seat->getId(),
+                $definitions,
+                $bundleCache,
+            );
         }
     }
 
     /**
-     * Добавляет строки табличных ручных зон.
+     * Добавляет размещения ручных табличных зон.
      *
-     * @param array<int, array<string, mixed>> $rows Строки.
+     * @param array<int, array<string, mixed>> $placements Размещения.
+     * @param array<int, int> $nextPositions Следующие позиции зон.
      * @param ManifestMode $mode Режим.
      * @param array<string, int> $zoneMap Зоны.
      * @param array<int, TableSetupChoiceRecord> $choices Выборы.
+     * @param array<int, CardDefinitionRecord> $definitions Определения.
+     * @param array<int, CardDefinitionRecord> $bundleCache Кэш активных карт комплектов.
      *
      * @return void
      */
-    private function appendManualTableRows(
-        array &$rows,
+    private function appendManualTablePlacements(
+        array &$placements,
+        array &$nextPositions,
         ManifestMode $mode,
         array $zoneMap,
         array $choices,
+        array &$definitions,
+        array &$bundleCache,
     ): void {
         foreach ($mode->getZones() as $zone) {
             if (!$this->isActiveManual($zone, ZoneScope::TABLE)) {
@@ -881,48 +1125,196 @@ final class CardTables implements ICardTables
 
             $zoneChoiceRows = $this->choicesFor($choices, null, $zone->getCode());
             $zoneId = $zoneMap['table|' . $zone->getCode()] ?? null;
-            $faceUp = $zone->getKind() !== ZoneKind::DECK && $zone->getKind() !== ZoneKind::HAND;
-            $this->appendChoiceInstances($rows, $zoneId, $zoneChoiceRows, null, $faceUp);
+            if (!is_int($zoneId)) {
+                continue;
+            }
+
+            $this->appendChoicePlacements(
+                $placements,
+                $nextPositions,
+                $zoneId,
+                $zoneChoiceRows,
+                $zone,
+                null,
+                $definitions,
+                $bundleCache,
+            );
         }
     }
 
     /**
-     * Добавляет экземпляры ручной зоны.
+     * Добавляет размещения выбранных карт зоны.
      *
-     * @param array<int, array<string, mixed>> $rows Строки.
-     * @param mixed $zoneId Id зоны.
-     * @param array<int, TableSetupChoiceRecord> $choiceRows Выборы зоны.
+     * @param array<int, array<string, mixed>> $placements Размещения.
+     * @param array<int, int> $nextPositions Следующие позиции зон.
+     * @param int $zoneId Зона.
+     * @param array<int, TableSetupChoiceRecord> $choiceRows Выборы.
+     * @param ManifestZone $zone Объявление зоны.
      * @param int|null $seatId Стул или null.
-     * @param bool $faceUp Лицом вверх.
+     * @param array<int, CardDefinitionRecord> $definitions Определения.
+     * @param array<int, CardDefinitionRecord> $bundleCache Кэш активных карт комплектов.
      *
      * @return void
      */
-    private function appendChoiceInstances(
-        array &$rows,
-        mixed $zoneId,
+    private function appendChoicePlacements(
+        array &$placements,
+        array &$nextPositions,
+        int $zoneId,
         array $choiceRows,
+        ManifestZone $zone,
         ?int $seatId,
-        bool $faceUp,
+        array &$definitions,
+        array &$bundleCache,
     ): void {
-        if (!is_int($zoneId)) {
-            return;
-        }
-
         usort(
             $choiceRows,
             static fn (TableSetupChoiceRecord $a, TableSetupChoiceRecord $b): int => $a->getPosition()
                 <=> $b->getPosition(),
         );
-        foreach ($choiceRows as $position => $row) {
-            $rows[] = $this->instanceRow(
+        $faceUp = $this->defaultFaceUp($zone);
+        foreach ($choiceRows as $row) {
+            $this->queueWithBundle(
+                $placements,
+                $nextPositions,
                 $zoneId,
                 $row->getDefinitionId(),
                 $seatId,
                 $seatId,
                 $faceUp,
-                $position,
+                $zone,
+                $definitions,
+                $bundleCache,
             );
         }
+    }
+
+    /**
+     * Добавляет карту и её стартовый комплект в одну зону.
+     *
+     * @param array<int, array<string, mixed>> $placements Размещения.
+     * @param array<int, int> $nextPositions Следующие позиции зон.
+     * @param int $zoneId Зона.
+     * @param int $definitionId Определение.
+     * @param int|null $ownerSeatId Владелец.
+     * @param int|null $controllerSeatId Контроллер.
+     * @param bool $faceUp Лицом вверх.
+     * @param ManifestZone $zone Зона.
+     * @param array<int, CardDefinitionRecord> $definitions Определения.
+     * @param array<int, CardDefinitionRecord> $bundleCache Кэш активных карт комплектов.
+     *
+     * @return void
+     */
+    private function queueWithBundle(
+        array &$placements,
+        array &$nextPositions,
+        int $zoneId,
+        int $definitionId,
+        ?int $ownerSeatId,
+        ?int $controllerSeatId,
+        bool $faceUp,
+        ManifestZone $zone,
+        array &$definitions,
+        array &$bundleCache,
+    ): void {
+        $startingZone = $zone->getKind() !== ZoneKind::DECK && $zone->getKind() !== ZoneKind::HAND;
+        $this->queuePlacement(
+            $placements,
+            $nextPositions,
+            $zoneId,
+            $definitionId,
+            $ownerSeatId,
+            $controllerSeatId,
+            $faceUp,
+            $startingZone,
+        );
+        if (!$startingZone) {
+            return;
+        }
+
+        $host = $definitions[$definitionId] ?? null;
+        if (!$host instanceof CardDefinitionRecord) {
+            throw new CardInvalidException('Card definition is unavailable', null, ['field' => 'startingCards']);
+        }
+
+        foreach ($host->getStartingCards() as $entry) {
+            $childId = $entry['definitionId'];
+            if (!isset($bundleCache[$childId])) {
+                $active = $this->definitions->findByIds([$childId], false);
+                $child = $active[$childId] ?? null;
+                if (!$child instanceof CardDefinitionRecord) {
+                    throw new CardInvalidException(
+                        'Card starting card is unavailable',
+                        null,
+                        ['field' => 'startingCards'],
+                    );
+                }
+
+                $bundleCache[$childId] = $child;
+                $definitions[$childId] = $child;
+            }
+
+            for ($index = 0; $index < $entry['count']; $index++) {
+                $this->queuePlacement(
+                    $placements,
+                    $nextPositions,
+                    $zoneId,
+                    $childId,
+                    $ownerSeatId,
+                    $controllerSeatId,
+                    $faceUp,
+                    true,
+                );
+            }
+        }
+    }
+
+    /**
+     * Добавляет одно размещение в очередь.
+     *
+     * @param array<int, array<string, mixed>> $placements Размещения.
+     * @param array<int, int> $nextPositions Следующие позиции зон.
+     * @param int $zoneId Зона.
+     * @param int $definitionId Определение.
+     * @param int|null $ownerSeatId Владелец.
+     * @param int|null $controllerSeatId Контроллер.
+     * @param bool $faceUp Лицом вверх.
+     * @param bool $applyCounters Накладывать стартовые жетоны.
+     *
+     * @return void
+     */
+    private function queuePlacement(
+        array &$placements,
+        array &$nextPositions,
+        int $zoneId,
+        int $definitionId,
+        ?int $ownerSeatId,
+        ?int $controllerSeatId,
+        bool $faceUp,
+        bool $applyCounters,
+    ): void {
+        $position = $nextPositions[$zoneId] ?? 0;
+        $nextPositions[$zoneId] = $position + 1;
+        $placements[] = [
+            'zoneId' => $zoneId,
+            'definitionId' => $definitionId,
+            'ownerSeatId' => $ownerSeatId,
+            'controllerSeatId' => $controllerSeatId,
+            'faceUp' => $faceUp,
+            'applyCounters' => $applyCounters,
+            'position' => $position,
+        ];
+    }
+
+    /**
+     * Лицом вверх по умолчанию для зоны.
+     *
+     * @param ManifestZone $zone Зона.
+     *
+     * @return bool Признак.
+     */
+    private function defaultFaceUp(ManifestZone $zone): bool
+    {
+        return $zone->getKind() !== ZoneKind::DECK && $zone->getKind() !== ZoneKind::HAND;
     }
 
     /**
@@ -991,5 +1383,24 @@ final class CardTables implements ICardTables
                 && $row->getZoneCode() === $zoneCode
                 && $row->getSeatId() === $seatId,
         ));
+    }
+
+    /**
+     * Находит зону режима по коду.
+     *
+     * @param ManifestMode $mode Режим.
+     * @param string $code Код.
+     *
+     * @return ManifestZone|null Зона или null.
+     */
+    private function findZone(ManifestMode $mode, string $code): ?ManifestZone
+    {
+        foreach ($mode->getZones() as $zone) {
+            if ($zone->getCode() === $code) {
+                return $zone;
+            }
+        }
+
+        return null;
     }
 }

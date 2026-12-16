@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Cards\CardDeck\Service;
 
+use Mifrial\Cards\Card\Dto\ManifestDeck;
+use Mifrial\Cards\Card\Dto\ManifestDeckSection;
 use Mifrial\Cards\Card\Dto\ManifestMode;
 use Mifrial\Cards\Card\Dto\RuleSetManifest;
 use Mifrial\Cards\Card\Exception\CardInvalidException;
@@ -80,6 +82,90 @@ final class CardDeckRules
         }
 
         return ['ruleset' => $ruleset, 'mode' => $modeRaw];
+    }
+
+    /**
+     * Проверяет систему, режим и секцию для подбора кандидатов колоды.
+     *
+     * @param string $rulesetRaw Код системы.
+     * @param string $modeRaw Код режима.
+     * @param string|null $sectionCodeRaw Код секции или null без секций.
+     *
+     * @return array{ruleset: string, mode: string, section: ManifestDeckSection|null} Контекст.
+     *
+     * @throws CardNotFoundException Если системы правил нет.
+     * @throws CardInvalidException Если система, режим или секция недопустимы.
+     */
+    public function resolveCandidateSection(string $rulesetRaw, string $modeRaw, ?string $sectionCodeRaw): array
+    {
+        $ruleset = trim($rulesetRaw);
+        if ($ruleset === '') {
+            throw new CardInvalidException('Card deck ruleset is invalid', null, ['field' => 'ruleset']);
+        }
+
+        $modeCode = trim($modeRaw);
+        if ($modeCode === '') {
+            throw new CardInvalidException('Card deck mode is invalid', null, ['field' => 'mode']);
+        }
+
+        $type = $this->resolveCreateType($ruleset, $modeCode);
+        $record = $this->ruleSetManifests->getByCode($type['ruleset']);
+        $mode = $this->findMode($record->getManifest(), $type['mode']);
+        $deckConfig = $mode?->getDeck();
+        $sectionCode = trim($sectionCodeRaw ?? '');
+        if (!$deckConfig instanceof ManifestDeck) {
+            if ($sectionCode !== '') {
+                throw new CardInvalidException('Card deck section is invalid', null, ['field' => 'sectionCode']);
+            }
+
+            return ['ruleset' => $type['ruleset'], 'mode' => $type['mode'], 'section' => null];
+        }
+
+        $section = $this->findSection($deckConfig, $sectionCode);
+        if (!$section instanceof ManifestDeckSection) {
+            throw new CardInvalidException('Card deck section is invalid', null, ['field' => 'sectionCode']);
+        }
+
+        return ['ruleset' => $type['ruleset'], 'mode' => $type['mode'], 'section' => $section];
+    }
+
+    /**
+     * Нормализует id карт, уже присутствующих в черновике колоды.
+     *
+     * @param mixed $raw Сырой список id.
+     *
+     * @return array<int, int> Уникальные id.
+     *
+     * @throws CardInvalidException Если список недопустим.
+     */
+    public function normalizePresentDefinitionIds(mixed $raw): array
+    {
+        if ($raw === null) {
+            return [];
+        }
+
+        if (!is_array($raw) || !array_is_list($raw)) {
+            throw new CardInvalidException(
+                'Card deck present definitions must be a list',
+                null,
+                ['field' => 'presentDefinitionIds'],
+            );
+        }
+
+        $ids = [];
+        foreach ($raw as $id) {
+            if (!is_int($id) || $id < 1) {
+                throw new CardInvalidException(
+                    'Card deck present definition id is invalid',
+                    null,
+                    ['field' => 'presentDefinitionIds'],
+                );
+            }
+
+            $ids[$id] = $id;
+        }
+
+        return array_values($ids);
     }
 
     /**
@@ -171,8 +257,56 @@ final class CardDeckRules
         array $sets,
     ): void {
         $saved = $this->collectStoredCounts($storedEntries);
+        $record = $this->ruleSetManifests->getByCode($deck->getRuleset());
+        $mode = $this->findMode($record->getManifest(), $deck->getMode());
+        $deckConfig = $mode?->getDeck();
+        $presentIds = [];
+        foreach ($entries as $entry) {
+            $presentIds[$entry->getDefinitionId()] = true;
+        }
+
         foreach ($entries as $index => $entry) {
-            $this->validateEntry($deck, $index, $entry, $saved, $definitions, $sets);
+            $this->validateEntry(
+                $deck,
+                $index,
+                $entry,
+                $saved,
+                $definitions,
+                $sets,
+                $deckConfig,
+                $presentIds,
+            );
+        }
+
+        if ($deckConfig instanceof ManifestDeck) {
+            $this->validateSectionTotals($entries, $deckConfig);
+        }
+    }
+
+    /**
+     * Проверяет, что суммарное число карт не превышает максимум секций.
+     *
+     * @param array<int, CardDeckEntryNew> $entries Записи.
+     * @param ManifestDeck $deckConfig Описание колоды.
+     *
+     * @return void
+     */
+    private function validateSectionTotals(array $entries, ManifestDeck $deckConfig): void
+    {
+        $totals = [];
+        foreach ($entries as $entry) {
+            $code = $entry->getSectionCode();
+            if ($code === null) {
+                continue;
+            }
+
+            $totals[$code] = ($totals[$code] ?? 0) + $entry->getCount();
+        }
+
+        foreach ($deckConfig->getSections() as $section) {
+            if (($totals[$section->getCode()] ?? 0) > $section->getMax()) {
+                throw new CardInvalidException('Card deck section is over limit', null, ['field' => 'entries']);
+            }
         }
     }
 
@@ -205,9 +339,25 @@ final class CardDeckRules
             $this->invalidEntry($index, 'definitionId', 'Card definition is duplicated');
         }
 
+        $sectionCode = null;
+        if (array_key_exists('sectionCode', $map) && $map['sectionCode'] !== null) {
+            if (!is_string($map['sectionCode'])) {
+                $this->invalidEntry($index, 'sectionCode', 'Card deck section must be a string');
+            }
+
+            $sectionCode = trim($map['sectionCode']);
+            if ($sectionCode === '' || mb_strlen($sectionCode, 'UTF-8') > 64) {
+                $this->invalidEntry($index, 'sectionCode', 'Card deck section is invalid');
+            }
+        }
+
         $seen[$definitionId] = true;
 
-        return CardDeckEntryNew::fromNormalized(['definitionId' => $definitionId, 'count' => $count]);
+        return CardDeckEntryNew::fromNormalized([
+            'definitionId' => $definitionId,
+            'count' => $count,
+            'sectionCode' => $sectionCode,
+        ]);
     }
 
     /**
@@ -253,8 +403,10 @@ final class CardDeckRules
             $this->invalidEntry($index, 'count', 'Card count is missing');
         }
 
-        if (count($map) !== 2) {
-            $this->invalidEntry($index, 'definitionId', 'Card deck entry has unknown keys');
+        foreach (array_keys($map) as $key) {
+            if (!in_array($key, ['definitionId', 'count', 'sectionCode'], true)) {
+                $this->invalidEntry($index, 'definitionId', 'Card deck entry has unknown keys');
+            }
         }
     }
 
@@ -279,6 +431,8 @@ final class CardDeckRules
         array $saved,
         array $definitions,
         array $sets,
+        ?ManifestDeck $deckConfig,
+        array $presentIds,
     ): void {
         $definitionId = $entry->getDefinitionId();
         $definition = $definitions[$definitionId] ?? null;
@@ -291,11 +445,116 @@ final class CardDeckRules
             $this->invalidEntry($index, 'definitionId', 'Card set ruleset is invalid');
         }
 
-        if ($definition->isActive() && $set->isActive()) {
+        if (!$definition->isActive() || !$set->isActive() || !$definition->isDeckable()) {
+            $this->validateInactiveEntry($index, $entry, $saved);
+
             return;
         }
 
-        $this->validateInactiveEntry($index, $entry, $saved);
+        foreach ($definition->getRequiredCards() as $requiredId) {
+            if (!isset($presentIds[$requiredId])) {
+                $this->invalidEntry($index, 'definitionId', 'Card requires another card in deck');
+            }
+        }
+
+        if (!$deckConfig instanceof ManifestDeck) {
+            return;
+        }
+
+        $section = $this->findSection($deckConfig, $entry->getSectionCode());
+        if (!$section instanceof ManifestDeckSection) {
+            $this->invalidEntry(
+                $index,
+                $entry->getSectionCode() === null ? 'sectionCode' : 'sectionCode',
+                'Card deck section is invalid',
+            );
+        }
+
+        if (!$this->matchesSection($definition, $section)) {
+            $this->invalidEntry($index, 'definitionId', 'Card does not match deck section');
+        }
+
+        if ($entry->getCount() > $section->getMaxCopies()) {
+            $this->invalidEntry($index, 'count', 'Card copies exceed deck section limit');
+        }
+
+        $uniqueField = $deckConfig->getUniqueField();
+        if (
+            $uniqueField !== null
+            && ($definition->getFields()[$uniqueField] ?? null) === true
+            && $entry->getCount() > 1
+        ) {
+            $this->invalidEntry($index, 'count', 'Unique card can be taken only once');
+        }
+    }
+
+    /**
+     * Находит секцию по коду.
+     *
+     * @param ManifestDeck $deckConfig Описание колоды.
+     * @param string|null $sectionCode Код секции.
+     *
+     * @return ManifestDeckSection|null Секция или null.
+     */
+    private function findSection(ManifestDeck $deckConfig, ?string $sectionCode): ?ManifestDeckSection
+    {
+        if ($sectionCode === null) {
+            return null;
+        }
+
+        foreach ($deckConfig->getSections() as $section) {
+            if ($section->getCode() === $sectionCode) {
+                return $section;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Проверяет соответствие карты секции.
+     *
+     * @param CardDefinitionRecord $definition Определение.
+     * @param ManifestDeckSection $section Секция.
+     *
+     * @return bool Признак.
+     */
+    public function matchesSection(CardDefinitionRecord $definition, ManifestDeckSection $section): bool
+    {
+        $types = $definition->getTypes();
+        if ($section->getCardTypes() !== [] && array_intersect($types, $section->getCardTypes()) === []) {
+            return false;
+        }
+
+        if ($section->getExcludeCardTypes() !== [] && array_intersect($types, $section->getExcludeCardTypes()) !== []) {
+            return false;
+        }
+
+        foreach ($section->getFieldFilters() as $filter) {
+            $stored = $definition->getFields()[$filter['field']] ?? null;
+            if (!$this->scalarMatches($stored, $filter['value'])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Сравнивает значение поля с фильтром, включая числовое равенство.
+     *
+     * @param mixed $stored Сохранённое значение.
+     * @param string|int|float|bool $expected Ожидаемое.
+     *
+     * @return bool Признак.
+     */
+    private function scalarMatches(mixed $stored, string|int|float|bool $expected): bool
+    {
+        if ((is_int($stored) || is_float($stored)) && (is_int($expected) || is_float($expected))) {
+            return (float) $stored === (float) $expected;
+        }
+
+        return $stored === $expected;
     }
 
     /**

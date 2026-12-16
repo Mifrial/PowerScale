@@ -58,6 +58,8 @@ final class CardDeckPortFactory
      */
     public function createHttp(IServiceLocator $serviceLocator): CardDeckHttpService
     {
+        $rules = new CardDeckRules($this->manifests($serviceLocator));
+
         return new CardDeckHttpService(
             $this->userAccess($serviceLocator),
             $this->decksPort($serviceLocator),
@@ -65,7 +67,13 @@ final class CardDeckPortFactory
                 $this->definitionViewsPort($serviceLocator),
                 $this->setsPort($serviceLocator),
             ),
-            new CardDeckRules($this->manifests($serviceLocator)),
+            $rules,
+            new CardDeckCandidates(
+                $rules,
+                $this->definitionsPort($serviceLocator),
+                $this->setsPort($serviceLocator),
+                $this->definitionViewsPort($serviceLocator),
+            ),
         );
     }
 

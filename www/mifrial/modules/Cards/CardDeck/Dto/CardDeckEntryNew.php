@@ -16,12 +16,14 @@ final class CardDeckEntryNew
      *
      * @param int $definitionId Определение.
      * @param int $count Количество.
+     * @param string|null $sectionCode Секция состава.
      *
      * @return void
      */
     private function __construct(
         private readonly int $definitionId,
         private readonly int $count,
+        private readonly ?string $sectionCode,
     ) {
     }
 
@@ -38,11 +40,12 @@ final class CardDeckEntryNew
     {
         $definitionId = $fields['definitionId'] ?? null;
         $count = $fields['count'] ?? null;
-        if (!is_int($definitionId) || !is_int($count)) {
+        $sectionCode = $fields['sectionCode'] ?? null;
+        if (!is_int($definitionId) || !is_int($count) || ($sectionCode !== null && !is_string($sectionCode))) {
             throw new CardInvalidException('Card deck entry input is invalid');
         }
 
-        return new self($definitionId, $count);
+        return new self($definitionId, $count, $sectionCode === '' ? null : $sectionCode);
     }
 
     /**
@@ -63,5 +66,15 @@ final class CardDeckEntryNew
     public function getCount(): int
     {
         return $this->count;
+    }
+
+    /**
+     * Секция состава.
+     *
+     * @return string|null Код секции или null.
+     */
+    public function getSectionCode(): ?string
+    {
+        return $this->sectionCode;
     }
 }

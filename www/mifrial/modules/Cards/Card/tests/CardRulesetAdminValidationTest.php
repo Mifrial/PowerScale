@@ -222,7 +222,13 @@ final class CardRulesetAdminValidationTest extends TestCase
         $data = DuelManifest::data();
         unset($data['types'][0]['fields'][3]);
         $data['types'][0]['fields'] = array_values($data['types'][0]['fields']);
-        $data['types'][0]['layout'][2]['fields'] = ['might'];
+        foreach ($data['types'][0]['layout'] as &$slot) {
+            $slot['fields'] = array_values(array_filter(
+                $slot['fields'],
+                static fn (string $fieldCode): bool => $fieldCode !== 'elite',
+            ));
+        }
+        unset($slot);
 
         return $data;
     }

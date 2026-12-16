@@ -6,4 +6,6 @@ export interface ManifestField {
   type: CardFieldType;
   required: boolean;
   active: boolean;
+  icon?: string | null;
+  color?: string | null;
 }

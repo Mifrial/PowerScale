@@ -1,6 +1,7 @@
 import type { CardForm } from '@/modules/Cards/Card/Enum/CardForm';
 import type { CardFileSummary } from '@/modules/Cards/CardSet/Dto/CardFileSummary';
-import type { CardPreviewBlock } from '@/modules/Cards/CardSet/Dto/CardPreviewBlock';
+import type { CardImageDisplay } from '@/modules/Cards/CardSet/Dto/CardImageDisplay';
+import type { CardPreviewSlot } from '@/modules/Cards/CardSet/Dto/CardPreviewSlot';
 
 export interface CardPreviewModel {
   name: string;
@@ -8,5 +9,6 @@ export interface CardPreviewModel {
   types: string[];
   image: CardFileSummary | null;
   imageId: number | null;
-  blocks: CardPreviewBlock[];
+  imageDisplay: CardImageDisplay;
+  slots: CardPreviewSlot[];
 }

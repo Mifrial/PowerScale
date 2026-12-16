@@ -82,7 +82,57 @@ final class CardTableSetupRules
             throw new CardInvalidException('Card deck kind mismatches table', null, ['field' => 'deckId']);
         }
 
+        $this->assertDeckComplete($table, $deck);
+
         return $deck;
+    }
+
+    /**
+     * Проверяет полноту черновика колоды по секциям режима.
+     *
+     * @param CardTableRecord $table Стол.
+     * @param CardDeckRecord $deck Колода.
+     *
+     * @return void
+     */
+    private function assertDeckComplete(CardTableRecord $table, CardDeckRecord $deck): void
+    {
+        $record = $this->manifests->getByCode($table->getRuleset());
+        $mode = $this->findMode($record, $table->getMode());
+        $deckConfig = $mode?->getDeck();
+        if ($deckConfig === null) {
+            return;
+        }
+
+        $entries = $this->decks->findDeckEntries($deck->getId());
+        $totals = [];
+        $definitionIds = [];
+        foreach ($entries as $entry) {
+            $sectionCode = $entry->getSectionCode();
+            if ($sectionCode === null) {
+                throw new CardInvalidException('Card deck is incomplete', null, ['field' => 'deckId']);
+            }
+
+            $totals[$sectionCode] = ($totals[$sectionCode] ?? 0) + $entry->getCount();
+            $definitionIds[] = $entry->getDefinitionId();
+        }
+
+        foreach ($deckConfig->getSections() as $section) {
+            $total = $totals[$section->getCode()] ?? 0;
+            if ($total < $section->getMin() || $total > $section->getMax()) {
+                throw new CardInvalidException('Card deck is incomplete', null, ['field' => 'deckId']);
+            }
+        }
+
+        if ($definitionIds !== []) {
+            $definitions = $this->definitions->findByIds($definitionIds, false);
+            foreach ($definitionIds as $definitionId) {
+                $definition = $definitions[$definitionId] ?? null;
+                if (!$definition instanceof CardDefinitionRecord || !$definition->isDeckable()) {
+                    throw new CardInvalidException('Card deck contains unavailable card', null, ['field' => 'deckId']);
+                }
+            }
+        }
     }
 
     /**
@@ -242,7 +292,7 @@ final class CardTableSetupRules
             throw new CardInvalidException('Card table mode has no unique deck source zone', null, ['field' => 'mode']);
         }
 
-        if ($plan['hasSource']) {
+        if ($plan['hasSource'] || $mode->getDeck() !== null) {
             $this->assertOccupiedSeatsHaveDecks($table, $seats);
         }
 

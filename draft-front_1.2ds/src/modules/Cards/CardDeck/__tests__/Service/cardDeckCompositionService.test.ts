@@ -69,28 +69,28 @@ describe('CardDeckCompositionService', () => {
 
   it('добавляет без дубля, меняет количество, удаляет и собирает payload', () => {
     let entries = cardDeckCompositionService.addEntry([], 1);
-    expect(entries).toEqual([{ definitionId: 1, count: 1 }]);
+    expect(entries).toEqual([{ definitionId: 1, count: 1, sectionCode: null }]);
     entries = cardDeckCompositionService.addEntry(entries, 2, 3);
     entries = cardDeckCompositionService.addEntry(entries, 1, 5);
     expect(entries).toEqual([
-      { definitionId: 1, count: 1 },
-      { definitionId: 2, count: 3 },
+      { definitionId: 1, count: 1, sectionCode: null },
+      { definitionId: 2, count: 3, sectionCode: null },
     ]);
     entries = cardDeckCompositionService.updateCount(entries, 2, '4', []);
     expect(entries[1]?.count).toBe(4);
     entries = cardDeckCompositionService.updateCount(entries, 2, 0, []);
     expect(entries[1]?.count).toBe(4);
     entries = cardDeckCompositionService.removeEntry(entries, 1);
-    expect(entries).toEqual([{ definitionId: 2, count: 4 }]);
+    expect(entries).toEqual([{ definitionId: 2, count: 4, sectionCode: null }]);
     expect(cardDeckCompositionService.buildUpdateRequest(9, entries)).toEqual({
       id: 9,
-      entries: [{ definitionId: 2, count: 4 }],
+      entries: [{ definitionId: 2, count: 4, sectionCode: null }],
     });
   });
 
   it('сравнивает черновик без учёта порядка и превращает detail в черновик', () => {
     const saved = cardDeckCompositionService.toDraft([activeEntry]);
-    expect(saved).toEqual([{ definitionId: 10, count: 2 }]);
+    expect(saved).toEqual([{ definitionId: 10, count: 2, sectionCode: null }]);
     expect(
       cardDeckCompositionService.isUnchanged(
         [
@@ -146,5 +146,76 @@ describe('CardDeckCompositionService', () => {
     expect(cardDeckViewService.getTypeLabel(null, deck)).toBe('dki · commander');
     expect(cardDeckViewService.getOwnerLabel(deck, 1)).toBe('Моя колода');
     expect(cardDeckViewService.getOwnerLabel(deck, 2)).toBe('Владелец #1');
+  });
+
+  it('проверяет секции колоды, полноту и соответствие карты фильтру', () => {
+    const decked: RuleSetManifest = {
+      ...manifest,
+      modes: [
+        {
+          code: 'instant',
+          title: 'Instant',
+          active: true,
+          zones: [],
+          deck: {
+            uniqueField: 'unique',
+            sections: [
+              {
+                code: 'hero',
+                title: 'Герой',
+                min: 1,
+                max: 1,
+                cardTypes: ['hero'],
+                excludeCardTypes: [],
+                fieldFilters: [],
+                maxCopies: 1,
+                targetZone: 'battlefield',
+                shuffle: false,
+                faceUp: null,
+              },
+              {
+                code: 'talents1',
+                title: 'Таланты I',
+                min: 4,
+                max: 4,
+                cardTypes: ['talent'],
+                excludeCardTypes: [],
+                fieldFilters: [{ field: 'tier', value: 1 }],
+                maxCopies: 1,
+                targetZone: 'talents1',
+                shuffle: true,
+                faceUp: false,
+              },
+            ],
+          },
+        },
+      ],
+    };
+    expect(cardDeckCompositionService.getDeckConfig(decked, 'instant')?.sections).toHaveLength(2);
+    const heroCard: CardDefinition = {
+      ...definition,
+      id: 1,
+      types: ['hero'],
+      fields: {},
+    };
+    const talentCard: CardDefinition = {
+      ...definition,
+      id: 2,
+      types: ['talent'],
+      fields: { tier: 1 },
+    };
+    const section = decked.modes[0]!.deck!.sections[1]!;
+    expect(cardDeckCompositionService.matchesSection(heroCard, section)).toBe(false);
+    expect(cardDeckCompositionService.matchesSection(talentCard, section)).toBe(true);
+    const entries = [{ definitionId: 1, count: 1, sectionCode: 'hero' }];
+    expect(cardDeckCompositionService.isComplete(decked, 'instant', entries)).toBe(false);
+    expect(
+      cardDeckCompositionService.isComplete(decked, 'instant', [
+        ...entries,
+        { definitionId: 2, count: 4, sectionCode: 'talents1' },
+      ]),
+    ).toBe(true);
+    const sectioned = cardDeckCompositionService.addEntry([], 2, 1, 'talents1');
+    expect(sectioned).toEqual([{ definitionId: 2, count: 1, sectionCode: 'talents1' }]);
   });
 });

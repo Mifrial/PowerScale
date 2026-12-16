@@ -8,6 +8,7 @@ use Mifrial\Core\SmartTable\Dto\FieldSettings;
 use Mifrial\Core\SmartTable\Field\IdField;
 use Mifrial\Core\SmartTable\Field\IntField;
 use Mifrial\Core\SmartTable\Field\ReferenceField;
+use Mifrial\Core\SmartTable\Field\StringField;
 use Mifrial\Core\SmartTable\Table\SmartTableDefinition;
 
 /**
@@ -46,6 +47,7 @@ final class CardDeckEntryTable extends SmartTableDefinition
                 'card_definition',
             ),
             new IntField('count', FieldSettings::fromOptions(['required' => true]), 1, null),
+            new StringField('section_code', FieldSettings::fromOptions(['required' => false]), 64),
         ];
     }
 

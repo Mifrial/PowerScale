@@ -91,7 +91,7 @@ final class CardHttpMysqlTest extends TestCase
         self::assertSame(['code', 'title', 'modes', 'types', 'tokenTypes'], array_keys($manifest));
         self::assertArrayHasKey('tokenTypes', $manifest);
         self::assertArrayHasKey('ownerOnly', $manifest['modes'][0]['zones'][0]);
-        self::assertArrayHasKey('block', $manifest['types'][0]['layout'][0]);
+        self::assertArrayHasKey('slot', $manifest['types'][0]['layout'][0]);
         self::assertSame('dki', $manifest['code']);
 
         $extraParam = $this->dispatch('card.getRulesets', ['extra' => 1]);

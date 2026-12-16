@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Cards\Card\Dto;
 
 /**
- * Объявление типа карты: поля и раскладка блоков.
+ * Объявление типа карты: поля и раскладка слотов.
  */
 final class ManifestType
 {
@@ -16,7 +16,7 @@ final class ManifestType
      * @param string $title Подпись.
      * @param bool $active Тип включён.
      * @param array<int, ManifestField> $fields Поля типа.
-     * @param array<int, ManifestLayoutBlock> $layout Раскладка типа.
+     * @param array<int, ManifestLayoutSlot> $layout Раскладка типа.
      *
      * @return void
      */
@@ -72,7 +72,7 @@ final class ManifestType
     /**
      * Раскладка типа.
      *
-     * @return array<int, ManifestLayoutBlock> Блоки.
+     * @return array<int, ManifestLayoutSlot> Слоты.
      */
     public function getLayout(): array
     {
@@ -91,7 +91,7 @@ final class ManifestType
             'title' => $this->title,
             'active' => $this->active,
             'fields' => array_map(static fn (ManifestField $field): array => $field->toArray(), $this->fields),
-            'layout' => array_map(static fn (ManifestLayoutBlock $block): array => $block->toArray(), $this->layout),
+            'layout' => array_map(static fn (ManifestLayoutSlot $slot): array => $slot->toArray(), $this->layout),
         ];
     }
 }

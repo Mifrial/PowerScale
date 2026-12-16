@@ -122,6 +122,7 @@ final class CardDeckViewAssembler
             'deckId' => $entry->getDeckId(),
             'definitionId' => $definitionId,
             'count' => $entry->getCount(),
+            'sectionCode' => $entry->getSectionCode(),
             'definition' => $view,
             'setName' => $set instanceof CardSetRecord ? $set->getName() : '',
             'setActive' => $set instanceof CardSetRecord && $set->isActive(),

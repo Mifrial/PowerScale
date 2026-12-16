@@ -2,6 +2,7 @@ import type { CardFieldType } from '@/modules/Cards/Card/Enum/CardFieldType';
 import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
 import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
 import { getTypeSchemaService } from '@/modules/Cards/Card/init';
+import { cardImageDisplayService } from '@/modules/Cards/CardSet/Service/Instance/cardImageDisplayService';
 import type { TypeSchema } from '@/modules/Cards/Card/Dto/TypeSchema';
 import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
 import type { CardFileSummary } from '@/modules/Cards/CardSet/Dto/CardFileSummary';
@@ -25,7 +26,8 @@ export class CardDefinitionViewService {
       types: definition.types,
       image: definition.image ?? null,
       imageId: definition.imageId,
-      blocks: [],
+      imageDisplay: cardImageDisplayService.normalize(definition.imageDisplay),
+      slots: [],
     };
     if (definition.form === 'image') return model;
 
@@ -37,13 +39,13 @@ export class CardDefinitionViewService {
     }
 
     const files = definition.files ?? {};
-    for (const block of schema.blocks) {
-      const fields = block.fields
+    for (const slot of schema.slots) {
+      const fields = slot.fields
         .map((fieldCode) => schema.fields.find((field) => field.code === fieldCode))
         .filter((field): field is ManifestField => field !== undefined)
         .map((field) => this.toPreviewField(field, definition.fields[field.code], files[field.code] ?? null))
         .filter((field): field is CardPreviewField => field !== null);
-      if (fields.length > 0) model.blocks.push({ block: block.block, fields });
+      if (fields.length > 0) model.slots.push({ slot: slot.slot, fields });
     }
 
     return model;
@@ -58,6 +60,8 @@ export class CardDefinitionViewService {
       code: field.code,
       title: field.title,
       type: field.type,
+      icon: field.icon ?? null,
+      color: field.color ?? null,
       text: '',
       tags: [],
       booleanValue: null,

@@ -32,9 +32,10 @@ function addType(): void {
     active: true,
     fields: [{ code: 'text', title: 'Текст', type: 'text', required: false, active: true }],
     layout: [
-      { block: 'header', fields: [] },
-      { block: 'art', fields: [] },
-      { block: 'body', fields: ['text'] },
+      { slot: 'headerRight', fields: [] },
+      { slot: 'art', fields: [] },
+      { slot: 'typeLine', fields: [] },
+      { slot: 'body', fields: ['text'] },
     ],
   };
   emit('update:manifest', manifestMutationService.addType(props.manifest, type));

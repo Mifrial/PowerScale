@@ -5,6 +5,7 @@ import type { ActionResponse } from '@/modules/Core/Engine/Dto/ActionResponse';
 import { CardDeckApi } from '@/modules/Cards/CardDeck/Service/CardDeckApi';
 import type { CardDeck } from '@/modules/Cards/CardDeck/Dto/CardDeck';
 import type { CardDeckDetail } from '@/modules/Cards/CardDeck/Dto/CardDeckDetail';
+import type { CardDefinitionPage } from '@/modules/Cards/CardSet/Dto/CardDefinitionPage';
 import { mockCardDeckApi, resetMockCardDeckApi } from '@/modules/Cards/CardDeck/Mock/mockCardDeckApi';
 import { resetMockCardSetApi } from '@/modules/Cards/CardSet/Mock/mockCardSetApi';
 import { resetMockFileApi } from '@/modules/Core/File/Mock/mockFileApi';
@@ -62,6 +63,15 @@ describe('CardDeckApi', () => {
       { id: 1, entries: [{ definitionId: 1, count: 2 }] },
       undefined,
     );
+
+    const candidatesEngine = engineWith<CardDefinitionPage>({
+      success: true,
+      data: { items: [], total: 0 },
+    });
+    const candidatesApi = new CardDeckApi(candidatesEngine);
+    const candidatesQuery = { ruleset: 'dki', mode: 'instant', sectionCode: 'hero' };
+    await expect(candidatesApi.findCandidates(candidatesQuery)).resolves.toEqual({ items: [], total: 0 });
+    expect(candidatesEngine.runAction).toHaveBeenCalledWith('cardDeck.findCandidates', candidatesQuery, undefined);
 
     const nullEngine = engineWith<CardDeckDetail>({ success: true, data: null });
     await expect(new CardDeckApi(nullEngine).getDeck(1)).rejects.toMatchObject({ code: 'INTERNAL' });

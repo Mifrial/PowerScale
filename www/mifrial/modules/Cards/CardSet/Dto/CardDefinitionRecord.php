@@ -23,6 +23,11 @@ final class CardDefinitionRecord
      * @param string $name Название.
      * @param array<string, mixed> $fields Поля.
      * @param int|null $imageId Файл обложки/картинки.
+     * @param CardImageDisplay $imageDisplay Параметры показа картинки.
+     * @param array<int, array{definitionId: int, count: int}> $startingCards Стартовые карты.
+     * @param array<int, array{type: string, count: int}> $startingCounters Стартовые жетоны.
+     * @param array<int, int> $requiredCards Требуемые карты.
+     * @param bool $deckable Доступна в конструкторе колоды.
      * @param bool $active Активность.
      * @param DateTime $createdAt Создан.
      * @param DateTime $updatedAt Изменён.
@@ -37,6 +42,11 @@ final class CardDefinitionRecord
         private readonly string $name,
         private readonly array $fields,
         private readonly ?int $imageId,
+        private readonly CardImageDisplay $imageDisplay,
+        private readonly array $startingCards,
+        private readonly array $startingCounters,
+        private readonly array $requiredCards,
+        private readonly bool $deckable,
         private readonly bool $active,
         private readonly DateTime $createdAt,
         private readonly DateTime $updatedAt,
@@ -62,6 +72,11 @@ final class CardDefinitionRecord
         $name = $fields['name'] ?? null;
         $fieldMap = self::fieldMap($fields['fields'] ?? null);
         $imageId = $fields['image_id'] ?? null;
+        $imageDisplay = CardImageDisplay::fromNormalized($fields['image_display'] ?? []);
+        $startingCards = self::startingCardsValue($fields['starting_cards'] ?? []);
+        $startingCounters = self::startingCountersValue($fields['starting_counters'] ?? []);
+        $requiredCards = self::requiredCardsValue($fields['required_cards'] ?? []);
+        $deckable = $fields['deckable'] ?? true;
         $active = $fields['active'] ?? null;
         $createdAt = $fields['created_at'] ?? null;
         $updatedAt = $fields['updated_at'] ?? null;
@@ -73,6 +88,11 @@ final class CardDefinitionRecord
             || !is_string($name)
             || $fieldMap === null
             || ($imageId !== null && !is_int($imageId))
+            || !$imageDisplay instanceof CardImageDisplay
+            || $startingCards === null
+            || $startingCounters === null
+            || $requiredCards === null
+            || !is_bool($deckable)
             || !is_bool($active)
             || !$createdAt instanceof DateTime
             || !$updatedAt instanceof DateTime
@@ -80,7 +100,23 @@ final class CardDefinitionRecord
             throw new CardInvalidException('Card definition row is invalid');
         }
 
-        return new self($id, $setId, $form, $types, $name, $fieldMap, $imageId, $active, $createdAt, $updatedAt);
+        return new self(
+            $id,
+            $setId,
+            $form,
+            $types,
+            $name,
+            $fieldMap,
+            $imageId,
+            $imageDisplay,
+            $startingCards,
+            $startingCounters,
+            $requiredCards,
+            $deckable,
+            $active,
+            $createdAt,
+            $updatedAt,
+        );
     }
 
     /**
@@ -151,6 +187,56 @@ final class CardDefinitionRecord
     public function getImageId(): ?int
     {
         return $this->imageId;
+    }
+
+    /**
+     * Параметры показа основной картинки.
+     *
+     * @return CardImageDisplay Параметры.
+     */
+    public function getImageDisplay(): CardImageDisplay
+    {
+        return $this->imageDisplay;
+    }
+
+    /**
+     * Стартовые карты комплекта.
+     *
+     * @return array<int, array{definitionId: int, count: int}> Список.
+     */
+    public function getStartingCards(): array
+    {
+        return $this->startingCards;
+    }
+
+    /**
+     * Стартовые жетоны на экземпляр.
+     *
+     * @return array<int, array{type: string, count: int}> Список.
+     */
+    public function getStartingCounters(): array
+    {
+        return $this->startingCounters;
+    }
+
+    /**
+     * Требуемые карты для взятия в колоду.
+     *
+     * @return array<int, int> Id определений.
+     */
+    public function getRequiredCards(): array
+    {
+        return $this->requiredCards;
+    }
+
+    /**
+     * Доступна ли карта в конструкторе колоды.
+     *
+     * @return bool Признак.
+     */
+    public function isDeckable(): bool
+    {
+        return $this->deckable;
     }
 
     /**
@@ -225,5 +311,92 @@ final class CardDefinitionRecord
         }
 
         return $value;
+    }
+
+    /**
+     * Проверяет список стартовых карт.
+     *
+     * @param mixed $value Значение из строки.
+     *
+     * @return array<int, array{definitionId: int, count: int}>|null Список или null.
+     */
+    private static function startingCardsValue(mixed $value): ?array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            return null;
+        }
+
+        $result = [];
+        foreach ($value as $item) {
+            if (!is_array($item) || ($item !== [] && array_is_list($item))) {
+                return null;
+            }
+
+            $definitionId = $item['definitionId'] ?? null;
+            $count = $item['count'] ?? null;
+            if (!is_int($definitionId) || $definitionId < 1 || !is_int($count) || $count < 1) {
+                return null;
+            }
+
+            $result[] = ['definitionId' => $definitionId, 'count' => $count];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Проверяет список стартовых жетонов.
+     *
+     * @param mixed $value Значение из строки.
+     *
+     * @return array<int, array{type: string, count: int}>|null Список или null.
+     */
+    private static function startingCountersValue(mixed $value): ?array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            return null;
+        }
+
+        $result = [];
+        foreach ($value as $item) {
+            if (!is_array($item) || ($item !== [] && array_is_list($item))) {
+                return null;
+            }
+
+            $type = $item['type'] ?? null;
+            $count = $item['count'] ?? null;
+            if (!is_string($type) || trim($type) === '' || !is_int($count) || $count < 1) {
+                return null;
+            }
+
+            $result[] = ['type' => $type, 'count' => $count];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Проверяет список требуемых карт.
+     *
+     * @param mixed $value Значение из строки.
+     *
+     * @return array<int, int>|null Список или null.
+     */
+    private static function requiredCardsValue(mixed $value): ?array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            return null;
+        }
+
+        $result = [];
+        foreach ($value as $id) {
+            if (!is_int($id) || $id < 1) {
+                return null;
+            }
+
+            $result[] = $id;
+        }
+
+        return $result;
     }
 }

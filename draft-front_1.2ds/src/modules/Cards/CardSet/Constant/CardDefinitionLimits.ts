@@ -6,4 +6,9 @@ export const CardDefinitionLimits = {
   tagsMaxLength: 64,
   defaultPageLimit: 50,
   maxPageLimit: 100,
+  startingCardsMax: 64,
+  requiredCardsMax: 64,
+  startingCountersMax: 64,
+  startingCountMax: 1000,
+  counterTypeMax: 64,
 } as const;

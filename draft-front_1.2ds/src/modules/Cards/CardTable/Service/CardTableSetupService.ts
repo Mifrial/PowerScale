@@ -120,6 +120,7 @@ export class CardTableSetupService {
   needsDeck(manifest: RuleSetManifest, modeCode: string): boolean {
     const mode = this.getMode(manifest, modeCode);
     if (!mode) return false;
+    if (mode.deck) return true;
 
     return mode.zones.some(
       (zone) =>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Mifrial\Cards\CardDeck\Action\CreateCardDeckAction;
 use Mifrial\Cards\CardDeck\Action\DeactivateCardDeckAction;
+use Mifrial\Cards\CardDeck\Action\FindCardDeckCandidatePageAction;
 use Mifrial\Cards\CardDeck\Action\FindCardDeckPageAction;
 use Mifrial\Cards\CardDeck\Action\GetCardDeckAction;
 use Mifrial\Cards\CardDeck\Action\UpdateCardDeckAction;
@@ -27,6 +28,11 @@ return [
         CardDeckHttpService::class => static function (IServiceLocator $serviceLocator): CardDeckHttpService {
             return (new CardDeckPortFactory())->createHttp($serviceLocator);
         },
+        FindCardDeckCandidatePageAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): FindCardDeckCandidatePageAction {
+            return new FindCardDeckCandidatePageAction((new CardDeckPortFactory())->fromContainer($serviceLocator));
+        },
         FindCardDeckPageAction::class => static function (IServiceLocator $serviceLocator): FindCardDeckPageAction {
             return new FindCardDeckPageAction((new CardDeckPortFactory())->fromContainer($serviceLocator));
         },
@@ -49,6 +55,10 @@ return [
         },
     ],
     'routes' => [
+        'cardDeck.findCandidates' => [
+            'handler' => FindCardDeckCandidatePageAction::class,
+            'csrf' => true,
+        ],
         'cardDeck.findPage' => [
             'handler' => FindCardDeckPageAction::class,
             'csrf' => true,

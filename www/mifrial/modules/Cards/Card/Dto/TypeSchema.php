@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Cards\Card\Dto;
 
 /**
- * Объединённые поля и блоки вёрстки выбранных типов карты.
+ * Объединённые поля и слоты вёрстки выбранных типов карты.
  */
 final class TypeSchema
 {
@@ -13,13 +13,13 @@ final class TypeSchema
      * Создаёт объединённую схему.
      *
      * @param array<int, ManifestField> $fields Поля без дублей.
-     * @param array<int, ManifestLayoutBlock> $blocks Блоки в порядке появления.
+     * @param array<int, ManifestLayoutSlot> $slots Слоты в порядке появления.
      *
      * @return void
      */
     public function __construct(
         private readonly array $fields,
-        private readonly array $blocks,
+        private readonly array $slots,
     ) {
     }
 
@@ -34,25 +34,25 @@ final class TypeSchema
     }
 
     /**
-     * Объединённые блоки вёрстки.
+     * Объединённые слоты вёрстки.
      *
-     * @return array<int, ManifestLayoutBlock> Блоки.
+     * @return array<int, ManifestLayoutSlot> Слоты.
      */
-    public function getBlocks(): array
+    public function getSlots(): array
     {
-        return $this->blocks;
+        return $this->slots;
     }
 
     /**
      * Канонический JSON-вид схемы.
      *
-     * @return array{fields: array<int, array<string, mixed>>, blocks: array<int, array<string, mixed>>} Схема.
+     * @return array{fields: array<int, array<string, mixed>>, slots: array<int, array<string, mixed>>} Схема.
      */
     public function toArray(): array
     {
         return [
             'fields' => array_map(static fn (ManifestField $field): array => $field->toArray(), $this->fields),
-            'blocks' => array_map(static fn (ManifestLayoutBlock $block): array => $block->toArray(), $this->blocks),
+            'slots' => array_map(static fn (ManifestLayoutSlot $slot): array => $slot->toArray(), $this->slots),
         ];
     }
 }

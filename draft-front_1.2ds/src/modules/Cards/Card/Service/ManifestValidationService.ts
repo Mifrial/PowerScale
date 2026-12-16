@@ -1,15 +1,18 @@
-import { CARD_BLOCK_FIELD_TYPES } from '@/modules/Cards/Card/Constant/Manifest/CARD_BLOCK_FIELD_TYPES';
+import { CARD_SLOT_FIELD_TYPES } from '@/modules/Cards/Card/Constant/Manifest/CARD_SLOT_FIELD_TYPES';
 import { CARD_FIELD_TYPES } from '@/modules/Cards/Card/Constant/Manifest/CARD_FIELD_TYPES';
-import { CARD_LAYOUT_BLOCKS } from '@/modules/Cards/Card/Constant/Manifest/CARD_LAYOUT_BLOCKS';
-import { EMPTY_LAYOUT_BLOCKS } from '@/modules/Cards/Card/Constant/Manifest/EMPTY_LAYOUT_BLOCKS';
+import { CARD_LAYOUT_SLOTS } from '@/modules/Cards/Card/Constant/Manifest/CARD_LAYOUT_SLOTS';
+import { EMPTY_LAYOUT_SLOTS } from '@/modules/Cards/Card/Constant/Manifest/EMPTY_LAYOUT_SLOTS';
+import { MANIFEST_COLOR_PATTERN } from '@/modules/Cards/Card/Constant/Manifest/MANIFEST_COLOR_PATTERN';
+import { MANIFEST_ICON_PATTERN } from '@/modules/Cards/Card/Constant/Manifest/MANIFEST_ICON_PATTERN';
 import { MANIFEST_CODE_PATTERN } from '@/modules/Cards/Card/Constant/Manifest/MANIFEST_CODE_PATTERN';
 import { MANIFEST_LIMITS } from '@/modules/Cards/Card/Constant/Manifest/MANIFEST_LIMITS';
 import { STARTING_SOURCES } from '@/modules/Cards/Card/Constant/Manifest/STARTING_SOURCES';
 import { ZONE_KINDS } from '@/modules/Cards/Card/Constant/Manifest/ZONE_KINDS';
 import { ZONE_SCOPES } from '@/modules/Cards/Card/Constant/Manifest/ZONE_SCOPES';
 import { ZONE_VISIBILITIES } from '@/modules/Cards/Card/Constant/Manifest/ZONE_VISIBILITIES';
+import type { ManifestDeckSection } from '@/modules/Cards/Card/Dto/ManifestDeckSection';
 import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
-import type { ManifestLayoutBlock } from '@/modules/Cards/Card/Dto/ManifestLayoutBlock';
+import type { ManifestLayoutSlot } from '@/modules/Cards/Card/Dto/ManifestLayoutSlot';
 import type { ManifestMode } from '@/modules/Cards/Card/Dto/ManifestMode';
 import type { ManifestStarting } from '@/modules/Cards/Card/Dto/ManifestStarting';
 import type { ManifestTokenType } from '@/modules/Cards/Card/Dto/ManifestTokenType';
@@ -55,6 +58,7 @@ export class ManifestValidationService {
       codes.add(mode.code);
       this.validateTitle(mode.title, `режима ${mode.code}`, errors);
       this.validateZones(mode, errors);
+      this.validateDeck(mode, manifest, errors);
     }
   }
 
@@ -75,6 +79,75 @@ export class ManifestValidationService {
     for (const zone of mode.zones) {
       if (zone.starting.source === 'drawFromDeck' && !hasSeatDeck) {
         errors.push(`Для добора из колоды в режиме ${mode.code} нет личной зоны колоды`);
+      }
+    }
+  }
+
+  private validateDeck(mode: ManifestMode, manifest: RuleSetManifest, errors: string[]): void {
+    const deck = mode.deck;
+    if (!deck) return;
+    if (
+      !Array.isArray(deck.sections) ||
+      deck.sections.length < 1 ||
+      deck.sections.length > MANIFEST_LIMITS.deckSections
+    ) {
+      errors.push(`Число секций колоды режима ${mode.code} вне границ`);
+    }
+    if (deck.uniqueField !== null && deck.uniqueField !== undefined && !MANIFEST_CODE_PATTERN.test(deck.uniqueField)) {
+      errors.push(`Неверное поле уникальности режима ${mode.code}`);
+    }
+    const typeCodes = new Set(manifest.types.map((type) => type.code));
+    const sectionCodes = new Set<string>();
+    for (const section of deck.sections ?? []) {
+      this.validateDeckSection(section, mode, typeCodes, sectionCodes, errors);
+    }
+  }
+
+  private validateDeckSection(
+    section: ManifestDeckSection,
+    mode: ManifestMode,
+    typeCodes: Set<string>,
+    sectionCodes: Set<string>,
+    errors: string[],
+  ): void {
+    const label = `секции ${mode.code}.${section.code}`;
+    if (!MANIFEST_CODE_PATTERN.test(section.code)) errors.push(`Неверный код ${label}`);
+    if (sectionCodes.has(section.code)) errors.push(`Дубль ${label}`);
+    sectionCodes.add(section.code);
+    this.validateTitle(section.title, label, errors);
+    if (
+      !Number.isInteger(section.min) ||
+      !Number.isInteger(section.max) ||
+      section.min < 0 ||
+      section.max < section.min ||
+      section.max > MANIFEST_LIMITS.deckSectionCount
+    ) {
+      errors.push(`Неверные границы ${label}`);
+    }
+    if (
+      !Number.isInteger(section.maxCopies) ||
+      section.maxCopies < 1 ||
+      section.maxCopies > MANIFEST_LIMITS.deckCopies
+    ) {
+      errors.push(`Неверный лимит копий ${label}`);
+    }
+    const zone = mode.zones.find((entry) => entry.code === section.targetZone);
+    if (!zone || zone.active === false || zone.scope !== 'seat') {
+      errors.push(`Целевая зона ${label} должна быть активной личной зоной`);
+    }
+    for (const typeCode of [...section.cardTypes, ...section.excludeCardTypes]) {
+      if (!typeCodes.has(typeCode)) errors.push(`Неизвестный тип ${typeCode} в ${label}`);
+    }
+    if (!Array.isArray(section.fieldFilters) || section.fieldFilters.length > MANIFEST_LIMITS.fieldFilters) {
+      errors.push(`Слишком много фильтров полей в ${label}`);
+    } else {
+      for (const filter of section.fieldFilters) {
+        if (
+          !MANIFEST_CODE_PATTERN.test(filter.field) ||
+          !['string', 'number', 'boolean'].includes(typeof filter.value)
+        ) {
+          errors.push(`Неверный фильтр поля в ${label}`);
+        }
       }
     }
   }
@@ -213,52 +286,46 @@ export class ManifestValidationService {
     if (!MANIFEST_CODE_PATTERN.test(field.code)) errors.push(`Неверный код ${label}`);
     this.validateTitle(field.title, label, errors);
     if (!CARD_FIELD_TYPES.includes(field.type)) errors.push(`Неизвестный тип ${label}`);
+    if (field.icon && !MANIFEST_ICON_PATTERN.test(field.icon)) errors.push(`Неверная иконка ${label}`);
+    if (field.color && !MANIFEST_COLOR_PATTERN.test(field.color)) errors.push(`Неверный цвет ${label}`);
   }
 
   private validateLayout(type: ManifestType, fieldCodes: Set<string>, errors: string[]): void {
-    if (type.layout.length === 0 || type.layout.length > MANIFEST_LIMITS.blocksPerType) {
-      errors.push(`Число блоков типа ${type.code} вне границ`);
+    if (type.layout.length === 0 || type.layout.length > MANIFEST_LIMITS.slotsPerType) {
+      errors.push(`Число слотов типа ${type.code} вне границ`);
     }
 
-    const blocks = new Set<string>();
+    const slots = new Set<string>();
     const placed = new Set<string>();
-    for (const block of type.layout) {
-      this.validateBlock(block, type, blocks, fieldCodes, placed, errors);
-    }
-
-    for (const fieldCode of fieldCodes) {
-      if (!placed.has(fieldCode)) errors.push(`Поле ${type.code}.${fieldCode} не размещено в раскладке`);
+    for (const slot of type.layout) {
+      this.validateSlot(slot, type, slots, fieldCodes, placed, errors);
     }
   }
 
-  private validateBlock(
-    block: ManifestLayoutBlock,
+  private validateSlot(
+    slot: ManifestLayoutSlot,
     type: ManifestType,
-    blocks: Set<string>,
+    slots: Set<string>,
     fieldCodes: Set<string>,
     placed: Set<string>,
     errors: string[],
   ): void {
-    if (!CARD_LAYOUT_BLOCKS.includes(block.block)) errors.push(`Неизвестный блок ${block.block}`);
-    if (blocks.has(block.block)) errors.push(`Дубль блока ${type.code}.${block.block}`);
-    blocks.add(block.block);
-    if (block.fields.length === 0 && !EMPTY_LAYOUT_BLOCKS.includes(block.block)) {
-      errors.push(`Пустой блок ${type.code}.${block.block}`);
+    if (!CARD_LAYOUT_SLOTS.includes(slot.slot)) errors.push(`Неизвестный слот ${slot.slot}`);
+    if (slots.has(slot.slot)) errors.push(`Дубль слота ${type.code}.${slot.slot}`);
+    slots.add(slot.slot);
+    if (slot.fields.length === 0 && !EMPTY_LAYOUT_SLOTS.includes(slot.slot)) {
+      errors.push(`Пустой слот ${type.code}.${slot.slot}`);
     }
 
-    for (const fieldCode of block.fields) {
-      if (!fieldCodes.has(fieldCode)) errors.push(`Неизвестное поле ${fieldCode} в блоке ${block.block}`);
+    for (const fieldCode of slot.fields) {
+      if (!fieldCodes.has(fieldCode)) errors.push(`Неизвестное поле ${fieldCode} в слоте ${slot.slot}`);
       else if (placed.has(fieldCode)) errors.push(`Поле ${fieldCode} размещено дважды`);
       placed.add(fieldCode);
       const field = type.fields.find((entry) => entry.code === fieldCode);
-      if (field && !this.isBlockCompatible(block.block, field.type)) {
-        errors.push(`Тип поля ${fieldCode} несовместим с блоком ${block.block}`);
+      if (field && !CARD_SLOT_FIELD_TYPES[slot.slot]?.includes(field.type)) {
+        errors.push(`Тип поля ${fieldCode} несовместим со слотом ${slot.slot}`);
       }
     }
-  }
-
-  private isBlockCompatible(block: ManifestLayoutBlock['block'], fieldType: ManifestField['type']): boolean {
-    return CARD_BLOCK_FIELD_TYPES[block]?.includes(fieldType) ?? false;
   }
 
   private validateFieldCompatibility(types: ManifestType[], errors: string[]): void {
@@ -271,7 +338,12 @@ export class ManifestValidationService {
           continue;
         }
 
-        if (existing.type !== field.type || existing.title !== field.title) {
+        if (
+          existing.type !== field.type ||
+          existing.title !== field.title ||
+          (existing.icon ?? null) !== (field.icon ?? null) ||
+          (existing.color ?? null) !== (field.color ?? null)
+        ) {
           errors.push(`Несовместимые объявления поля ${field.code}`);
         }
       }

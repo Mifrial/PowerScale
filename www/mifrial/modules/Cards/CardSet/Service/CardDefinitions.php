@@ -117,6 +117,23 @@ final class CardDefinitions implements ICardDefinitions
     }
 
     /**
+     * Все активные определения активных наборов системы правил.
+     *
+     * @param string $ruleset Код системы правил.
+     *
+     * @return array<int, CardDefinitionRecord> Записи по id ASC.
+     */
+    public function findActiveByRuleset(string $ruleset): array
+    {
+        $setIds = $this->cardSetRepository->findActiveIdsByRuleset($ruleset);
+        if ($setIds === []) {
+            return [];
+        }
+
+        return $this->definitionRepository->findActiveBySetIds($setIds);
+    }
+
+    /**
      * Количество активных определений.
      *
      * @param CardDefinitionQuery $query Фильтр.
@@ -150,6 +167,7 @@ final class CardDefinitions implements ICardDefinitions
 
         $this->assertOwner($set, $actor);
         $payload = $this->definitionRules->prepareCreate($set, $new);
+        $this->assertMetadataReferences($set, $payload, null);
         $definitionId = $this->definitionRepository->add(
             $set->getId(),
             $payload['form'],
@@ -157,6 +175,11 @@ final class CardDefinitions implements ICardDefinitions
             $payload['name'],
             $payload['fields'],
             $payload['imageId'],
+            $payload['imageDisplay'],
+            $payload['startingCards'],
+            $payload['startingCounters'],
+            $payload['requiredCards'],
+            $payload['deckable'],
         );
 
         return $this->definitionRepository->getById($definitionId);
@@ -188,6 +211,7 @@ final class CardDefinitions implements ICardDefinitions
 
         $this->assertOwner($set, $actor);
         $payload = $this->definitionRules->prepareUpdate($set, $current, $patch);
+        $this->assertMetadataReferences($set, $payload, $current);
         $this->definitionRepository->update(
             $definitionId,
             $payload['form'],
@@ -195,6 +219,11 @@ final class CardDefinitions implements ICardDefinitions
             $payload['name'],
             $payload['fields'],
             $payload['imageId'],
+            $payload['imageDisplay'],
+            $payload['startingCards'],
+            $payload['startingCounters'],
+            $payload['requiredCards'],
+            $payload['deckable'],
         );
 
         return $this->definitionRepository->getById($definitionId);
@@ -218,6 +247,107 @@ final class CardDefinitions implements ICardDefinitions
         }
 
         $this->definitionRepository->setActive($definitionId, false);
+    }
+
+    /**
+     * Проверяет ссылки стартового комплекта и требуемых карт.
+     *
+     * @param CardSetRecord $set Набор.
+     * @param array<string, mixed> $payload Данные карты.
+     * @param CardDefinitionRecord|null $current Текущая карта для правки.
+     *
+     * @return void
+     *
+     * @throws CardInvalidException Если ссылка недопустима.
+     */
+    private function assertMetadataReferences(CardSetRecord $set, array $payload, ?CardDefinitionRecord $current): void
+    {
+        $startingCards = $payload['startingCards'] ?? [];
+        $requiredCards = $payload['requiredCards'] ?? [];
+        if (!is_array($startingCards) || !is_array($requiredCards)) {
+            return;
+        }
+
+        $currentStarting = [];
+        foreach ($current?->getStartingCards() ?? [] as $entry) {
+            $currentStarting[$entry['definitionId']] = true;
+        }
+
+        $currentRequired = [];
+        foreach ($current?->getRequiredCards() ?? [] as $id) {
+            $currentRequired[$id] = true;
+        }
+
+        $refs = [];
+        foreach ($startingCards as $entry) {
+            if (!is_array($entry) || !isset($entry['definitionId']) || !is_int($entry['definitionId'])) {
+                continue;
+            }
+
+            $refs[$entry['definitionId']] = [
+                'field' => 'startingCards',
+                'stale' => isset($currentStarting[$entry['definitionId']]),
+            ];
+        }
+
+        foreach ($requiredCards as $id) {
+            if (!is_int($id)) {
+                continue;
+            }
+
+            $refs[$id] = [
+                'field' => isset($refs[$id]) ? $refs[$id]['field'] : 'requiredCards',
+                'stale' => isset($refs[$id])
+                    ? ($refs[$id]['stale'] && isset($currentRequired[$id]))
+                    : isset($currentRequired[$id]),
+            ];
+        }
+
+        if ($refs === []) {
+            return;
+        }
+
+        $selfId = $current?->getId();
+        foreach (array_keys($refs) as $refId) {
+            if ($selfId !== null && $refId === $selfId) {
+                throw new CardInvalidException('Card cannot reference itself', null, [
+                    'field' => $refs[$refId]['field'],
+                ]);
+            }
+        }
+
+        $definitions = $this->definitionRepository->findByIds(array_keys($refs));
+        $setIds = [];
+        foreach ($definitions as $definition) {
+            $setIds[$definition->getSetId()] = $definition->getSetId();
+        }
+
+        $sets = $setIds === [] ? [] : $this->cardSetRepository->findByIds(array_values($setIds));
+        foreach (array_keys($refs) as $refId) {
+            $definition = $definitions[$refId] ?? null;
+            if (!$definition instanceof CardDefinitionRecord) {
+                throw new CardInvalidException('Referenced card was not found', null, [
+                    'field' => $refs[$refId]['field'],
+                ]);
+            }
+
+            $refSet = $sets[$definition->getSetId()] ?? null;
+            if (!$refSet instanceof CardSetRecord || $refSet->getRuleset() !== $set->getRuleset()) {
+                throw new CardInvalidException('Referenced card belongs to another ruleset', null, [
+                    'field' => $refs[$refId]['field'],
+                ]);
+            }
+
+            if ($refs[$refId]['stale']) {
+                continue;
+            }
+
+            if (!$definition->isActive() || !$refSet->isActive()) {
+                throw new CardInvalidException('Referenced card is inactive', null, [
+                    'field' => $refs[$refId]['field'],
+                ]);
+            }
+        }
     }
 
     /**

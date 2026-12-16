@@ -127,6 +127,8 @@ final class ManifestTypeValidator
                 if (
                     $existing->getType() !== $field->getType()
                     || $existing->getTitle() !== $field->getTitle()
+                    || $existing->getIcon() !== $field->getIcon()
+                    || $existing->getColor() !== $field->getColor()
                 ) {
                     throw new RuleSetManifestInvalidException(
                         $label . ' has incompatible field declaration: ' . $field->getCode(),

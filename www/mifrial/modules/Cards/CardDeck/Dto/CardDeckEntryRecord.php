@@ -18,6 +18,7 @@ final class CardDeckEntryRecord
      * @param int $deckId Колода.
      * @param int $definitionId Определение.
      * @param int $count Количество.
+     * @param string|null $sectionCode Секция состава.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class CardDeckEntryRecord
         private readonly int $deckId,
         private readonly int $definitionId,
         private readonly int $count,
+        private readonly ?string $sectionCode,
     ) {
     }
 
@@ -44,11 +46,15 @@ final class CardDeckEntryRecord
         $deckId = $fields['deck_id'] ?? null;
         $definitionId = $fields['definition_id'] ?? null;
         $count = $fields['count'] ?? null;
-        if (!is_int($id) || !is_int($deckId) || !is_int($definitionId) || !is_int($count) || $count < 1) {
+        $sectionCode = $fields['section_code'] ?? null;
+        if (
+            !is_int($id) || !is_int($deckId) || !is_int($definitionId) || !is_int($count) || $count < 1
+            || ($sectionCode !== null && !is_string($sectionCode))
+        ) {
             throw new CardInvalidException('Card deck entry row is invalid');
         }
 
-        return new self($id, $deckId, $definitionId, $count);
+        return new self($id, $deckId, $definitionId, $count, $sectionCode === '' ? null : $sectionCode);
     }
 
     /**
@@ -89,5 +95,15 @@ final class CardDeckEntryRecord
     public function getCount(): int
     {
         return $this->count;
+    }
+
+    /**
+     * Секция состава.
+     *
+     * @return string|null Код секции или null.
+     */
+    public function getSectionCode(): ?string
+    {
+        return $this->sectionCode;
     }
 }

@@ -17,11 +17,13 @@ final class ManifestModeValidator
      * Создаёт валидатор режимов.
      *
      * @param ManifestZoneValidator $zoneValidator Проверка зон.
+     * @param ManifestDeckValidator $deckValidator Проверка состава колоды.
      *
      * @return void
      */
     public function __construct(
         private readonly ManifestZoneValidator $zoneValidator = new ManifestZoneValidator(),
+        private readonly ManifestDeckValidator $deckValidator = new ManifestDeckValidator(),
     ) {
     }
 
@@ -76,7 +78,10 @@ final class ManifestModeValidator
         $title = ManifestPayload::requireString($map, 'title', $label, RuleSetManifestSchema::MAX_TITLE_LENGTH);
         $active = ManifestPayload::optionalBool($map, 'active', true, $label);
         $zones = $this->zoneValidator->validateZones($map['zones'], $label . '.zones');
+        $deck = array_key_exists('deck', $map)
+            ? $this->deckValidator->validate($map['deck'], $label . '.deck', $zones)
+            : null;
 
-        return new ManifestMode($code, $title, $active, $zones);
+        return new ManifestMode($code, $title, $active, $zones, $deck);
     }
 }

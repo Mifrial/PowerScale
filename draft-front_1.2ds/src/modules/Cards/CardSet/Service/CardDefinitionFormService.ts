@@ -7,6 +7,10 @@ import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
 import type { TypeSchema } from '@/modules/Cards/Card/Dto/TypeSchema';
 import type { CardDefinitionCreateRequest } from '@/modules/Cards/CardSet/Dto/CardDefinitionCreateRequest';
 import type { CardDefinitionUpdateRequest } from '@/modules/Cards/CardSet/Dto/CardDefinitionUpdateRequest';
+import type { CardImageDisplay } from '@/modules/Cards/CardSet/Dto/CardImageDisplay';
+import type { CardStartingCard } from '@/modules/Cards/CardSet/Dto/CardStartingCard';
+import type { CardStartingCounter } from '@/modules/Cards/CardSet/Dto/CardStartingCounter';
+import { CardImageDisplayService } from '@/modules/Cards/CardSet/Service/CardImageDisplayService';
 import { CardDefinitionLimits } from '@/modules/Cards/CardSet/Constant/CardDefinitionLimits';
 import { getTypeSchemaService } from '@/modules/Cards/Card/init';
 import { richTextCompatibilityService } from '@/modules/Messages/Inline/init';
@@ -18,7 +22,10 @@ type RawFieldValue = unknown;
  * Валидация и нормализация формы определения карты по схеме типов.
  */
 export class CardDefinitionFormService {
-  constructor(private readonly cardHtmlService: CardHtmlService) {}
+  constructor(
+    private readonly cardHtmlService: CardHtmlService,
+    private readonly imageDisplayService: CardImageDisplayService = new CardImageDisplayService(),
+  ) {}
 
   /**
    * Проверяет форму создания карты.
@@ -35,6 +42,11 @@ export class CardDefinitionFormService {
       name: string;
       fields: Record<string, RawFieldValue>;
       imageId: number | null;
+      imageDisplay?: CardImageDisplay;
+      startingCards?: CardStartingCard[];
+      startingCounters?: CardStartingCounter[];
+      requiredCards?: number[];
+      deckable?: boolean;
     },
   ): { payload: CardDefinitionCreateRequest | null; errors: Record<string, string> } {
     const errors = this.commonErrors(manifest, input, [], true);
@@ -48,6 +60,11 @@ export class CardDefinitionFormService {
         name: input.name.trim(),
         fields: this.cleanFields(manifest, input, [], true),
         imageId: input.imageId,
+        imageDisplay: this.imageDisplayService.normalize(input.imageDisplay),
+        startingCards: this.cleanStartingCards(input.startingCards),
+        startingCounters: this.cleanStartingCounters(input.startingCounters),
+        requiredCards: this.cleanRequiredCards(input.requiredCards),
+        deckable: input.deckable !== false,
       },
       errors,
     };
@@ -69,6 +86,11 @@ export class CardDefinitionFormService {
       name: string;
       fields: Record<string, RawFieldValue>;
       imageId: number | null;
+      imageDisplay?: CardImageDisplay;
+      startingCards?: CardStartingCard[];
+      startingCounters?: CardStartingCounter[];
+      requiredCards?: number[];
+      deckable?: boolean;
     },
     previousTypes: string[] = [],
   ): { payload: CardDefinitionUpdateRequest | null; errors: Record<string, string> } {
@@ -83,6 +105,11 @@ export class CardDefinitionFormService {
         name: input.name.trim(),
         fields: this.cleanFields(manifest, input, previousTypes, false),
         imageId: input.imageId,
+        imageDisplay: this.imageDisplayService.normalize(input.imageDisplay),
+        startingCards: this.cleanStartingCards(input.startingCards),
+        startingCounters: this.cleanStartingCounters(input.startingCounters),
+        requiredCards: this.cleanRequiredCards(input.requiredCards),
+        deckable: input.deckable !== false,
       },
       errors,
     };
@@ -142,12 +169,17 @@ export class CardDefinitionFormService {
       name: string;
       fields: Record<string, RawFieldValue>;
       imageId: number | null;
+      startingCards?: CardStartingCard[];
+      startingCounters?: CardStartingCounter[];
+      requiredCards?: number[];
+      deckable?: boolean;
     },
     allowedInactiveTypes: string[],
     strictUnknown: boolean,
   ): Record<string, string> {
     const errors: Record<string, string> = {};
     this.validateName(input.name, errors);
+    this.validateMetadata(manifest, input, errors);
     if (input.form === 'image') {
       this.validateImageForm(input, errors);
     } else if (input.form === 'typed') {
@@ -323,6 +355,95 @@ export class CardDefinitionFormService {
     if (type === 'number') return typeof value !== 'number';
 
     return typeof value !== 'boolean';
+  }
+
+  private validateMetadata(
+    manifest: RuleSetManifest,
+    input: {
+      startingCards?: CardStartingCard[];
+      startingCounters?: CardStartingCounter[];
+      requiredCards?: number[];
+      deckable?: boolean;
+    },
+    errors: Record<string, string>,
+  ): void {
+    const cards = input.startingCards ?? [];
+    if (!Array.isArray(cards) || cards.length > CardDefinitionLimits.startingCardsMax) {
+      errors.startingCards = 'Слишком много стартовых карт';
+    } else {
+      const seen = new Set<number>();
+      for (const card of cards) {
+        if (
+          !card ||
+          typeof card !== 'object' ||
+          Object.keys(card).length !== 2 ||
+          !this.isPositiveInt(card.definitionId) ||
+          !this.isPositiveInt(card.count) ||
+          card.count > CardDefinitionLimits.startingCountMax ||
+          seen.has(card.definitionId)
+        ) {
+          errors.startingCards = 'Некорректный список стартовых карт';
+
+          break;
+        }
+        seen.add(card.definitionId);
+      }
+    }
+    const counters = input.startingCounters ?? [];
+    if (!Array.isArray(counters) || counters.length > CardDefinitionLimits.startingCountersMax) {
+      errors.startingCounters = 'Слишком много стартовых жетонов';
+    } else {
+      const tokenCodes = new Set(manifest.tokenTypes.map((token) => token.code));
+      const seen = new Set<string>();
+      for (const counter of counters) {
+        const type = typeof counter?.type === 'string' ? counter.type.trim() : '';
+        if (
+          !counter ||
+          typeof counter !== 'object' ||
+          Object.keys(counter).length !== 2 ||
+          type === '' ||
+          type.length > CardDefinitionLimits.counterTypeMax ||
+          !tokenCodes.has(type) ||
+          !this.isPositiveInt(counter.count) ||
+          counter.count > CardDefinitionLimits.startingCountMax ||
+          seen.has(type)
+        ) {
+          errors.startingCounters = 'Некорректный список стартовых жетонов';
+
+          break;
+        }
+        seen.add(type);
+      }
+    }
+    const required = input.requiredCards ?? [];
+    if (!Array.isArray(required) || required.length > CardDefinitionLimits.requiredCardsMax) {
+      errors.requiredCards = 'Слишком много требуемых карт';
+    } else {
+      const seen = new Set<number>();
+      for (const id of required) {
+        if (!this.isPositiveInt(id) || seen.has(id)) {
+          errors.requiredCards = 'Некорректный список требуемых карт';
+
+          break;
+        }
+        seen.add(id);
+      }
+    }
+    if (input.deckable !== undefined && typeof input.deckable !== 'boolean') {
+      errors.deckable = 'Флаг колоды должен быть boolean';
+    }
+  }
+
+  private cleanStartingCards(cards: CardStartingCard[] | undefined): CardStartingCard[] {
+    return (cards ?? []).map((card) => ({ definitionId: card.definitionId, count: card.count }));
+  }
+
+  private cleanStartingCounters(counters: CardStartingCounter[] | undefined): CardStartingCounter[] {
+    return (counters ?? []).map((counter) => ({ type: counter.type.trim(), count: counter.count }));
+  }
+
+  private cleanRequiredCards(cards: number[] | undefined): number[] {
+    return [...(cards ?? [])];
   }
 
   private isFieldMap(value: unknown): value is Record<string, RawFieldValue> {

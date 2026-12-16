@@ -29,6 +29,53 @@ describe('ManifestValidationService и шаблон', () => {
     }
   });
 
+  it('проверяет секции колоды режима', () => {
+    const withDeck = duel();
+    const mode = withDeck.modes[0];
+    if (!mode) throw new Error('missing mode');
+    mode.deck = {
+      uniqueField: 'elite',
+      sections: [
+        {
+          code: 'hero_section',
+          title: 'Лидер',
+          min: 1,
+          max: 1,
+          cardTypes: ['fighter'],
+          excludeCardTypes: [],
+          fieldFilters: [{ field: 'might', value: 3 }],
+          maxCopies: 1,
+          targetZone: 'discard',
+          shuffle: false,
+          faceUp: true,
+        },
+      ],
+    };
+    expect(validator.validate(withDeck)).toEqual([]);
+    const bad = duel();
+    const badMode = bad.modes[0];
+    if (!badMode) throw new Error('missing mode');
+    badMode.deck = {
+      uniqueField: 'Bad Field',
+      sections: [
+        {
+          code: 'x',
+          title: '',
+          min: 2,
+          max: 1,
+          cardTypes: ['missing'],
+          excludeCardTypes: [],
+          fieldFilters: [],
+          maxCopies: 0,
+          targetZone: 'board',
+          shuffle: false,
+          faceUp: null,
+        },
+      ],
+    };
+    expect(validator.validate(bad).length).toBeGreaterThan(0);
+  });
+
   it('drawFromDeck требует личную deck-зону, none отклоняет shuffle', () => {
     const tableDeck = duel();
     const deck = tableDeck.modes[0]?.zones.find((zone) => zone.code === 'deck');
@@ -61,13 +108,35 @@ describe('ManifestValidationService и шаблон', () => {
     const badLayout = duel();
     const second = badLayout.types[1];
     if (!second) throw new Error('missing scout');
-    second.layout = second.layout.filter((block) => block.block !== 'body');
-    expect(validator.validate(badLayout).length).toBeGreaterThan(0);
+    const firstSlot = second.layout[0];
+    if (!firstSlot) throw new Error('missing scout slot');
+    second.layout.push(structuredClone(firstSlot));
+    expect(validator.validate(badLayout).some((error) => error.includes('Дубль слота'))).toBe(true);
 
     const badCompat = duel();
     const field = badCompat.types[0]?.fields.find((entry) => entry.code === 'keywords');
     if (field) field.title = 'Другие признаки';
     expect(validator.validate(badCompat).some((error) => error.includes('Несовместимые'))).toBe(true);
+
+    const withUnplaced = duel();
+    withUnplaced.types[0]?.fields.push({
+      code: 'secret',
+      title: 'Скрытое',
+      type: 'text',
+      required: false,
+      active: true,
+    });
+    expect(validator.validate(withUnplaced)).toEqual([]);
+
+    const badIcon = duel();
+    const iconField = badIcon.types[0]?.fields[0];
+    if (iconField) iconField.icon = 'Bad Icon';
+    expect(validator.validate(badIcon).some((error) => error.includes('иконка'))).toBe(true);
+
+    const badColor = duel();
+    const colorField = badColor.types[0]?.fields[0];
+    if (colorField) colorField.color = 'red';
+    expect(validator.validate(badColor).some((error) => error.includes('цвет'))).toBe(true);
 
     const badZone = duel();
     const zone = badZone.modes[0]?.zones.find((entry) => entry.code === 'board');

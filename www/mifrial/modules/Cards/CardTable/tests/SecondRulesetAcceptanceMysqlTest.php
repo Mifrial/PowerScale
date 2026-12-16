@@ -522,13 +522,13 @@ final class SecondRulesetAcceptanceMysqlTest extends CardTableHttpTestCase
         self::assertTrue($fieldsByCode['power']->isRequired());
         self::assertTrue($fieldsByCode['wit']->isRequired());
         self::assertSame([
-            ['block' => 'header', 'fields' => ['motto']],
-            ['block' => 'art', 'fields' => ['emblem']],
-            ['block' => 'stats', 'fields' => ['power', 'wit']],
-            ['block' => 'tags', 'fields' => ['traits', 'veteran']],
-            ['block' => 'body', 'fields' => ['lore']],
-            ['block' => 'footer', 'fields' => ['device']],
-        ], array_map(static fn ($block): array => $block->toArray(), $merged->getBlocks()));
+            ['slot' => 'headerRight', 'fields' => ['motto']],
+            ['slot' => 'art', 'fields' => ['emblem']],
+            ['slot' => 'typeLine', 'fields' => ['traits', 'veteran']],
+            ['slot' => 'body', 'fields' => ['lore']],
+            ['slot' => 'corner', 'fields' => ['power', 'wit']],
+            ['slot' => 'footer', 'fields' => ['device']],
+        ], array_map(static fn ($slot): array => $slot->toArray(), $merged->getSlots()));
 
         $updated = $this->ok('card.update', [
             'id' => $master['id'],
@@ -564,7 +564,7 @@ final class SecondRulesetAcceptanceMysqlTest extends CardTableHttpTestCase
             'imageId' => $file2,
         ]);
         $this->ids['banner'] = $banner['id'];
-        self::assertSame(['id', 'setId', 'ruleset', 'form', 'types', 'name', 'fields', 'imageId', 'active', 'createdAt', 'updatedAt', 'image', 'files'], array_keys($banner));
+        self::assertSame(['id', 'setId', 'ruleset', 'form', 'types', 'name', 'fields', 'imageId', 'imageDisplay', 'startingCards', 'startingCounters', 'requiredCards', 'deckable', 'active', 'createdAt', 'updatedAt', 'image', 'files'], array_keys($banner));
         self::assertSame($file2, $banner['image']['id']);
         self::assertArrayNotHasKey('storagePath', $banner['image']);
         self::assertSame([], $banner['types']);

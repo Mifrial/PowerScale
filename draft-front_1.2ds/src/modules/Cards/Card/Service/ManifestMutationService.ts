@@ -1,5 +1,7 @@
-import type { CardLayoutBlock } from '@/modules/Cards/Card/Enum/CardLayoutBlock';
+import type { CardLayoutSlot } from '@/modules/Cards/Card/Enum/CardLayoutSlot';
 import type { ManifestConflict } from '@/modules/Cards/Card/Dto/ManifestConflict';
+import type { ManifestDeck } from '@/modules/Cards/Card/Dto/ManifestDeck';
+import type { ManifestDeckSection } from '@/modules/Cards/Card/Dto/ManifestDeckSection';
 import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
 import type { ManifestMode } from '@/modules/Cards/Card/Dto/ManifestMode';
 import type { ManifestStarting } from '@/modules/Cards/Card/Dto/ManifestStarting';
@@ -161,6 +163,76 @@ export class ManifestMutationService {
   }
 
   /**
+   * Обновляет описание состава колоды режима.
+   *
+   * @param manifest Манифест.
+   * @param modeCode Код режима.
+   * @param deck Описание колоды или null.
+   */
+  updateModeDeck(manifest: RuleSetManifest, modeCode: string, deck: ManifestDeck | null): RuleSetManifest {
+    return this.updateModeBy(manifest, modeCode, (mode) => {
+      if (deck === null) delete mode.deck;
+      else mode.deck = deck;
+    });
+  }
+
+  /**
+   * Добавляет секцию колоды.
+   *
+   * @param manifest Манифест.
+   * @param modeCode Код режима.
+   * @param section Новая секция.
+   */
+  addDeckSection(manifest: RuleSetManifest, modeCode: string, section: ManifestDeckSection): RuleSetManifest {
+    return this.updateModeBy(manifest, modeCode, (mode) => {
+      if (!mode.deck) mode.deck = { sections: [], uniqueField: null };
+      mode.deck.sections.push(section);
+    });
+  }
+
+  /**
+   * Обновляет секцию колоды.
+   *
+   * @param manifest Манифест.
+   * @param modeCode Код режима.
+   * @param sectionCode Код секции.
+   * @param section Новые поля.
+   */
+  updateDeckSection(
+    manifest: RuleSetManifest,
+    modeCode: string,
+    sectionCode: string,
+    section: ManifestDeckSection,
+  ): RuleSetManifest {
+    return this.updateModeBy(manifest, modeCode, (mode) => {
+      const target = mode.deck?.sections.find((entry) => entry.code === sectionCode);
+      if (target) Object.assign(target, section);
+    });
+  }
+
+  /**
+   * Удаляет несохранённую секцию колоды.
+   *
+   * @param manifest Манифест.
+   * @param modeCode Код режима.
+   * @param sectionCode Код секции.
+   * @param savedCodes Сохранённые коды секций.
+   */
+  removeDeckSection(
+    manifest: RuleSetManifest,
+    modeCode: string,
+    sectionCode: string,
+    savedCodes: string[],
+  ): RuleSetManifest {
+    if (savedCodes.includes(sectionCode)) throw new Error('Сохранённую секцию колоды нельзя удалить');
+
+    return this.updateModeBy(manifest, modeCode, (mode) => {
+      if (!mode.deck) return;
+      mode.deck.sections = mode.deck.sections.filter((section) => section.code !== sectionCode);
+    });
+  }
+
+  /**
    * Добавляет тип карты.
    *
    * @param manifest Манифест.
@@ -272,66 +344,66 @@ export class ManifestMutationService {
 
     return this.updateTypeBy(manifest, typeCode, (type) => {
       type.fields = type.fields.filter((field) => field.code !== fieldCode);
-      for (const block of type.layout) {
-        block.fields = block.fields.filter((code) => code !== fieldCode);
+      for (const slot of type.layout) {
+        slot.fields = slot.fields.filter((code) => code !== fieldCode);
       }
     });
   }
 
   /**
-   * Переносит поле в указанный блок.
+   * Переносит поле в указанный слот.
    *
    * @param manifest Манифест.
    * @param typeCode Код типа.
    * @param fieldCode Код поля.
-   * @param targetBlock Целевой блок.
-   * @param index Позиция в блоке.
+   * @param targetSlot Целевой слот.
+   * @param index Позиция в слоте.
    */
-  assignFieldToBlock(
+  assignFieldToSlot(
     manifest: RuleSetManifest,
     typeCode: string,
     fieldCode: string,
-    targetBlock: CardLayoutBlock,
+    targetSlot: CardLayoutSlot,
     index?: number,
   ): RuleSetManifest {
     return this.updateTypeBy(manifest, typeCode, (type) => {
-      for (const block of type.layout) {
-        block.fields = block.fields.filter((code) => code !== fieldCode);
+      for (const slot of type.layout) {
+        slot.fields = slot.fields.filter((code) => code !== fieldCode);
       }
 
-      let block = type.layout.find((entry) => entry.block === targetBlock);
-      if (!block) {
-        block = { block: targetBlock, fields: [] };
-        type.layout.push(block);
+      let slot = type.layout.find((entry) => entry.slot === targetSlot);
+      if (!slot) {
+        slot = { slot: targetSlot, fields: [] };
+        type.layout.push(slot);
       }
 
-      const position = index === undefined ? block.fields.length : Math.max(0, Math.min(index, block.fields.length));
-      block.fields.splice(position, 0, fieldCode);
+      const position = index === undefined ? slot.fields.length : Math.max(0, Math.min(index, slot.fields.length));
+      slot.fields.splice(position, 0, fieldCode);
     });
   }
 
   /**
-   * Меняет порядок поля внутри блока.
+   * Меняет порядок поля внутри слота.
    *
    * @param manifest Манифест.
    * @param typeCode Код типа.
-   * @param blockKind Вид блока.
+   * @param slotKind Вид слота.
    * @param fromIndex Старый индекс.
    * @param toIndex Новый индекс.
    */
-  moveFieldInBlock(
+  moveFieldInSlot(
     manifest: RuleSetManifest,
     typeCode: string,
-    blockKind: CardLayoutBlock,
+    slotKind: CardLayoutSlot,
     fromIndex: number,
     toIndex: number,
   ): RuleSetManifest {
     return this.updateTypeBy(manifest, typeCode, (type) => {
-      const block = type.layout.find((entry) => entry.block === blockKind);
-      if (!block || fromIndex < 0 || fromIndex >= block.fields.length) return;
-      const target = Math.max(0, Math.min(toIndex, block.fields.length - 1));
-      const [fieldCode] = block.fields.splice(fromIndex, 1);
-      if (fieldCode !== undefined) block.fields.splice(target, 0, fieldCode);
+      const slot = type.layout.find((entry) => entry.slot === slotKind);
+      if (!slot || fromIndex < 0 || fromIndex >= slot.fields.length) return;
+      const target = Math.max(0, Math.min(toIndex, slot.fields.length - 1));
+      const [fieldCode] = slot.fields.splice(fromIndex, 1);
+      if (fieldCode !== undefined) slot.fields.splice(target, 0, fieldCode);
     });
   }
 

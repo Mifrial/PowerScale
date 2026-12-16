@@ -1,7 +1,7 @@
 import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
-import type { ManifestLayoutBlock } from '@/modules/Cards/Card/Dto/ManifestLayoutBlock';
+import type { ManifestLayoutSlot } from '@/modules/Cards/Card/Dto/ManifestLayoutSlot';
 
 export interface TypeSchema {
   fields: ManifestField[];
-  blocks: ManifestLayoutBlock[];
+  slots: ManifestLayoutSlot[];
 }

@@ -35,16 +35,26 @@ describe('CardDefinitionEditor', () => {
       id: 1,
       setId: 1,
       ruleset: 'dki',
-      form: 'image',
-      types: [],
+      form: 'typed',
+      types: ['creature'],
       name: 'Карта',
-      fields: {},
+      fields: {
+        mana_cost: '2',
+        leadership_cost: '—',
+        attack: '2',
+        health: '2',
+        tags: ['Нежить'],
+        unique: false,
+        description: '<p>Текст</p>',
+      },
       imageId: null,
       active: true,
       createdAt: 1,
       updatedAt: 1,
     });
-    const manifest = reactive<RuleSetManifest>(JSON.parse(JSON.stringify(rulesetManifests[0])) as RuleSetManifest);
+    const manifest = reactive<RuleSetManifest>(
+      JSON.parse(JSON.stringify(rulesetManifests[0]!.manifest)) as RuleSetManifest,
+    );
     const app = createApp(CardDefinitionEditor, {
       setId: 1,
       definition,

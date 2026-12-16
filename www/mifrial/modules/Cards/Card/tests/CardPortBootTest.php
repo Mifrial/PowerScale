@@ -101,6 +101,7 @@ final class CardPortBootTest extends TestCase
             'card.update',
             'cardDeck.create',
             'cardDeck.deactivate',
+            'cardDeck.findCandidates',
             'cardDeck.findPage',
             'cardDeck.get',
             'cardDeck.update',

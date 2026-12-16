@@ -91,6 +91,11 @@ final class CardDefinitionHttpService
             'name' => $input->name,
             'fields' => $input->fields,
             'imageId' => $input->imageId,
+            'imageDisplay' => $input->imageDisplay,
+            'startingCards' => $input->startingCards,
+            'startingCounters' => $input->startingCounters,
+            'requiredCards' => $input->requiredCards,
+            'deckable' => $input->deckable,
         ]);
 
         return $this->viewAssembler->assemble($this->cardDefinitions->createDefinition($actor, $new));
@@ -112,6 +117,11 @@ final class CardDefinitionHttpService
             'name' => $input->name,
             'fields' => $input->fields,
             'imageId' => $input->imageId,
+            'imageDisplay' => $input->imageDisplay,
+            'startingCards' => $input->startingCards,
+            'startingCounters' => $input->startingCounters,
+            'requiredCards' => $input->requiredCards,
+            'deckable' => $input->deckable,
         ]);
 
         return $this->viewAssembler->assemble(

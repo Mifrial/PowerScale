@@ -24,9 +24,12 @@ final class RuleSetManifestValidatorTest extends TestCase
         $validator = new RuleSetManifestValidator();
         $dki = $validator->validateManifest(DkiManifest::data());
         self::assertSame('dki', $dki->getCode());
-        self::assertCount(1, $dki->getModes());
+        self::assertCount(2, $dki->getModes());
         self::assertSame('commander', $dki->getModes()[0]->getCode());
+        self::assertSame('instant', $dki->getModes()[1]->getCode());
         self::assertCount(8, $dki->getModes()[0]->getZones());
+        self::assertNotNull($dki->getModes()[1]->getDeck());
+        self::assertCount(5, $dki->getModes()[1]->getDeck()->getSections());
         self::assertCount(7, $dki->getTypes());
         self::assertContains('wall', array_map(
             static fn ($type): string => $type->getCode(),
@@ -43,6 +46,82 @@ final class RuleSetManifestValidatorTest extends TestCase
         self::assertCount(2, $duel->getTypes());
         self::assertCount(5, $duel->getModes()[0]->getZones());
         self::assertCount(2, $duel->getTokenTypes());
+    }
+
+    /**
+     * Секции колоды режима валидируются как данные без привязки к DKI.
+     *
+     * @return void
+     */
+    public function testDeckConfigValidation(): void
+    {
+        $data = DuelManifest::data();
+        $data['modes'][0]['deck'] = [
+            'uniqueField' => 'elite',
+            'sections' => [[
+                'code' => 'hero_section',
+                'title' => 'Лидер',
+                'min' => 1,
+                'max' => 1,
+                'cardTypes' => ['fighter'],
+                'excludeCardTypes' => ['scout'],
+                'fieldFilters' => [['field' => 'might', 'value' => 3]],
+                'maxCopies' => 1,
+                'targetZone' => 'discard',
+                'shuffle' => false,
+                'faceUp' => true,
+            ], [
+                'code' => 'library',
+                'title' => 'Библиотека',
+                'min' => 2,
+                'max' => 10,
+                'cardTypes' => ['fighter', 'scout'],
+                'excludeCardTypes' => [],
+                'fieldFilters' => [],
+                'maxCopies' => 2,
+                'targetZone' => 'deck',
+                'shuffle' => true,
+                'faceUp' => null,
+            ]],
+        ];
+        $manifest = (new RuleSetManifestValidator())->validateManifest($data);
+        $deck = $manifest->getModes()[0]->getDeck();
+        self::assertNotNull($deck);
+        self::assertCount(2, $deck->getSections());
+        self::assertSame('elite', $deck->getUniqueField());
+        self::assertSame('hero_section', $deck->getSections()[0]->getCode());
+        self::assertSame([['field' => 'might', 'value' => 3]], $deck->getSections()[0]->getFieldFilters());
+
+        $badTarget = $data;
+        $badTarget['modes'][0]['deck']['sections'][0]['targetZone'] = 'board';
+        $this->assertManifestInvalid($badTarget, 'targetZone');
+        $badType = $data;
+        $badType['modes'][0]['deck']['sections'][0]['cardTypes'] = ['missing'];
+        $this->assertManifestInvalid($badType, 'unknown type');
+        $badFilter = $data;
+        $badFilter['modes'][0]['deck']['sections'][0]['fieldFilters'] = [['field' => 'might', 'value' => []]];
+        $this->assertManifestInvalid($badFilter, 'value');
+        $badBounds = $data;
+        $badBounds['modes'][0]['deck']['sections'][0]['min'] = 2;
+        $this->assertManifestInvalid($badBounds, 'min');
+    }
+
+    /**
+     * Ожидает ошибку схемы манифеста.
+     *
+     * @param array<string, mixed> $data Манифест.
+     * @param string $fragment Фрагмент сообщения.
+     *
+     * @return void
+     */
+    private function assertManifestInvalid(array $data, string $fragment): void
+    {
+        try {
+            (new RuleSetManifestValidator())->validateManifest($data);
+            self::fail('RuleSetManifestInvalidException expected');
+        } catch (RuleSetManifestInvalidException $exception) {
+            self::assertStringContainsString($fragment, $exception->getMessage());
+        }
     }
 
     /**
@@ -73,10 +152,11 @@ final class RuleSetManifestValidatorTest extends TestCase
                 'fields' => [
                     ['code' => 'power', 'title' => 'Сила', 'type' => 'number', 'required' => true],
                     ['code' => 'text', 'title' => 'Текст', 'type' => 'html'],
+                    ['code' => 'secret', 'title' => 'Скрытое', 'type' => 'text'],
                 ],
                 'layout' => [
-                    ['block' => 'stats', 'fields' => ['power']],
-                    ['block' => 'body', 'fields' => ['text']],
+                    ['slot' => 'corner', 'fields' => ['power']],
+                    ['slot' => 'body', 'fields' => ['text']],
                 ],
             ]],
             'tokenTypes' => [],
@@ -85,6 +165,7 @@ final class RuleSetManifestValidatorTest extends TestCase
         self::assertSame('my-game-2', $dto->getCode());
         self::assertSame('none', $dto->getModes()[0]->getZones()[0]->getStarting()->getSource()->value);
         self::assertFalse($dto->getTypes()[0]->getFields()[1]->isRequired());
+        self::assertCount(3, $dto->getTypes()[0]->getFields());
     }
 
     /**
@@ -355,23 +436,26 @@ final class RuleSetManifestValidatorTest extends TestCase
 
                 return $data;
             }],
+            'field icon invalid' => [static function (array $data): array {
+                $data['types'][0]['fields'][0]['icon'] = 'Bad Icon';
+                return $data;
+            }],
+            'field color invalid' => [static function (array $data): array {
+                $data['types'][0]['fields'][0]['color'] = 'red';
+                return $data;
+            }],
             'layout empty' => [static function (array $data): array {
                 $data['types'][0]['layout'] = [];
 
                 return $data;
             }],
             'unknown block' => [static function (array $data): array {
-                $data['types'][0]['layout'][0]['block'] = 'aside';
+                $data['types'][0]['layout'][0]['slot'] = 'aside';
 
                 return $data;
             }],
             'duplicate block' => [static function (array $data): array {
                 $data['types'][0]['layout'][] = $data['types'][0]['layout'][0];
-
-                return $data;
-            }],
-            'field not in layout' => [static function (array $data): array {
-                $data['types'][0]['fields'][] = ['code' => 'unused', 'title' => 'Лишнее', 'type' => 'text'];
 
                 return $data;
             }],
@@ -386,7 +470,7 @@ final class RuleSetManifestValidatorTest extends TestCase
                 return $data;
             }],
             'empty non-structural block' => [static function (array $data): array {
-                $data['types'][0]['layout'][0]['fields'] = [];
+                $data['types'][0]['layout'][3]['fields'] = [];
 
                 return $data;
             }],

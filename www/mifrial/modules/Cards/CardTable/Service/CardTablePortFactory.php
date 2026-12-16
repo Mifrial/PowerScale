@@ -41,6 +41,8 @@ final class CardTablePortFactory
             $deps->transactionRunner($serviceLocator),
             $deps->metaFactory($serviceLocator),
             $deps->deliveryRepository($serviceLocator),
+            $deps->definitions($serviceLocator),
+            $deps->counterRepository($serviceLocator),
         );
     }
 

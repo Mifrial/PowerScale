@@ -23,6 +23,7 @@ import type { CardSetUpdateRequest } from '@/modules/Cards/CardSet/Dto/CardSetUp
 import { CardDefinitionLimits } from '@/modules/Cards/CardSet/Constant/CardDefinitionLimits';
 import { cardSetStore } from '@/modules/Cards/CardSet/Mock/cardSetStore';
 import { cardDefinitionFormService } from '@/modules/Cards/CardSet/Service/Instance/cardDefinitionFormService';
+import { cardImageDisplayService } from '@/modules/Cards/CardSet/Service/Instance/cardImageDisplayService';
 
 const MOCK_USER_ID = 1;
 
@@ -181,6 +182,20 @@ function sameInactiveShape(
   manifest: RuleSetManifest,
 ): boolean {
   if (request.form !== definition.form || request.imageId !== definition.imageId) return false;
+  if (
+    JSON.stringify(cardImageDisplayService.normalize(request.imageDisplay)) !==
+    JSON.stringify(cardImageDisplayService.normalize(definition.imageDisplay))
+  ) {
+    return false;
+  }
+  if (
+    JSON.stringify(request.startingCards ?? []) !== JSON.stringify(definition.startingCards ?? []) ||
+    JSON.stringify(request.startingCounters ?? []) !== JSON.stringify(definition.startingCounters ?? []) ||
+    JSON.stringify(request.requiredCards ?? []) !== JSON.stringify(definition.requiredCards ?? []) ||
+    (request.deckable ?? true) !== (definition.deckable ?? true)
+  ) {
+    return false;
+  }
   if (request.types.length !== definition.types.length) return false;
   if (request.types.some((code, index) => code !== definition.types[index])) return false;
   const result = cardDefinitionFormService.validateUpdate(
@@ -334,6 +349,11 @@ export const mockCardSetApi: ICardSetsApi = {
       name: result.payload.name,
       fields: result.payload.fields,
       imageId: result.payload.imageId,
+      imageDisplay: result.payload.imageDisplay,
+      startingCards: result.payload.startingCards ?? [],
+      startingCounters: result.payload.startingCounters ?? [],
+      requiredCards: result.payload.requiredCards ?? [],
+      deckable: result.payload.deckable ?? true,
       active: true,
       image: null,
       files: {},
@@ -373,6 +393,11 @@ export const mockCardSetApi: ICardSetsApi = {
     definition.name = result.payload.name;
     definition.fields = mergeStaleFields(definition, result.payload, rulesetRecord.manifest);
     definition.imageId = result.payload.imageId;
+    definition.imageDisplay = result.payload.imageDisplay;
+    definition.startingCards = result.payload.startingCards ?? [];
+    definition.startingCounters = result.payload.startingCounters ?? [];
+    definition.requiredCards = result.payload.requiredCards ?? [];
+    definition.deckable = result.payload.deckable ?? true;
     definition.updatedAt = nowUnix();
     definition.image = null;
     definition.files = {};

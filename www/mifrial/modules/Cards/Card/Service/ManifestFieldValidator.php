@@ -73,7 +73,54 @@ final class ManifestFieldValidator
         );
         $required = ManifestPayload::optionalBool($map, 'required', false, $label);
         $active = ManifestPayload::optionalBool($map, 'active', true, $label);
+        $icon = $this->optionalPatternedString(
+            $map,
+            'icon',
+            $label,
+            RuleSetManifestSchema::FIELD_ICON_PATTERN,
+        );
+        $color = $this->optionalPatternedString(
+            $map,
+            'color',
+            $label,
+            RuleSetManifestSchema::FIELD_COLOR_PATTERN,
+        );
 
-        return new ManifestField($code, $title, $type, $required, $active);
+        return new ManifestField($code, $title, $type, $required, $active, $icon, $color);
+    }
+
+    /**
+     * Читает необязательную строку и проверяет шаблон.
+     *
+     * @param array<string, mixed> $map Объект поля.
+     * @param string $key Ключ.
+     * @param string $label Путь для сообщения.
+     * @param string $pattern Шаблон.
+     *
+     * @return string|null Нормализованная строка или null.
+     *
+     * @throws RuleSetManifestInvalidException Если значение не строка или не подходит.
+     */
+    private function optionalPatternedString(array $map, string $key, string $label, string $pattern): ?string
+    {
+        if (!array_key_exists($key, $map) || $map[$key] === null) {
+            return null;
+        }
+
+        $value = $map[$key];
+        if (!is_string($value)) {
+            throw new RuleSetManifestInvalidException($label . '.' . $key . ' must be a string');
+        }
+
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if (preg_match($pattern, $trimmed) !== 1) {
+            throw new RuleSetManifestInvalidException($label . '.' . $key . ' has an invalid format');
+        }
+
+        return $trimmed;
     }
 }

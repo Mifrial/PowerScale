@@ -8,10 +8,12 @@ use Mifrial\Cards\Card\Constant\CardPermissionKeys;
 use Mifrial\Cards\Card\Exception\CardInvalidException;
 use Mifrial\Cards\CardDeck\Dto\Action\CreateCardDeckInput;
 use Mifrial\Cards\CardDeck\Dto\Action\DeactivateCardDeckInput;
+use Mifrial\Cards\CardDeck\Dto\Action\FindCardDeckCandidatePageInput;
 use Mifrial\Cards\CardDeck\Dto\Action\FindCardDeckPageInput;
 use Mifrial\Cards\CardDeck\Dto\Action\GetCardDeckInput;
 use Mifrial\Cards\CardDeck\Dto\Action\UpdateCardDeckEntriesInput;
 use Mifrial\Cards\CardDeck\Dto\Action\UpdateCardDeckInput;
+use Mifrial\Cards\CardDeck\Dto\CardDeckCandidateQuery;
 use Mifrial\Cards\CardDeck\Dto\CardDeckNew;
 use Mifrial\Cards\CardDeck\Dto\CardDeckQuery;
 use Mifrial\Cards\CardDeck\Exception\CardDeckDeniedException;
@@ -30,6 +32,7 @@ final class CardDeckHttpService
      * @param ICardDecks $cardDecks Порт колод.
      * @param CardDeckViewAssembler $viewAssembler JSON.
      * @param CardDeckRules $deckRules Разбор состава.
+     * @param CardDeckCandidates $candidates Подбор кандидатов секций.
      *
      * @return void
      */
@@ -38,6 +41,7 @@ final class CardDeckHttpService
         private readonly ICardDecks $cardDecks,
         private readonly CardDeckViewAssembler $viewAssembler,
         private readonly CardDeckRules $deckRules,
+        private readonly CardDeckCandidates $candidates,
     ) {
     }
 
@@ -64,6 +68,30 @@ final class CardDeckHttpService
         }
 
         return ['items' => $items, 'total' => $this->cardDecks->countDeckPage($query)];
+    }
+
+    /**
+     * Публичная страница кандидатов для секции колоды.
+     *
+     * @param FindCardDeckCandidatePageInput $input JSON.
+     *
+     * @return array{items: array<int, array<string, mixed>>, total: int} Страница.
+     */
+    public function findCandidates(FindCardDeckCandidatePageInput $input): array
+    {
+        $query = new CardDeckCandidateQuery(
+            $input->ruleset,
+            $input->mode,
+            $this->trimOrNull($input->sectionCode),
+            $this->trimOrNull($input->q),
+            $this->trimOrNull($input->form),
+            $input->setId,
+            $this->deckRules->normalizePresentDefinitionIds($input->presentDefinitionIds),
+            $input->limit,
+            $input->offset,
+        );
+
+        return $this->candidates->findPage($query);
     }
 
     /**

@@ -28,8 +28,15 @@ describe('TypeSchemaService', () => {
       'attack',
       'health',
     ]);
-    expect(artifactCreature.blocks.map((block) => block.block)).toEqual(['header', 'art', 'stats', 'tags', 'body']);
-    expect(artifactCreature.blocks[2]?.fields).toEqual(['mana_cost', 'leadership_cost', 'attack', 'health']);
+    expect(artifactCreature.slots.map((slot) => slot.slot)).toEqual([
+      'headerRight',
+      'art',
+      'typeLine',
+      'body',
+      'corner',
+    ]);
+    expect(artifactCreature.slots[0]?.fields).toEqual(['mana_cost', 'leadership_cost']);
+    expect(artifactCreature.slots[4]?.fields).toEqual(['attack', 'health']);
 
     const enchantmentWall = service.resolve(dki, ['enchantment', 'wall']);
     expect(enchantmentWall.fields.map((field) => field.code)).toEqual([
@@ -41,7 +48,7 @@ describe('TypeSchemaService', () => {
       'attack',
       'health',
     ]);
-    expect(enchantmentWall.blocks[2]?.fields).toEqual(['mana_cost', 'wall', 'attack', 'health']);
+    expect(enchantmentWall.slots[4]?.fields).toEqual(['wall', 'attack', 'health']);
   });
 
   it('объединяет duel fighter+scout: заголовки, поля и required OR', () => {
@@ -57,15 +64,15 @@ describe('TypeSchemaService', () => {
       'agility',
       'trait',
     ]);
-    expect(schema.blocks[0]?.fields).toEqual(['stance', 'trait']);
-    expect(schema.blocks[2]?.fields).toEqual(['might', 'elite', 'agility']);
+    expect(schema.slots[0]?.fields).toEqual(['stance', 'trait']);
+    expect(schema.slots[4]?.fields).toEqual(['might', 'elite', 'agility']);
 
     const first: ManifestType = {
       code: 'first',
       title: 'Первый',
       active: true,
       fields: [{ code: 'power', title: 'Сила', type: 'number', required: false, active: true }],
-      layout: [{ block: 'stats', fields: ['power'] }],
+      layout: [{ slot: 'corner', fields: ['power'] }],
     };
     const second: ManifestType = {
       ...first,
@@ -119,7 +126,7 @@ describe('TypeSchemaService', () => {
     stance.active = false;
     const schema = service.resolve(duel, ['fighter', 'scout']);
     expect(schema.fields.some((field) => field.code === 'stance')).toBe(false);
-    expect(schema.blocks[0]?.fields).toEqual(['trait']);
+    expect(schema.slots[0]?.fields).toEqual(['trait']);
   });
 
   it('активные типы и поля helper-методы', () => {

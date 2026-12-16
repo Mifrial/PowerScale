@@ -6,15 +6,15 @@ namespace Mifrial\Cards\Card\Service;
 
 use Mifrial\Cards\Card\Constant\RuleSetManifestSchema;
 use Mifrial\Cards\Card\Dto\ManifestField;
-use Mifrial\Cards\Card\Dto\ManifestLayoutBlock;
+use Mifrial\Cards\Card\Dto\ManifestLayoutSlot;
 use Mifrial\Cards\Card\Dto\ManifestType;
 use Mifrial\Cards\Card\Dto\RuleSetManifest;
 use Mifrial\Cards\Card\Dto\TypeSchema;
-use Mifrial\Cards\Card\Enum\CardLayoutBlock;
+use Mifrial\Cards\Card\Enum\CardLayoutSlot;
 use Mifrial\Cards\Card\Exception\CardInvalidException;
 
 /**
- * Объединяет поля и блоки выбранных типов карты без дублей.
+ * Объединяет поля и слоты выбранных типов карты без дублей.
  */
 final class TypeSchemaMerger
 {
@@ -34,7 +34,7 @@ final class TypeSchemaMerger
         $selectedTypes = $this->selectTypes($manifest, $types, $allowedInactiveTypes);
         $fields = $this->mergeFields($selectedTypes);
 
-        return new TypeSchema($fields, $this->mergeBlocks($selectedTypes, $this->fieldCodes($fields)));
+        return new TypeSchema($fields, $this->mergeSlots($selectedTypes, $this->fieldCodes($fields)));
     }
 
     /**
@@ -167,7 +167,12 @@ final class TypeSchemaMerger
      */
     private function mergeField(ManifestField $existing, ManifestField $incoming): ManifestField
     {
-        if ($existing->getType() !== $incoming->getType() || $existing->getTitle() !== $incoming->getTitle()) {
+        if (
+            $existing->getType() !== $incoming->getType()
+            || $existing->getTitle() !== $incoming->getTitle()
+            || $existing->getIcon() !== $incoming->getIcon()
+            || $existing->getColor() !== $incoming->getColor()
+        ) {
             throw new CardInvalidException('Card field declaration is incompatible: ' . $existing->getCode());
         }
 
@@ -177,6 +182,8 @@ final class TypeSchemaMerger
             $existing->getType(),
             $existing->isRequired() || $incoming->isRequired(),
             true,
+            $existing->getIcon(),
+            $existing->getColor(),
         );
     }
 
@@ -198,59 +205,59 @@ final class TypeSchemaMerger
     }
 
     /**
-     * Объединяет блоки по виду в порядке первого появления.
+     * Объединяет слоты по виду в порядке первого появления.
      *
      * @param array<int, ManifestType> $types Выбранные типы.
      * @param array<string, true> $activeFieldCodes Итоговые активные поля.
      *
-     * @return array<int, ManifestLayoutBlock> Блоки без пустых неструктурных.
+     * @return array<int, ManifestLayoutSlot> Слоты без пустых неструктурных.
      */
-    private function mergeBlocks(array $types, array $activeFieldCodes): array
+    private function mergeSlots(array $types, array $activeFieldCodes): array
     {
         $state = ['order' => [], 'kinds' => [], 'fields' => [], 'seen' => []];
         foreach ($types as $type) {
-            $this->appendTypeBlocks($type, $activeFieldCodes, $state);
+            $this->appendTypeSlots($type, $activeFieldCodes, $state);
         }
 
-        return $this->finishBlocks($state);
+        return $this->finishSlots($state);
     }
 
     /**
-     * Добавляет блоки одного типа в накопитель.
+     * Добавляет слоты одного типа в накопитель.
      *
      * @param ManifestType $type Тип.
      * @param array<string, true> $activeFieldCodes Итоговые активные поля.
-     * @param array{order: array<int, string>, kinds: array<string, CardLayoutBlock>, fields: array<string, array<int, string>>, seen: array<string, array<string, true>>} $state Накопитель.
+     * @param array{order: array<int, string>, kinds: array<string, CardLayoutSlot>, fields: array<string, array<int, string>>, seen: array<string, array<string, true>>} $state Накопитель.
      *
      * @return void
      */
-    private function appendTypeBlocks(ManifestType $type, array $activeFieldCodes, array &$state): void
+    private function appendTypeSlots(ManifestType $type, array $activeFieldCodes, array &$state): void
     {
-        foreach ($type->getLayout() as $block) {
-            $this->appendBlock($block, $activeFieldCodes, $state);
+        foreach ($type->getLayout() as $slot) {
+            $this->appendSlot($slot, $activeFieldCodes, $state);
         }
     }
 
     /**
-     * Добавляет один блок и его активные поля без дублей.
+     * Добавляет один слот и его активные поля без дублей.
      *
-     * @param ManifestLayoutBlock $block Блок.
+     * @param ManifestLayoutSlot $slot Слот.
      * @param array<string, true> $activeFieldCodes Итоговые активные поля.
-     * @param array{order: array<int, string>, kinds: array<string, CardLayoutBlock>, fields: array<string, array<int, string>>, seen: array<string, array<string, true>>} $state Накопитель.
+     * @param array{order: array<int, string>, kinds: array<string, CardLayoutSlot>, fields: array<string, array<int, string>>, seen: array<string, array<string, true>>} $state Накопитель.
      *
      * @return void
      */
-    private function appendBlock(ManifestLayoutBlock $block, array $activeFieldCodes, array &$state): void
+    private function appendSlot(ManifestLayoutSlot $slot, array $activeFieldCodes, array &$state): void
     {
-        $kind = $block->getBlock()->value;
+        $kind = $slot->getSlot()->value;
         if (!isset($state['kinds'][$kind])) {
             $state['order'][] = $kind;
-            $state['kinds'][$kind] = $block->getBlock();
+            $state['kinds'][$kind] = $slot->getSlot();
             $state['fields'][$kind] = [];
             $state['seen'][$kind] = [];
         }
 
-        foreach ($block->getFields() as $fieldCode) {
+        foreach ($slot->getFields() as $fieldCode) {
             if (!isset($activeFieldCodes[$fieldCode]) || isset($state['seen'][$kind][$fieldCode])) {
                 continue;
             }
@@ -261,24 +268,24 @@ final class TypeSchemaMerger
     }
 
     /**
-     * Собирает итоговые блоки, отбрасывая пустые неструктурные.
+     * Собирает итоговые слоты, отбрасывая пустые неструктурные.
      *
-     * @param array{order: array<int, string>, kinds: array<string, CardLayoutBlock>, fields: array<string, array<int, string>>, seen: array<string, array<string, true>>} $state Накопитель.
+     * @param array{order: array<int, string>, kinds: array<string, CardLayoutSlot>, fields: array<string, array<int, string>>, seen: array<string, array<string, true>>} $state Накопитель.
      *
-     * @return array<int, ManifestLayoutBlock> Блоки.
+     * @return array<int, ManifestLayoutSlot> Слоты.
      */
-    private function finishBlocks(array $state): array
+    private function finishSlots(array $state): array
     {
-        $blocks = [];
+        $slots = [];
         foreach ($state['order'] as $kind) {
-            $blockFields = $state['fields'][$kind];
-            if ($blockFields === [] && !in_array($kind, RuleSetManifestSchema::BLOCKS_ALLOWING_EMPTY_FIELDS, true)) {
+            $slotFields = $state['fields'][$kind];
+            if ($slotFields === [] && !in_array($kind, RuleSetManifestSchema::SLOTS_ALLOWING_EMPTY_FIELDS, true)) {
                 continue;
             }
 
-            $blocks[] = new ManifestLayoutBlock($state['kinds'][$kind], $blockFields);
+            $slots[] = new ManifestLayoutSlot($state['kinds'][$kind], $slotFields);
         }
 
-        return $blocks;
+        return $slots;
     }
 }

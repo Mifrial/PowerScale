@@ -2,25 +2,39 @@
 import { computed, ref, watch } from 'vue';
 import { ActionFailure } from '@/modules/Core/Engine/Service/ActionFailure';
 import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
+import SlidePanel from '@/modules/Core/UI/Component/SlidePanel.vue';
 import type { FilterField } from '@/modules/Core/UI/Dto/Filter/Field';
 import type { FilterValue } from '@/modules/Core/UI/Dto/Filter/Values/FilterValue';
 import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
+import type { ManifestDeckSection } from '@/modules/Cards/Card/Dto/ManifestDeckSection';
 import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
-import { CardPreview, getCardSetsApi } from '@/modules/Cards/CardSet/init';
+import { getCardSetsApi, CardPreview } from '@/modules/Cards/CardSet/init';
 import { CardDefinitionLimits } from '@/modules/Cards/CardSet/Constant/CardDefinitionLimits';
+import { getCardDecksApi } from '@/modules/Cards/CardDeck/init';
+import CardDeckCardPreviewDialog from '@/modules/Cards/CardDeck/Component/CardDeckCardPreviewDialog.vue';
 
-const props = defineProps<{
-  modelValue: boolean;
-  ruleset: string;
-  manifest: RuleSetManifest;
-  selectedIds: number[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean;
+    ruleset: string;
+    mode: string;
+    manifest: RuleSetManifest;
+    selectedIds: number[];
+    section?: ManifestDeckSection | null;
+    presentDefinitionIds?: number[];
+  }>(),
+  { section: null, presentDefinitionIds: () => [] },
+);
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean];
   add: [card: CardDefinition, setName: string];
 }>();
 
+const open = computed({
+  get: () => props.modelValue,
+  set: (value: boolean) => emit('update:modelValue', value),
+});
 const PAGE_SIZE = 12;
 const cards = ref<CardDefinition[]>([]);
 const total = ref(0);
@@ -31,6 +45,8 @@ const loading = ref(false);
 const loadingSets = ref(false);
 const error = ref<string | null>(null);
 const setsError = ref<string | null>(null);
+const previewOpen = ref(false);
+const previewCard = ref<CardDefinition | null>(null);
 let requestId = 0;
 let setsRequestId = 0;
 
@@ -92,11 +108,14 @@ async function loadCards(): Promise<void> {
   error.value = null;
   try {
     const query = filters.value;
-    const response = await getCardSetsApi().findCards({
+    const response = await getCardDecksApi().findCandidates({
       ruleset: props.ruleset,
+      mode: props.mode,
+      sectionCode: props.section?.code ?? null,
       q: typeof query.q === 'string' ? query.q : undefined,
       setId: typeof query.setId === 'number' ? query.setId : undefined,
       form: query.form === 'typed' || query.form === 'image' ? query.form : undefined,
+      presentDefinitionIds: props.presentDefinitionIds,
       limit: PAGE_SIZE,
       offset: (page.value - 1) * PAGE_SIZE,
     });
@@ -130,75 +149,142 @@ function setNameFor(card: CardDefinition): string {
   return setsByName.value[card.setId] ?? `Набор #${card.setId}`;
 }
 
-function close(): void {
-  emit('update:modelValue', false);
+function openPreview(card: CardDefinition): void {
+  previewCard.value = card;
+  previewOpen.value = true;
+}
+
+function addCard(card: CardDefinition): void {
+  if (isSelected(card)) return;
+  emit('add', card, setNameFor(card));
 }
 
 watch(
   () => props.modelValue,
-  (open) => {
-    if (!open) return;
+  (isOpen) => {
+    if (!isOpen) return;
     page.value = 1;
     void loadSets();
     void loadCards();
   },
 );
+
+watch(
+  () => props.presentDefinitionIds,
+  () => {
+    if (props.modelValue) void loadCards();
+  },
+  { deep: true },
+);
 </script>
 
 <template>
-  <v-dialog :model-value="props.modelValue" max-width="960" @update:model-value="emit('update:modelValue', $event)">
-    <v-card>
-      <v-card-title>Добавить карты в колоду</v-card-title>
-      <v-card-text class="d-flex flex-column ga-3">
-        <FilterBar
-          :fields="filterFields"
-          :model-value="filters"
-          settings-key="cardDeckPicker"
-          placeholder="Поиск карт"
-          @update:model-value="onFilterChange"
-        />
-        <v-alert v-if="error" type="error" density="compact">
-          {{ error }}
-          <template #append>
-            <v-btn size="small" variant="tonal" @click="loadCards">Повторить</v-btn>
-          </template>
-        </v-alert>
-        <v-alert v-if="setsError" type="warning" density="compact">
-          {{ setsError }}
-          <template #append>
-            <v-btn size="small" variant="tonal" :loading="loadingSets" @click="loadSets">Повторить</v-btn>
-          </template>
-        </v-alert>
-        <v-progress-linear v-if="loading" indeterminate />
-        <v-row>
-          <v-col v-for="card in cards" :key="card.id" cols="12" sm="6" md="4">
-            <div class="d-flex flex-column ga-2">
+  <SlidePanel
+    v-model="open"
+    width="calc(100vw - 120px)"
+    max-width="1100px"
+    body-flex
+    :close-on-backdrop="false"
+    :close-on-escape="!previewOpen"
+  >
+    <div class="card-deck-picker__content d-flex flex-column ga-3 pa-4 flex-grow-1">
+      <FilterBar
+        :fields="filterFields"
+        :model-value="filters"
+        settings-key="cardDeckPicker"
+        placeholder="Поиск карт"
+        @update:model-value="onFilterChange"
+      />
+      <v-alert v-if="error" type="error" density="compact">
+        {{ error }}
+        <template #append>
+          <v-btn size="small" variant="tonal" @click="loadCards">Повторить</v-btn>
+        </template>
+      </v-alert>
+      <v-alert v-if="setsError" type="warning" density="compact">
+        {{ setsError }}
+        <template #append>
+          <v-btn size="small" variant="tonal" :loading="loadingSets" @click="loadSets">Повторить</v-btn>
+        </template>
+      </v-alert>
+      <v-progress-linear v-if="loading" indeterminate />
+      <div class="card-deck-picker__cards flex-grow-1">
+        <div v-if="cards.length > 0" class="card-deck-picker__grid">
+          <div v-for="card in cards" :key="card.id" class="card-deck-picker__card">
+            <div class="card-deck-picker__card-preview" @click="openPreview(card)">
               <CardPreview :definition="card" :manifest="props.manifest" compact />
-              <div class="text-caption text-medium-emphasis">{{ setNameFor(card) }}</div>
-              <v-btn
-                size="small"
-                :color="isSelected(card) ? undefined : 'primary'"
-                :variant="isSelected(card) ? 'tonal' : 'flat'"
-                :disabled="isSelected(card)"
-                prepend-icon="mdi-plus"
-                @click="emit('add', card, setNameFor(card))"
-              >
-                {{ isSelected(card) ? 'Уже в колоде' : 'Добавить' }}
-              </v-btn>
             </div>
-          </v-col>
-        </v-row>
-        <div v-if="cards.length === 0 && !loading" class="text-center text-medium-emphasis pa-4">
-          Активных карт не найдено
+            <v-btn
+              class="card-deck-picker__add"
+              :icon="isSelected(card) ? 'mdi-check' : 'mdi-plus'"
+              size="x-small"
+              :color="isSelected(card) ? 'success' : 'primary'"
+              variant="flat"
+              :title="isSelected(card) ? 'Уже в колоде' : 'Добавить в колоду'"
+              :aria-label="isSelected(card) ? 'Уже в колоде' : 'Добавить в колоду'"
+              @click.stop="addCard(card)"
+            />
+          </div>
         </div>
-        <div v-if="total > PAGE_SIZE" class="d-flex justify-center">
-          <v-pagination :model-value="page" :length="Math.ceil(total / PAGE_SIZE)" @update:model-value="onPageChange" />
-        </div>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn variant="text" @click="close">Закрыть</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+        <div v-else-if="!loading" class="text-center text-medium-emphasis pa-4">Активных карт не найдено</div>
+      </div>
+      <div v-if="total > PAGE_SIZE" class="d-flex justify-center flex-shrink-0">
+        <v-pagination
+          :model-value="page"
+          :length="Math.ceil(total / PAGE_SIZE)"
+          :total-visible="5"
+          density="compact"
+          @update:model-value="onPageChange"
+        />
+      </div>
+    </div>
+
+    <CardDeckCardPreviewDialog v-model="previewOpen" :definition="previewCard" :manifest="props.manifest" />
+  </SlidePanel>
 </template>
+
+<style scoped>
+.card-deck-picker__content {
+  min-width: 0;
+  min-height: 0;
+}
+
+.card-deck-picker__cards {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 6px 8px;
+}
+
+.card-deck-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px 12px;
+  align-items: start;
+}
+
+.card-deck-picker__card {
+  position: relative;
+  min-width: 0;
+}
+
+.card-deck-picker__card-preview {
+  cursor: pointer;
+}
+
+.card-deck-picker__card-preview :deep(.card-preview) {
+  max-width: none;
+}
+
+.card-deck-picker__card-preview :deep(.card-preview--compact .card-preview__header) {
+  padding-right: 34px;
+}
+
+.card-deck-picker__add {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+</style>

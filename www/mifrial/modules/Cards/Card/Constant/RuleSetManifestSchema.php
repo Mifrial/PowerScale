@@ -11,6 +11,10 @@ final class RuleSetManifestSchema
 {
     public const CODE_PATTERN = '/^[a-z][a-z0-9_-]{0,63}$/';
 
+    public const FIELD_ICON_PATTERN = '/^[a-z0-9][a-z0-9-]{0,63}$/';
+
+    public const FIELD_COLOR_PATTERN = '/^#[0-9a-fA-F]{6}$/';
+
     public const MAX_CODE_LENGTH = 64;
 
     public const MAX_TITLE_LENGTH = 255;
@@ -25,7 +29,7 @@ final class RuleSetManifestSchema
 
     public const MAX_FIELDS_PER_TYPE = 64;
 
-    public const MAX_BLOCKS_PER_TYPE = 16;
+    public const MAX_SLOTS_PER_TYPE = 16;
 
     public const MAX_TOKEN_TYPES = 256;
 
@@ -37,7 +41,7 @@ final class RuleSetManifestSchema
 
     public const ROOT_KEYS = ['code', 'title', 'modes', 'types', 'tokenTypes'];
 
-    public const MODE_KEYS = ['code', 'title', 'active', 'zones'];
+    public const MODE_KEYS = ['code', 'title', 'active', 'zones', 'deck'];
 
     public const MODE_REQUIRED_KEYS = ['code', 'title', 'zones'];
 
@@ -67,11 +71,11 @@ final class RuleSetManifestSchema
 
     public const TYPE_REQUIRED_KEYS = ['code', 'title', 'fields', 'layout'];
 
-    public const FIELD_KEYS = ['code', 'title', 'type', 'required', 'active'];
+    public const FIELD_KEYS = ['code', 'title', 'type', 'required', 'active', 'icon', 'color'];
 
     public const FIELD_REQUIRED_KEYS = ['code', 'title', 'type'];
 
-    public const LAYOUT_BLOCK_KEYS = ['block', 'fields'];
+    public const LAYOUT_SLOT_KEYS = ['slot', 'fields'];
 
     public const TOKEN_TYPE_KEYS = ['code', 'title', 'active'];
 
@@ -85,20 +89,55 @@ final class RuleSetManifestSchema
 
     public const STARTING_SOURCES = ['none', 'seatDeck', 'drawFromDeck', 'manual'];
 
+    public const DECK_KEYS = ['sections', 'uniqueField'];
+
+    public const DECK_REQUIRED_KEYS = ['sections'];
+
+    public const DECK_SECTION_KEYS = [
+        'code',
+        'title',
+        'min',
+        'max',
+        'cardTypes',
+        'excludeCardTypes',
+        'fieldFilters',
+        'maxCopies',
+        'targetZone',
+        'shuffle',
+        'faceUp',
+    ];
+
+    public const DECK_SECTION_REQUIRED_KEYS = [
+        'code',
+        'title',
+        'min',
+        'max',
+        'maxCopies',
+        'targetZone',
+    ];
+
+    public const MAX_DECK_SECTIONS = 32;
+
+    public const MAX_DECK_SECTION_COUNT = 10000;
+
+    public const MAX_DECK_COPIES = 100;
+
+    public const MAX_FIELD_FILTERS = 16;
+
     public const FIELD_TYPES = ['text', 'number', 'tags', 'bool', 'image', 'html'];
 
-    public const LAYOUT_BLOCKS = ['header', 'art', 'stats', 'tags', 'body', 'footer'];
+    public const LAYOUT_SLOTS = ['headerRight', 'art', 'typeLine', 'body', 'corner', 'footer'];
 
-    public const BLOCK_FIELD_TYPES = [
-        'header' => ['text', 'number', 'tags', 'bool', 'html'],
+    public const SLOT_FIELD_TYPES = [
+        'headerRight' => ['text', 'number', 'tags', 'bool', 'html'],
         'art' => ['image'],
-        'stats' => ['number', 'text', 'bool'],
-        'tags' => ['tags', 'bool'],
+        'typeLine' => ['text', 'number', 'tags', 'bool'],
         'body' => ['text', 'html'],
+        'corner' => ['number', 'text', 'bool'],
         'footer' => ['text', 'number', 'tags', 'bool', 'html'],
     ];
 
-    public const BLOCKS_ALLOWING_EMPTY_FIELDS = ['header', 'art'];
+    public const SLOTS_ALLOWING_EMPTY_FIELDS = ['headerRight', 'art', 'typeLine'];
 
     /**
      * Запрещает экземпляр.

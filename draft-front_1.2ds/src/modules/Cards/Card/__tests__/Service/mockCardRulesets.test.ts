@@ -5,7 +5,7 @@ import { cardDeckFixtures } from '@/modules/Cards/CardDeck/Mock/cardDeckFixtures
 import { cardTableFixtures } from '@/modules/Cards/CardTable/Mock/cardTableFixtures';
 import { cardGuideFixtures } from '@/modules/Cards/CardRules/Mock/cardGuideFixtures';
 import { CARD_FIELD_TYPES } from '@/modules/Cards/Card/Constant/Manifest/CARD_FIELD_TYPES';
-import { CARD_LAYOUT_BLOCKS } from '@/modules/Cards/Card/Constant/Manifest/CARD_LAYOUT_BLOCKS';
+import { CARD_LAYOUT_SLOTS } from '@/modules/Cards/Card/Constant/Manifest/CARD_LAYOUT_SLOTS';
 import { ZONE_KINDS } from '@/modules/Cards/Card/Constant/Manifest/ZONE_KINDS';
 import { ZONE_SCOPES } from '@/modules/Cards/Card/Constant/Manifest/ZONE_SCOPES';
 import { ZONE_VISIBILITIES } from '@/modules/Cards/Card/Constant/Manifest/ZONE_VISIBILITIES';
@@ -25,9 +25,11 @@ describe('мок-фикстуры систем правил Cards', () => {
     const dki = records.find((record) => record.code === 'dki');
     expect(dki).toBeDefined();
     const manifest = dki!.manifest;
-    expect(manifest.modes).toHaveLength(1);
+    expect(manifest.modes).toHaveLength(2);
     const mode = manifest.modes[0]!;
     expect(mode.code).toBe('commander');
+    expect(manifest.modes[1]!.code).toBe('instant');
+    expect(manifest.modes[1]!.deck?.sections).toHaveLength(5);
     expect(mode.zones).toHaveLength(8);
     expect(mode.zones.some((zone) => zone.code === 'constructions')).toBe(false);
     const battlefield = mode.zones.find((zone) => zone.code === 'battlefield');
@@ -48,9 +50,9 @@ describe('мок-фикстуры систем правил Cards', () => {
     const dkiFieldTypes = new Set(['text', 'number', 'tags', 'bool', 'html']);
     expect(fieldTypes).toEqual(dkiFieldTypes);
     for (const fieldType of fieldTypes) expect(CARD_FIELD_TYPES).toContain(fieldType);
-    const blocks = new Set(manifest.types.flatMap((type) => type.layout.map((block) => block.block)));
-    for (const block of blocks) expect(CARD_LAYOUT_BLOCKS).toContain(block);
-    expect(blocks).toEqual(new Set(['header', 'art', 'stats', 'tags', 'body']));
+    const slots = new Set(manifest.types.flatMap((type) => type.layout.map((slot) => slot.slot)));
+    for (const slot of slots) expect(CARD_LAYOUT_SLOTS).toContain(slot);
+    expect(slots).toEqual(new Set(['headerRight', 'art', 'typeLine', 'body', 'corner']));
     expect(ZONE_SCOPES).toEqual(['seat', 'table']);
     expect(ZONE_KINDS).toContain('storage');
     expect(ZONE_VISIBILITIES).toEqual(['public', 'private']);

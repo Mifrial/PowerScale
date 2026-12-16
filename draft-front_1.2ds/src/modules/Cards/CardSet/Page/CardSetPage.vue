@@ -189,24 +189,22 @@ onMounted(loadAll);
 
       <v-progress-linear v-if="loading" class="mt-4" indeterminate />
 
-      <v-row class="mt-4">
-        <v-col v-for="card in cards" :key="card.id" cols="12" sm="6" md="4">
-          <div class="card-set-page__card" @click="openCard(card)">
-            <CardPreview :definition="card" :manifest="manifest" compact />
-            <div v-if="isOwner" class="d-flex justify-end mt-1">
-              <v-btn
-                size="small"
-                variant="text"
-                color="error"
-                prepend-icon="mdi-eye-off-outline"
-                @click.stop="deactivateCard(card)"
-              >
-                Выключить
-              </v-btn>
-            </div>
+      <div v-if="cards.length > 0" class="card-set-page__grid mt-4">
+        <article v-for="card in cards" :key="card.id" class="card-set-page__card" @click="openCard(card)">
+          <CardPreview :definition="card" :manifest="manifest" compact />
+          <div v-if="isOwner" class="card-set-page__actions">
+            <v-btn
+              size="small"
+              variant="text"
+              color="error"
+              prepend-icon="mdi-eye-off-outline"
+              @click.stop="deactivateCard(card)"
+            >
+              Выключить
+            </v-btn>
           </div>
-        </v-col>
-      </v-row>
+        </article>
+      </div>
 
       <div v-if="cards.length === 0 && !loading" class="text-center text-medium-emphasis pa-8">Карт в наборе нет</div>
 
@@ -224,7 +222,35 @@ onMounted(loadAll);
 </template>
 
 <style scoped>
+.card-set-page__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 220px));
+  gap: 20px 16px;
+  align-items: start;
+  justify-content: start;
+}
+
 .card-set-page__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
   cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.card-set-page__card:hover {
+  transform: translateY(-2px);
+}
+
+.card-set-page__card :deep(.card-preview) {
+  max-width: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+}
+
+.card-set-page__actions {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 28px;
 }
 </style>

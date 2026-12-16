@@ -86,7 +86,7 @@ final class CardDefinitionViewsTest extends TestCase
         self::assertSame([500, 100], $fileCounter->chunkSizes);
         $first = $views[1];
         self::assertSame(
-            ['id', 'setId', 'ruleset', 'form', 'types', 'name', 'fields', 'imageId', 'active', 'createdAt', 'updatedAt', 'image', 'files'],
+            ['id', 'setId', 'ruleset', 'form', 'types', 'name', 'fields', 'imageId', 'imageDisplay', 'startingCards', 'startingCounters', 'requiredCards', 'deckable', 'active', 'createdAt', 'updatedAt', 'image', 'files'],
             array_keys($first),
         );
         self::assertSame('dki', $first['ruleset']);

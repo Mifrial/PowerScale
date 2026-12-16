@@ -61,6 +61,11 @@ final class CardDefinitionNew
             'name' => $fields['name'],
             'fields' => $fields['fields'],
             'imageId' => $imageId,
+            'imageDisplay' => $fields['imageDisplay'] ?? null,
+            'startingCards' => $fields['startingCards'] ?? null,
+            'startingCounters' => $fields['startingCounters'] ?? null,
+            'requiredCards' => $fields['requiredCards'] ?? null,
+            'deckable' => $fields['deckable'] ?? null,
         ]);
     }
 
@@ -140,5 +145,55 @@ final class CardDefinitionNew
         $value = $this->values['imageId'] ?? null;
 
         return is_int($value) ? $value : null;
+    }
+
+    /**
+     * Сырые параметры показа картинки.
+     *
+     * @return mixed Значение imageDisplay.
+     */
+    public function getImageDisplay(): mixed
+    {
+        return $this->values['imageDisplay'] ?? null;
+    }
+
+    /**
+     * Сырые стартовые карты комплекта.
+     *
+     * @return mixed Значение startingCards.
+     */
+    public function getStartingCards(): mixed
+    {
+        return $this->values['startingCards'] ?? null;
+    }
+
+    /**
+     * Сырые стартовые жетоны.
+     *
+     * @return mixed Значение startingCounters.
+     */
+    public function getStartingCounters(): mixed
+    {
+        return $this->values['startingCounters'] ?? null;
+    }
+
+    /**
+     * Сырые требуемые карты.
+     *
+     * @return mixed Значение requiredCards.
+     */
+    public function getRequiredCards(): mixed
+    {
+        return $this->values['requiredCards'] ?? null;
+    }
+
+    /**
+     * Сырой флаг доступности в конструкторе колоды.
+     *
+     * @return mixed Значение deckable.
+     */
+    public function getDeckable(): mixed
+    {
+        return $this->values['deckable'] ?? null;
     }
 }

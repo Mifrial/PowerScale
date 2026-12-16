@@ -39,7 +39,7 @@ describe('ManifestMutationService', () => {
       title: 'Новый',
       active: true,
       fields: [{ code: 'text', title: 'Текст', type: 'text', required: false, active: true }],
-      layout: [{ block: 'body', fields: ['text'] }],
+      layout: [{ slot: 'body', fields: ['text'] }],
     });
     expect(withType.types).toHaveLength(3);
     expect(service.removeType(withType, 'new-type', ['fighter', 'scout']).types).toHaveLength(2);
@@ -64,13 +64,13 @@ describe('ManifestMutationService', () => {
 
   it('назначает поле в блок, переносит порядок и обновляет зону/старт', () => {
     const original = duel();
-    const moved = service.assignFieldToBlock(original, 'fighter', 'stance', 'footer');
-    expect(moved.types[0]?.layout.find((block) => block.block === 'footer')?.fields).toEqual(['stance']);
-    expect(moved.types[0]?.layout.find((block) => block.block === 'header')?.fields).toEqual([]);
+    const moved = service.assignFieldToSlot(original, 'fighter', 'stance', 'footer');
+    expect(moved.types[0]?.layout.find((slot) => slot.slot === 'footer')?.fields).toEqual(['stance']);
+    expect(moved.types[0]?.layout.find((slot) => slot.slot === 'headerRight')?.fields).toEqual([]);
 
     const fighter = original.types[0];
     if (!fighter) throw new Error('missing fighter');
-    service.moveFieldInBlock(original, 'scout', 'body', 0, 0);
+    service.moveFieldInSlot(original, 'scout', 'body', 0, 0);
     const withTwoFields = service.addType(original, {
       code: 'two',
       title: 'Два',
@@ -79,9 +79,9 @@ describe('ManifestMutationService', () => {
         { code: 'a', title: 'A', type: 'text', required: false, active: true },
         { code: 'b', title: 'B', type: 'text', required: false, active: true },
       ],
-      layout: [{ block: 'body', fields: ['a', 'b'] }],
+      layout: [{ slot: 'body', fields: ['a', 'b'] }],
     });
-    const reordered = service.moveFieldInBlock(withTwoFields, 'two', 'body', 0, 1);
+    const reordered = service.moveFieldInSlot(withTwoFields, 'two', 'body', 0, 1);
     expect(reordered.types.find((type) => type.code === 'two')?.layout[0]?.fields).toEqual(['b', 'a']);
 
     const starting = service.updateStarting(original, 'arena', 'hand', { source: 'drawFromDeck', count: 5 });

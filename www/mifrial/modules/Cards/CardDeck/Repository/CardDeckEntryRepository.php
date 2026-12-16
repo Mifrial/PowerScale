@@ -41,18 +41,20 @@ final class CardDeckEntryRepository
      * @param int $deckId Колода.
      * @param int $definitionId Определение.
      * @param int $count Количество.
+     * @param string|null $sectionCode Секция состава.
      *
      * @return int Id.
      *
      * @throws CardInvalidException Если запись не удалась.
      */
-    public function add(int $deckId, int $definitionId, int $count): int
+    public function add(int $deckId, int $definitionId, int $count, ?string $sectionCode = null): int
     {
         try {
             return $this->recordStore->add([
                 'deck_id' => $deckId,
                 'definition_id' => $definitionId,
                 'count' => $count,
+                'section_code' => $sectionCode,
             ]);
         } catch (
             FieldInvalidException
@@ -70,15 +72,16 @@ final class CardDeckEntryRepository
      *
      * @param int $id Идентификатор записи.
      * @param int $count Количество.
+     * @param string|null $sectionCode Секция состава.
      *
      * @return void
      *
      * @throws CardInvalidException Если запись не удалась.
      */
-    public function updateCount(int $id, int $count): void
+    public function updateEntry(int $id, int $count, ?string $sectionCode = null): void
     {
         try {
-            $this->recordStore->update($id, ['count' => $count]);
+            $this->recordStore->update($id, ['count' => $count, 'section_code' => $sectionCode]);
         } catch (
             FieldInvalidException
             | MapInvalidException
@@ -89,6 +92,19 @@ final class CardDeckEntryRepository
         ) {
             throw new CardInvalidException('Card deck entry field is invalid', $exception);
         }
+    }
+
+    /**
+     * Меняет количество копий записи.
+     *
+     * @param int $id Идентификатор записи.
+     * @param int $count Количество.
+     *
+     * @return void
+     */
+    public function updateCount(int $id, int $count): void
+    {
+        $this->updateEntry($id, $count, null);
     }
 
     /**

@@ -19,6 +19,8 @@ final class ManifestField
      * @param CardFieldType $type Тип значения.
      * @param bool $required Обязательность.
      * @param bool $active Поле включено.
+     * @param string|null $icon Иконка поля (код MDI) или null.
+     * @param string|null $color Цвет иконки в формате #RRGGBB или null.
      *
      * @return void
      */
@@ -28,6 +30,8 @@ final class ManifestField
         private readonly CardFieldType $type,
         private readonly bool $required,
         private readonly bool $active = true,
+        private readonly ?string $icon = null,
+        private readonly ?string $color = null,
     ) {
     }
 
@@ -82,6 +86,26 @@ final class ManifestField
     }
 
     /**
+     * Иконка поля.
+     *
+     * @return string|null Код MDI или null.
+     */
+    public function getIcon(): ?string
+    {
+        return $this->icon;
+    }
+
+    /**
+     * Цвет иконки.
+     *
+     * @return string|null #RRGGBB или null.
+     */
+    public function getColor(): ?string
+    {
+        return $this->color;
+    }
+
+    /**
      * Канонический JSON-вид.
      *
      * @return array<string, mixed> Поля поля.
@@ -94,6 +118,8 @@ final class ManifestField
             'type' => $this->type->value,
             'required' => $this->required,
             'active' => $this->active,
+            'icon' => $this->icon,
+            'color' => $this->color,
         ];
     }
 }

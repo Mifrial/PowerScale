@@ -86,6 +86,8 @@ final class CardTableDeliveryMysqlTest extends CardTableHttpTestCase
             $deps->transactionRunner($locator),
             $deps->metaFactory($locator),
             $delivery,
+            $deps->definitions($locator),
+            $deps->counterRepository($locator),
         );
         $seats = new CardTableSeats(
             $deps->tableRepository($locator),

@@ -3,11 +3,13 @@ import { ActionFailure } from '@/modules/Core/Engine/Service/ActionFailure';
 import type { ActionResponse } from '@/modules/Core/Engine/Dto/ActionResponse';
 import type { ICardDecksApi } from '@/modules/Cards/CardDeck/Interface/ICardDecksApi';
 import type { CardDeck } from '@/modules/Cards/CardDeck/Dto/CardDeck';
+import type { CardDeckCandidateQuery } from '@/modules/Cards/CardDeck/Dto/CardDeckCandidateQuery';
 import type { CardDeckCreateRequest } from '@/modules/Cards/CardDeck/Dto/CardDeckCreateRequest';
 import type { CardDeckDetail } from '@/modules/Cards/CardDeck/Dto/CardDeckDetail';
 import type { CardDeckEntriesUpdateRequest } from '@/modules/Cards/CardDeck/Dto/CardDeckEntriesUpdateRequest';
 import type { CardDeckPage } from '@/modules/Cards/CardDeck/Dto/CardDeckPage';
 import type { CardDeckQuery } from '@/modules/Cards/CardDeck/Dto/CardDeckQuery';
+import type { CardDefinitionPage } from '@/modules/Cards/CardSet/Dto/CardDefinitionPage';
 import type { CardDeckUpdateRequest } from '@/modules/Cards/CardDeck/Dto/CardDeckUpdateRequest';
 
 /**
@@ -18,6 +20,10 @@ export class CardDeckApi implements ICardDecksApi {
 
   async findDecks(query: CardDeckQuery = {}, signal?: AbortSignal): Promise<CardDeckPage> {
     return this.requireData(await this.engine.runAction<CardDeckPage>('cardDeck.findPage', query, signal));
+  }
+
+  async findCandidates(query: CardDeckCandidateQuery, signal?: AbortSignal): Promise<CardDefinitionPage> {
+    return this.requireData(await this.engine.runAction<CardDefinitionPage>('cardDeck.findCandidates', query, signal));
   }
 
   async getDeck(id: number, signal?: AbortSignal): Promise<CardDeckDetail> {

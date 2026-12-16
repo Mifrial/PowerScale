@@ -1,3 +1,6 @@
+import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
+import type { ManifestDeck } from '@/modules/Cards/Card/Dto/ManifestDeck';
+import type { ManifestDeckSection } from '@/modules/Cards/Card/Dto/ManifestDeckSection';
 import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
 import type { CardDeckEntryInput } from '@/modules/Cards/CardDeck/Dto/CardDeckEntryInput';
 import type { CardDeckEntryView } from '@/modules/Cards/CardDeck/Dto/CardDeckEntryView';
@@ -57,12 +60,17 @@ export class CardDeckCompositionService {
    * @param definitionId Определение.
    * @param count Количество.
    */
-  addEntry(entries: CardDeckEntryInput[], definitionId: number, count = 1): CardDeckEntryInput[] {
+  addEntry(
+    entries: CardDeckEntryInput[],
+    definitionId: number,
+    count = 1,
+    sectionCode: string | null = null,
+  ): CardDeckEntryInput[] {
     const normalizedCount = this.normalizeCount(count);
     if (normalizedCount === null) return entries.map((entry) => ({ ...entry }));
     if (this.hasEntry(entries, definitionId)) return entries.map((entry) => ({ ...entry }));
 
-    return [...entries.map((entry) => ({ ...entry })), { definitionId, count: normalizedCount }];
+    return [...entries.map((entry) => ({ ...entry })), { definitionId, count: normalizedCount, sectionCode }];
   }
 
   /**
@@ -106,7 +114,11 @@ export class CardDeckCompositionService {
    * @param entries Записи detail.
    */
   toDraft(entries: CardDeckEntryView[]): CardDeckEntryInput[] {
-    return entries.map((entry) => ({ definitionId: entry.definitionId, count: entry.count }));
+    return entries.map((entry) => ({
+      definitionId: entry.definitionId,
+      count: entry.count,
+      sectionCode: entry.sectionCode ?? null,
+    }));
   }
 
   /**
@@ -117,9 +129,13 @@ export class CardDeckCompositionService {
    */
   isUnchanged(saved: CardDeckEntryInput[], draft: CardDeckEntryInput[]): boolean {
     if (saved.length !== draft.length) return false;
-    const counts = new Map(saved.map((entry) => [entry.definitionId, entry.count]));
+    const savedMap = new Map(saved.map((entry) => [entry.definitionId, entry]));
 
-    return draft.every((entry) => counts.get(entry.definitionId) === entry.count);
+    return draft.every((entry) => {
+      const savedEntry = savedMap.get(entry.definitionId);
+
+      return savedEntry?.count === entry.count && (savedEntry?.sectionCode ?? null) === (entry.sectionCode ?? null);
+    });
   }
 
   /**
@@ -129,7 +145,75 @@ export class CardDeckCompositionService {
    * @param entries Черновик.
    */
   buildUpdateRequest(deckId: number, entries: CardDeckEntryInput[]): CardDeckEntriesUpdateRequest {
-    return { id: deckId, entries: entries.map((entry) => ({ definitionId: entry.definitionId, count: entry.count })) };
+    return {
+      id: deckId,
+      entries: entries.map((entry) => ({
+        definitionId: entry.definitionId,
+        count: entry.count,
+        sectionCode: entry.sectionCode ?? null,
+      })),
+    };
+  }
+
+  /**
+   * Возвращает описание состава колоды режима.
+   *
+   * @param manifest Манифест.
+   * @param modeCode Режим.
+   */
+  getDeckConfig(manifest: RuleSetManifest, modeCode: string): ManifestDeck | null {
+    return manifest.modes.find((mode) => mode.code === modeCode)?.deck ?? null;
+  }
+
+  /**
+   * Проверяет соответствие карты секции.
+   *
+   * @param card Карта.
+   * @param section Секция.
+   */
+  matchesSection(card: CardDefinition, section: ManifestDeckSection): boolean {
+    if (section.cardTypes.length > 0 && !card.types.some((type) => section.cardTypes.includes(type))) return false;
+    if (card.types.some((type) => section.excludeCardTypes.includes(type))) return false;
+    for (const filter of section.fieldFilters) {
+      const stored = card.fields[filter.field];
+      const matches =
+        typeof stored === 'number' && typeof filter.value === 'number'
+          ? stored === filter.value
+          : stored === filter.value;
+      if (!matches) return false;
+    }
+
+    return true;
+  }
+
+  /**
+   * Суммарное количество карт в секции.
+   *
+   * @param entries Записи.
+   * @param sectionCode Секция.
+   */
+  sectionCount(entries: CardDeckEntryInput[], sectionCode: string): number {
+    return entries
+      .filter((entry) => (entry.sectionCode ?? null) === sectionCode)
+      .reduce((sum, entry) => sum + entry.count, 0);
+  }
+
+  /**
+   * Полнота колоды по секциям режима.
+   *
+   * @param manifest Манифест.
+   * @param modeCode Режим.
+   * @param entries Записи.
+   */
+  isComplete(manifest: RuleSetManifest, modeCode: string, entries: CardDeckEntryInput[]): boolean {
+    const deck = this.getDeckConfig(manifest, modeCode);
+    if (!deck) return true;
+
+    return deck.sections.every((section) => {
+      const count = this.sectionCount(entries, section.code);
+
+      return count >= section.min && count <= section.max;
+    });
   }
 
   /**

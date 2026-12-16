@@ -6,140 +6,136 @@ namespace Mifrial\Cards\Card\Service;
 
 use Mifrial\Cards\Card\Constant\RuleSetManifestSchema;
 use Mifrial\Cards\Card\Dto\ManifestField;
-use Mifrial\Cards\Card\Dto\ManifestLayoutBlock;
-use Mifrial\Cards\Card\Enum\CardLayoutBlock;
+use Mifrial\Cards\Card\Dto\ManifestLayoutSlot;
+use Mifrial\Cards\Card\Enum\CardLayoutSlot;
 use Mifrial\Cards\Card\Exception\RuleSetManifestInvalidException;
 
 /**
- * Проверяет раскладку блоков типа карты и привязку полей.
+ * Проверяет раскладку слотов типа карты и привязку полей.
  */
 final class ManifestLayoutValidator
 {
     /**
-     * Проверяет layout и покрытие всех полей типа.
+     * Проверяет layout и допустимость размещения полей.
      *
      * @param mixed $raw Сырое значение layout.
      * @param array<string, ManifestField> $fieldsByCode Поля типа по коду.
      * @param string $label Путь для сообщения.
      *
-     * @return array<int, ManifestLayoutBlock> Блоки.
+     * @return array<int, ManifestLayoutSlot> Слоты.
      *
      * @throws RuleSetManifestInvalidException Если раскладка неверна.
      */
     public function validateLayout(mixed $raw, array $fieldsByCode, string $label): array
     {
-        $rawBlocks = ManifestPayload::requireList(
+        $rawSlots = ManifestPayload::requireList(
             $raw,
             $label,
             1,
-            RuleSetManifestSchema::MAX_BLOCKS_PER_TYPE,
+            RuleSetManifestSchema::MAX_SLOTS_PER_TYPE,
         );
-        $blocks = [];
-        $seenBlocks = [];
+        $slots = [];
+        $seenSlots = [];
         $usedFields = [];
-        foreach ($rawBlocks as $index => $rawBlock) {
-            $blocks[] = $this->validateBlock(
-                $rawBlock,
+        foreach ($rawSlots as $index => $rawSlot) {
+            $slots[] = $this->validateSlot(
+                $rawSlot,
                 $fieldsByCode,
                 $usedFields,
-                $seenBlocks,
+                $seenSlots,
                 $label . '[' . $index . ']',
                 $label,
             );
         }
 
-        if (count($usedFields) !== count($fieldsByCode)) {
-            throw new RuleSetManifestInvalidException($label . ' must place every field exactly once');
-        }
-
-        return $blocks;
+        return $slots;
     }
 
     /**
-     * Проверяет заголовок блока и собирает его поля.
+     * Проверяет заголовок слота и собирает его поля.
      *
-     * @param mixed $rawBlock Сырой блок.
+     * @param mixed $rawSlot Сырой слот.
      * @param array<string, ManifestField> $fieldsByCode Поля типа.
      * @param array<string, true> $usedFields Уже размещённые поля.
-     * @param array<string, true> $seenBlocks Уже встреченные виды блоков.
-     * @param string $blockLabel Путь блока.
+     * @param array<string, true> $seenSlots Уже встреченные слоты.
+     * @param string $slotLabel Путь слота.
      * @param string $label Путь списка.
      *
-     * @return ManifestLayoutBlock Блок.
+     * @return ManifestLayoutSlot Слот.
      *
      * @throws RuleSetManifestInvalidException Если заголовок или поля неверны.
      */
-    private function validateBlock(
-        mixed $rawBlock,
+    private function validateSlot(
+        mixed $rawSlot,
         array $fieldsByCode,
         array &$usedFields,
-        array &$seenBlocks,
-        string $blockLabel,
+        array &$seenSlots,
+        string $slotLabel,
         string $label,
-    ): ManifestLayoutBlock {
-        $map = ManifestPayload::requireMap($rawBlock, $blockLabel);
+    ): ManifestLayoutSlot {
+        $map = ManifestPayload::requireMap($rawSlot, $slotLabel);
         ManifestPayload::assertExactKeys(
             $map,
-            RuleSetManifestSchema::LAYOUT_BLOCK_KEYS,
-            RuleSetManifestSchema::LAYOUT_BLOCK_KEYS,
-            $blockLabel,
+            RuleSetManifestSchema::LAYOUT_SLOT_KEYS,
+            RuleSetManifestSchema::LAYOUT_SLOT_KEYS,
+            $slotLabel,
         );
-        $blockValue = ManifestPayload::requireEnum(
+        $slotValue = ManifestPayload::requireEnum(
             $map,
-            'block',
-            RuleSetManifestSchema::LAYOUT_BLOCKS,
-            $blockLabel,
+            'slot',
+            RuleSetManifestSchema::LAYOUT_SLOTS,
+            $slotLabel,
         );
-        if (isset($seenBlocks[$blockValue])) {
-            throw new RuleSetManifestInvalidException($label . ' has duplicate block: ' . $blockValue);
+        if (isset($seenSlots[$slotValue])) {
+            throw new RuleSetManifestInvalidException($label . ' has duplicate slot: ' . $slotValue);
         }
 
-        $seenBlocks[$blockValue] = true;
+        $seenSlots[$slotValue] = true;
 
-        return $this->buildBlock($blockValue, $map['fields'], $fieldsByCode, $usedFields, $blockLabel);
+        return $this->buildSlot($slotValue, $map['fields'], $fieldsByCode, $usedFields, $slotLabel);
     }
 
     /**
-     * Собирает блок после проверки его полей.
+     * Собирает слот после проверки его полей.
      *
-     * @param string $blockValue Вид блока.
-     * @param mixed $rawFields Сырой список полей блока.
+     * @param string $slotValue Вид слота.
+     * @param mixed $rawFields Сырой список полей слота.
      * @param array<string, ManifestField> $fieldsByCode Поля типа.
      * @param array<string, true> $usedFields Уже размещённые поля.
      * @param string $label Путь.
      *
-     * @return ManifestLayoutBlock Блок.
+     * @return ManifestLayoutSlot Слот.
      *
-     * @throws RuleSetManifestInvalidException Если поля блока неверны.
+     * @throws RuleSetManifestInvalidException Если поля слота неверны.
      */
-    private function buildBlock(
-        string $blockValue,
+    private function buildSlot(
+        string $slotValue,
         mixed $rawFields,
         array $fieldsByCode,
         array &$usedFields,
         string $label,
-    ): ManifestLayoutBlock {
+    ): ManifestLayoutSlot {
         $fieldCodes = ManifestPayload::requireList(
             $rawFields,
             $label . '.fields',
             0,
             RuleSetManifestSchema::MAX_FIELDS_PER_TYPE,
         );
-        if ($fieldCodes === [] && !in_array($blockValue, RuleSetManifestSchema::BLOCKS_ALLOWING_EMPTY_FIELDS, true)) {
-            throw new RuleSetManifestInvalidException($label . ' block cannot be empty');
+        if ($fieldCodes === [] && !in_array($slotValue, RuleSetManifestSchema::SLOTS_ALLOWING_EMPTY_FIELDS, true)) {
+            throw new RuleSetManifestInvalidException($label . ' slot cannot be empty');
         }
 
         foreach ($fieldCodes as $fieldCode) {
-            $this->useField($blockValue, $fieldCode, $fieldsByCode, $usedFields, $label);
+            $this->useField($slotValue, $fieldCode, $fieldsByCode, $usedFields, $label);
         }
 
-        return new ManifestLayoutBlock(CardLayoutBlock::from($blockValue), $fieldCodes);
+        return new ManifestLayoutSlot(CardLayoutSlot::from($slotValue), $fieldCodes);
     }
 
     /**
-     * Проверяет ссылку блока на поле и отмечает его использованным.
+     * Проверяет ссылку слота на поле и отмечает его использованным.
      *
-     * @param string $blockValue Вид блока.
+     * @param string $slotValue Вид слота.
      * @param mixed $fieldCode Код поля.
      * @param array<string, ManifestField> $fieldsByCode Поля типа.
      * @param array<string, true> $usedFields Уже размещённые поля.
@@ -150,7 +146,7 @@ final class ManifestLayoutValidator
      * @throws RuleSetManifestInvalidException Если ссылка неверна.
      */
     private function useField(
-        string $blockValue,
+        string $slotValue,
         mixed $fieldCode,
         array $fieldsByCode,
         array &$usedFields,
@@ -164,7 +160,7 @@ final class ManifestLayoutValidator
             throw new RuleSetManifestInvalidException($label . ' places field more than once: ' . $fieldCode);
         }
 
-        $allowedTypes = RuleSetManifestSchema::BLOCK_FIELD_TYPES[$blockValue] ?? [];
+        $allowedTypes = RuleSetManifestSchema::SLOT_FIELD_TYPES[$slotValue] ?? [];
         if (!in_array($fieldsByCode[$fieldCode]->getType()->value, $allowedTypes, true)) {
             throw new RuleSetManifestInvalidException($label . ' has incompatible field type: ' . $fieldCode);
         }

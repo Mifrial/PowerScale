@@ -50,6 +50,15 @@ interface ICardDefinitions
     public function findDefinitionPage(CardDefinitionQuery $query): array;
 
     /**
+     * Все активные определения активных наборов системы правил.
+     *
+     * @param string $ruleset Код системы правил.
+     *
+     * @return array<int, CardDefinitionRecord> Записи по id ASC.
+     */
+    public function findActiveByRuleset(string $ruleset): array;
+
+    /**
      * Количество активных определений.
      *
      * @param CardDefinitionQuery $query Фильтр.
