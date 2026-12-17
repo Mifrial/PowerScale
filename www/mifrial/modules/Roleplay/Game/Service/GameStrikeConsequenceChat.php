@@ -39,7 +39,12 @@ final class GameStrikeConsequenceChat
      * @param string $result Итог.
      * @param array<string, mixed> $calc Payload attack-calc.
      * @param array{roll: array<string, mixed>, text: string}|null $will Проверка истощения.
-     * @param array{roll: array<string, mixed>, text: string, details: array<string, mixed>}|null $maim Увечье.
+     * @param array{
+     *     roll: array<string, mixed>,
+     *     text: string,
+     *     details: array<string, mixed>,
+     *     death?: array{roll: array<string, mixed>, died: bool, text: string}
+     * }|null $maim Увечье.
      * @param array{kind: string, characterId?: int, characterName?: string, npcId?: int, npcName?: string}|null $speaker Спикер.
      * @param array<string, mixed>|null $defenseRoll Бросок защиты.
      * @param string|null $parentId Родительский ход.
@@ -200,7 +205,12 @@ final class GameStrikeConsequenceChat
      * @param string $result Итог.
      * @param array<string, mixed> $calc Payload attack-calc.
      * @param array{roll: array<string, mixed>, text: string}|null $will Проверка истощения.
-     * @param array{roll: array<string, mixed>, text: string, details: array<string, mixed>}|null $maim Увечье.
+     * @param array{
+     *     roll: array<string, mixed>,
+     *     text: string,
+     *     details: array<string, mixed>,
+     *     death?: array{roll: array<string, mixed>, died: bool, text: string}
+     * }|null $maim Увечье.
      * @param array{kind: string, characterId?: int, characterName?: string, npcId?: int, npcName?: string}|null $speaker Спикер.
      * @param string|null $parentId Родительский ход.
      * @param string $kind Вид треда.
@@ -439,7 +449,12 @@ final class GameStrikeConsequenceChat
      * @param string $result Итог.
      * @param array<string, mixed> $calc Payload.
      * @param array{roll: array<string, mixed>, text: string}|null $will Воля.
-     * @param array{roll: array<string, mixed>, text: string, details: array<string, mixed>}|null $maim Увечье.
+     * @param array{
+     *     roll: array<string, mixed>,
+     *     text: string,
+     *     details: array<string, mixed>,
+     *     death?: array{roll: array<string, mixed>, died: bool, text: string}
+     * }|null $maim Увечье.
      * @param array{id: string, kind: string} $thread Нить.
      * @param array{kind: string, characterId?: int, characterName?: string, npcId?: int, npcName?: string}|null $speaker Спикер.
      * @param string $calcType Тип вложения расчёта.
@@ -487,6 +502,19 @@ final class GameStrikeConsequenceChat
                 'payload' => $maim['details'],
             ],
             ], $thread, $speaker), null);
+            $death = $maim['death'] ?? null;
+            if ($death !== null) {
+                $this->chats->send(
+                    $chatId,
+                    $actorUserId,
+                    '',
+                    $this->withThread([['type' => 'roll', 'payload' => $death['roll']]], $thread, $speaker),
+                    null,
+                );
+                if ($death['text'] !== '') {
+                    $this->chats->send($chatId, $actorUserId, $death['text'], $this->withThread([], $thread, $speaker), null);
+                }
+            }
         }
     }
 

@@ -40,7 +40,11 @@ function onKeydown(event: KeyboardEvent): void {
     class="chat-fold-chrome"
     :class="[
       `chat-fold-chrome--${props.variant ?? 'divider'}`,
-      { 'chat-fold-chrome--open': props.expanded, 'chat-fold-chrome--highlighted': props.tone === 'highlighted' },
+      {
+        'chat-fold-chrome--open': props.expanded,
+        'chat-fold-chrome--highlighted': props.tone === 'highlighted',
+        'chat-fold-chrome--danger': props.tone === 'danger',
+      },
     ]"
     role="button"
     tabindex="0"
@@ -55,6 +59,7 @@ function onKeydown(event: KeyboardEvent): void {
     />
     <v-divider class="chat-fold-chrome__line" />
     <span class="chat-fold-chrome__text">
+      <v-icon v-if="props.tone === 'danger'" icon="mdi-skull" size="16" class="chat-fold-chrome__danger-icon" />
       <template v-for="(seg, si) in segments" :key="si">
         <template v-if="seg.kind === 'text'">{{ seg.text }}</template>
         <component
@@ -106,5 +111,15 @@ function onKeydown(event: KeyboardEvent): void {
 .chat-fold-chrome--highlighted .chat-fold-chrome__text {
   color: rgb(var(--v-theme-primary));
   font-weight: 600;
+}
+.chat-fold-chrome--danger .chat-fold-chrome__text {
+  color: rgb(var(--v-theme-error));
+  font-weight: 700;
+}
+.chat-fold-chrome__danger-icon {
+  vertical-align: -3px;
+  margin-right: 4px;
+  flex-shrink: 0;
+  color: rgb(var(--v-theme-error));
 }
 </style>

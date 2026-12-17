@@ -1,7 +1,7 @@
 # Смерть и смертельные увечья — план реализации
 
-**Статус:** ~В РАБОТЕ~, 2026-12-13 — реализовано и опубликовано в ревизии 131;
-остались death-мир MySQL, переключение живой игры и ручная проверка.
+**Статус:** ~В РАБОТЕ~, 2026-12-17 — ревизия 131 работает в живой игре;
+осталась ручная проверка сценария смерти.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~.
 **Опираться на:** ~PHP~ (`Game/Service/GameStrikeConsequenceRules.php`,
 `Game/Service/GameStrikeConsequenceEffects.php`,
@@ -1054,17 +1054,28 @@ $spec->isDeath()`, чтобы `has($slice, $sheet, 'death')` работал. Т�
       `death`-состояние.
 - [x] Моки `InjuryRollService` (нулевые успехи, `Y`, `lethal`, sidecar),
       `mockChecks`, `mockRules`, `StateTickMathService`/`EndOfTurnDotsService`.
-- [x] Тесты PHP и фронта; отдельный death-мир MySQL и ручной прогон — остаются.
+- [x] Тесты PHP и фронта; death-мир MySQL покрывает конец хода с одной проверкой;
+      немедленная смерть в чате — `GameStrikeDeathChatTest`.
+- [x] Немедленная проверка смерти в чате: отдельный бросок и строка итога;
+      конец хода озвучивает `Проверка на смерть: смерть/выживает.`
+- [x] Мёртвый может завершить свой ход карточкой Ожидания.
 - [x] Документация и карты.
 
 ## 14. Состояние реализации
 
 - Ревизия 131 опубликована в мире 13: `maim` получил `death_check_code` и
-  `lethal_failure = 8`, добавлены `check-death` и `dead`.
-- Живая игра ещё не переключена на 131; это отдельный ручной шаг.
-- `composer stan`, `composer test:unit`, `GameEndOfTurnMysqlTest`,
-  `GameStrikeMysqlTest`, `GameWideStrikeMysqlTest`, `npx vue-tsc --noEmit` и
-  точечные `npx vitest run` — зелёные.
-- Отдельный death-мир MySQL (немедленная смерть, один бросок за ход, снятие
-  `lethal`) остаётся добавить; `GameLethalWoundsTest` покрывает чистые
-  методы и пропуск уже мёртвого.
+  `lethal_failure = 8`, добавлены `check-death` и `dead`; живая игра на 131.
+- `composer stan`, `composer test:unit`, `GameEndOfTurnMysqlTest` (включая
+  death-мир), `GameStrikeMysqlTest`, `GameWideStrikeMysqlTest`,
+  `npx vue-tsc --noEmit` и точечные `npx vitest run` — зелёные.
+- Немедленная проверка смерти выводится в чате броском и текстом
+  `X погибает от смертельного увечья.` / `X выживает, несмотря на смертельное
+  увечье.`; конец хода — броском в `rolls` и текстом проверки, затем
+  сообщением о смерти.
+- `GameEndOfTurnMysqlTest` содержит отдельный death-мир: одна проверка за ход,
+  `dead`, без повторного броска у уже мёртвого. Гейт `GameCardAvailability`
+  пропускает `wait`, чтобы мёртвый мог завершить ход.
+- `CombatChatFoldService` включает проверку на смерть и исход в сводку
+  свёртки удара/заклинания/хода и поднимает их до родительских свёрток;
+  смерть получает тон `danger` (красный, иконка черепа), выживание —
+  `highlighted`.

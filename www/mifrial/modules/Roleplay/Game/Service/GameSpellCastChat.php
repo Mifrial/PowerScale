@@ -852,6 +852,18 @@ final class GameSpellCastChat
                 $payload['text'],
                 [['type' => 'injury-details', 'payload' => $payload['details']], ...$attachments],
             );
+            $death = $payload['death'] ?? null;
+            if ($death !== null) {
+                $this->send(
+                    $chatId,
+                    $actorUserId,
+                    '',
+                    [['type' => 'roll', 'payload' => $death['roll']], ...$attachments],
+                );
+                if ($death['text'] !== '') {
+                    $this->send($chatId, $actorUserId, $death['text'], $attachments);
+                }
+            }
         }
     }
 

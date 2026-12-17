@@ -121,7 +121,12 @@ final class GameStrikeChat
      * @param array<string, mixed> $roll Бросок проверки.
      * @param string $damageTypeName Вид урона.
      *
-     * @return array{roll: array<string, mixed>, text: string, details: array<string, mixed>}
+     * @return array{
+     *     roll: array<string, mixed>,
+     *     text: string,
+     *     details: array<string, mixed>,
+     *     death?: array{roll: array<string, mixed>, died: bool, text: string}
+     * }
      */
     public function getMaimPayload(string $target, array $roll, string $damageTypeName): array
     {
@@ -131,6 +136,7 @@ final class GameStrikeChat
         $lethal = ($injury['lethal'] ?? false) === true;
         $strength = is_int($injury['strength'] ?? null) ? $injury['strength'] : ($rating < 0 ? -$rating : 0);
         $death = is_array($roll['death'] ?? null) ? $roll['death'] : null;
+        $deathRoll = $death !== null && is_array($death['roll'] ?? null) ? $death['roll'] : null;
         $details = [
             'injury' => [
                 'strength' => $strength,
@@ -145,18 +151,30 @@ final class GameStrikeChat
             ],
             'damageTypeName' => $damageTypeName,
         ];
-        if ($death !== null && is_array($death['roll'] ?? null)) {
+        $deathPayload = null;
+        if ($deathRoll !== null) {
+            $died = ($death['died'] ?? false) === true;
             $details['death'] = [
-                'roll' => $death['roll'],
-                'died' => ($death['died'] ?? false) === true,
+                'roll' => $deathRoll,
+                'died' => $died,
+            ];
+            $deathPayload = [
+                'roll' => $deathRoll,
+                'died' => $died,
+                'text' => $this->deathText($target, $died),
             ];
         }
 
-        return [
+        $payload = [
             'roll' => $roll,
             'text' => $this->maimText($target, $strength, $permanent, $lethal),
             'details' => $details,
         ];
+        if ($deathPayload !== null) {
+            $payload['death'] = $deathPayload;
+        }
+
+        return $payload;
     }
 
     /**
@@ -301,6 +319,23 @@ final class GameStrikeChat
         }
 
         return $target . ' получает ' . $kind . ' увечье с силой ' . $strength . '.';
+    }
+
+    /**
+     * Текст проверки на смерть.
+     *
+     * @param string $target Цель.
+     * @param bool $died Погиб ли персонаж.
+     *
+     * @return string Текст.
+     */
+    private function deathText(string $target, bool $died): string
+    {
+        if ($died) {
+            return $target . ' погибает от смертельного увечья.';
+        }
+
+        return $target . ' выживает, несмотря на смертельное увечье.';
     }
 
     /**

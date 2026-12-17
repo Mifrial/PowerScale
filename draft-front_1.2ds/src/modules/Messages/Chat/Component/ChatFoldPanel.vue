@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { ChatInlineRendererContext } from '@/modules/Messages/Chat/Dto/ChatInlineRendererContext';
+import type { ChatFoldTone } from '@/modules/Messages/Chat/Enum/ChatFoldTone';
 import { getInlineRenderer } from '@/modules/Messages/Chat/init';
 import { inlineContentService } from '@/modules/Messages/Inline/init';
 import { hostInlineRendererContext } from '@/modules/Messages/Chat/Utils/hostInlineRendererContext';
@@ -8,6 +9,7 @@ import { hostInlineRendererContext } from '@/modules/Messages/Chat/Utils/hostInl
 const props = defineProps<{
   summary: string;
   expanded: boolean;
+  tone?: ChatFoldTone;
   rendererContext?: ChatInlineRendererContext | null;
   openEntity?: (ref: string) => void;
 }>();
@@ -32,7 +34,14 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="chat-fold-panel" :class="{ 'chat-fold-panel--open': props.expanded }">
+  <div
+    class="chat-fold-panel"
+    :class="{
+      'chat-fold-panel--open': props.expanded,
+      'chat-fold-panel--highlighted': props.tone === 'highlighted',
+      'chat-fold-panel--danger': props.tone === 'danger',
+    }"
+  >
     <div v-if="props.expanded" class="chat-fold-panel__body">
       <slot />
     </div>
@@ -45,6 +54,7 @@ function onKeydown(event: KeyboardEvent): void {
       @keydown="onKeydown"
     >
       <div class="chat-fold-panel__strip">
+        <v-icon v-if="props.tone === 'danger'" icon="mdi-skull" size="16" class="chat-fold-panel__danger-icon" />
         <v-icon :icon="props.expanded ? 'mdi-chevron-down' : 'mdi-chevron-up'" size="20" />
       </div>
       <div class="chat-fold-panel__summary">
@@ -100,6 +110,29 @@ function onKeydown(event: KeyboardEvent): void {
 }
 .chat-fold-panel--open .chat-fold-panel__strip {
   color: rgb(var(--v-theme-primary));
+}
+.chat-fold-panel--highlighted .chat-fold-panel__strip {
+  color: rgb(var(--v-theme-primary));
+}
+.chat-fold-panel--highlighted .chat-fold-panel__summary {
+  font-weight: 500;
+}
+.chat-fold-panel--danger {
+  border-color: rgba(var(--v-theme-error), 0.65);
+}
+.chat-fold-panel--danger .chat-fold-panel__header,
+.chat-fold-panel--danger.chat-fold-panel--open .chat-fold-panel__header {
+  background: rgba(var(--v-theme-error), 0.08);
+}
+.chat-fold-panel--danger .chat-fold-panel__strip {
+  color: rgb(var(--v-theme-error));
+}
+.chat-fold-panel--danger .chat-fold-panel__summary {
+  color: rgb(var(--v-theme-error));
+  font-weight: 600;
+}
+.chat-fold-panel__strip {
+  gap: 4px;
 }
 .chat-fold-panel__summary {
   padding: 8px 12px 10px;

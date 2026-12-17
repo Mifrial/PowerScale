@@ -213,6 +213,7 @@ watch(
             v-else-if="panelOf(vItem.index)"
             :summary="panelOf(vItem.index)!.summary"
             :expanded="panelOf(vItem.index)!.expanded"
+            :tone="panelOf(vItem.index)!.tone"
             :renderer-context="props.rendererContext"
             :open-entity="props.openEntity"
             @toggle="toggleFold(panelOf(vItem.index)!.foldId)"

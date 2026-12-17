@@ -1,1 +1,1 @@
-export type ChatFoldTone = 'default' | 'highlighted';
+export type ChatFoldTone = 'default' | 'highlighted' | 'danger';

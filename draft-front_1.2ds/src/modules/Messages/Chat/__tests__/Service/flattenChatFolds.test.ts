@@ -86,7 +86,7 @@ describe('ChatFoldService.flattenChatFolds', () => {
     ];
     const open = chatFoldService.flattenChatFolds(forest, () => true, null);
     expect(open).toHaveLength(1);
-    expect(open[0]).toMatchObject({ type: 'panel', foldId: 'a1', expanded: true });
+    expect(open[0]).toMatchObject({ type: 'panel', foldId: 'a1', expanded: true, tone: 'default' });
     if (open[0]?.type === 'panel') expect(open[0].messages.map((message) => message.id)).toEqual([1, 2]);
     const closed = chatFoldService.flattenChatFolds(forest, () => false, 2);
     expect(closed[0]).toMatchObject({ type: 'panel', foldId: 'a1', expanded: false, messages: [], unread: true });

@@ -561,6 +561,86 @@ final class GameEndOfTurnMysqlTest extends TestCase
     }
 
     /**
+     * Летальное увечье в конце хода: одна проверка смерти, без refill и с озвучкой.
+     *
+     * @return void
+     */
+    public function testEndTurnDeathRollsOnceSkipsRefillAndSpeaks(): void
+    {
+        $scene = $this->battlePair([], 4, true);
+        $this->mutate($scene['hero'], [
+            ['kind' => 'setResourceCurrent', 'resourceCode' => 'ap', 'current' => 1],
+        ]);
+        $version = $this->mutate($scene['hero'], [[
+            'kind' => 'putState',
+            'stateRuleCode' => 'maim',
+            'value' => 20,
+            'maim' => [
+                'permanent' => false,
+                'lethal' => true,
+                'disfiguring' => false,
+                'healTotal' => 1,
+                'healUnit' => 'days',
+            ],
+        ]]);
+
+        $ended = $this->endTurn($scene['gameId'], $scene['battleId'], 'death-hero', 2, $version);
+        self::assertTrue($ended['success'], json_encode($ended));
+        self::assertArrayHasKey('dead', $this->rowsByCode($scene['hero']));
+        self::assertSame(0, $this->apOf($scene['hero']));
+
+        $messages = $this->chatMessagesOfKind($scene['gameId'], 'turn');
+        self::assertSame(1, $this->countDeathRolls($messages));
+        $contents = array_map(
+            static fn (MessageRecord $message): string => $message->getContent(),
+            $messages,
+        );
+        self::assertContains('Проверка на смерть: смерть.', $contents);
+        self::assertContains('Hero погибает от смертельного увечья.', $contents);
+
+        $allyTurn = $this->endTurn(
+            $scene['gameId'],
+            $scene['battleId'],
+            'death-ally',
+            $ended['data']['version'],
+            $this->characterFacade()->get($scene['ally'])->getActualVersion(),
+        );
+        self::assertTrue($allyTurn['success'], json_encode($allyTurn));
+        $heroTurn = $this->endTurn(
+            $scene['gameId'],
+            $scene['battleId'],
+            'death-hero-dead',
+            $allyTurn['data']['version'],
+            $this->characterFacade()->get($scene['hero'])->getActualVersion(),
+        );
+        self::assertTrue($heroTurn['success'], json_encode($heroTurn));
+        self::assertSame(0, $this->apOf($scene['hero']));
+        self::assertSame(
+            1,
+            $this->countDeathRolls($this->chatMessagesOfKind($scene['gameId'], 'turn')),
+        );
+    }
+
+    /**
+     * Число бросков проверки на смерть в сообщениях.
+     *
+     * @param list<MessageRecord> $messages Сообщения.
+     *
+     * @return int Число бросков.
+     */
+    private function countDeathRolls(array $messages): int
+    {
+        $count = 0;
+        foreach ($this->attachmentsOfType($messages, 'roll') as $payload) {
+            if (is_array($payload) && ($payload['label'] ?? null) === 'Проверка на смерть') {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
      * DOT стреляет, сила ≤ 0 снимает строку, sidecar раны не стреляет.
      *
      * @return void
@@ -1346,9 +1426,9 @@ final class GameEndOfTurnMysqlTest extends TestCase
      *
      * @return array{gameId: int, battleId: int, hero: int, ally: int}
      */
-    private function battlePair(array $inventory = [], int $heroAp = 4): array
+    private function battlePair(array $inventory = [], int $heroAp = 4, bool $withDeath = false): array
     {
-        $world = $this->world();
+        $world = $this->world($withDeath);
         $gameId = $this->addGame($world->getId());
         $hero = $this->admit($world->getId(), $gameId, 'Hero', $inventory, $heroAp);
         $ally = $this->admit($world->getId(), $gameId, 'Ally');
@@ -1788,7 +1868,7 @@ final class GameEndOfTurnMysqlTest extends TestCase
     /**
      * @return RuleSpaceRecord Мир.
      */
-    private function world(): RuleSpaceRecord
+    private function world(bool $withDeath = false): RuleSpaceRecord
     {
         $mechanics = $this->gameApplication()->getLocator()->get(IMechanicContainer::class)->get(IMechanics::class);
         self::assertInstanceOf(IMechanics::class, $mechanics);
@@ -1815,7 +1895,16 @@ final class GameEndOfTurnMysqlTest extends TestCase
             'initiative' => false,
             'difficulty_input' => ['kind' => 'none', 'state_code' => ''],
         ];
-        $this->worldRevision = $this->gameRuleSpaces()->commit($world->getId(), [
+        $maimSpec = [
+            'value_type' => 'number',
+            'aggregation' => 'max',
+            'maim' => true,
+            'check_code' => 'maim-check',
+        ];
+        if ($withDeath) {
+            $maimSpec['death_check_code'] = 'check-death';
+        }
+        $entries = [
             RuleCommitEntry::put('human', new RuleVersionBody('race', 'Human', '', [
                 'characteristics' => [[
                     'characteristic_code' => 'strength',
@@ -1956,12 +2045,7 @@ final class GameEndOfTurnMysqlTest extends TestCase
                 'value_type' => 'flag',
                 'aggregation' => 'max',
             ], [], [], 'needs_work')),
-            RuleCommitEntry::put('maim', new RuleVersionBody('state', 'Maim', '', [
-                'value_type' => 'number',
-                'aggregation' => 'max',
-                'maim' => true,
-                'check_code' => 'maim-check',
-            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('maim', new RuleVersionBody('state', 'Maim', '', $maimSpec, [], [], 'needs_work')),
             RuleCommitEntry::put('blood', new RuleVersionBody('state', 'Blood', '', [
                 'value_type' => 'number',
                 'aggregation' => 'sum',
@@ -2136,7 +2220,28 @@ final class GameEndOfTurnMysqlTest extends TestCase
                 'mechanic_id' => $rollId,
                 'mechanic_payload' => ['type' => 'roll', 'data' => ['diceCount' => 1, 'dieFaces' => 1]],
             ]], 'needs_work')),
-        ])->getRevision();
+        ];
+        if ($withDeath) {
+            $entries[] = RuleCommitEntry::put('dead', new RuleVersionBody('state', 'Dead', '', [
+                'value_type' => 'flag',
+                'aggregation' => 'max',
+                'death' => true,
+                'effects' => [[
+                    'type' => 'resource_limit_set',
+                    'resource_code' => 'ap',
+                    'value' => 0,
+                ]],
+            ], [], [], 'needs_work'));
+            $entries[] = RuleCommitEntry::put('check-death', new RuleVersionBody('check', 'Проверка на смерть', '', [
+                ...$check,
+                'allowed_modes' => 'solo',
+                'roll_pool' => ['dice_count' => 4, 'size' => 0],
+            ], [], [[
+                'mechanic_id' => $rollId,
+                'mechanic_payload' => ['type' => 'roll', 'data' => ['diceCount' => 4, 'dieFaces' => 6]],
+            ]], 'needs_work'));
+        }
+        $this->worldRevision = $this->gameRuleSpaces()->commit($world->getId(), $entries)->getRevision();
 
         return $world;
     }

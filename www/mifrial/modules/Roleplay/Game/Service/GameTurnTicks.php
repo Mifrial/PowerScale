@@ -140,7 +140,7 @@ final class GameTurnTicks
         if ($lethal['roll'] !== null) {
             $rolls[] = [
                 'roll' => $lethal['roll'],
-                'text' => 'Проверка на смерть',
+                'text' => $lethal['died'] ? 'Проверка на смерть: смерть.' : 'Проверка на смерть: выживает.',
                 'verdict' => $lethal['died'] ? 'смерть' : 'выживает',
             ];
         }

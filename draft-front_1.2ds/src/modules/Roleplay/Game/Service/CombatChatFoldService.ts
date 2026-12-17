@@ -35,13 +35,13 @@ export class CombatChatFoldService {
 
   private injurySummary(text: string): string | null {
     if (text.includes('не получает увечье')) return null;
-    const match = text.match(/^(.*) получает(?: (постоянное|временное))? увечье с силой (\d+)/m);
+    const match = text.match(/^(.*) получает(?: (постоянное|временное|смертельное))? увечье с силой (\d+)/m);
     if (!match) return null;
     const target = match[1].trim();
     const attrs: string[] = [];
-    if (match[2]) attrs.push(match[2]);
+    if (match[2] === 'постоянное' || match[2] === 'временное') attrs.push(match[2]);
     if (text.includes('обезображивает')) attrs.push('обезображивающее');
-    if (text.includes('смертельно')) attrs.push('смертельное');
+    if (text.includes('смертельно') || match[2] === 'смертельное') attrs.push('смертельное');
     const adj = attrs.length > 0 ? `${attrs.join(' ')} ` : '';
 
     return `${target} получает ${adj}увечье силой ${match[3]}.`;
@@ -180,7 +180,61 @@ export class CombatChatFoldService {
     );
   }
 
-  private spellFoldSummary(messages: ChatMessage[]): string {
+  private deathSummary(text: string): { text: string; died: boolean } | null {
+    const died = text.match(/^(.+?) погибает от смертельного увечья\.?$/m);
+    if (died) return { text: `Проверка на смерть: ${died[1].trim()} погибает!`, died: true };
+    const survived = text.match(/^(.+?) выживает, несмотря на смертельное увечье\.?$/m);
+    if (survived) return { text: `Проверка на смерть: ${survived[1].trim()} выживает.`, died: false };
+    const check = text.match(/^Проверка на смерть:\s*(смерть|выживает)\.?$/m);
+    if (!check) return null;
+    if (check[1] === 'смерть') return { text: 'Проверка на смерть: смерть!', died: true };
+
+    return { text: 'Проверка на смерть: выживает.', died: false };
+  }
+
+  private deathNotes(messages: ChatMessage[]): { text: string; died: boolean }[] {
+    const named: { text: string; died: boolean }[] = [];
+    const generic: { text: string; died: boolean }[] = [];
+    for (const message of messages) {
+      const note = this.deathSummary(message.content);
+      if (!note) continue;
+      if (message.content.trimStart().startsWith('Проверка на смерть:')) generic.push(note);
+      else named.push(note);
+    }
+    const chosen = named.length > 0 ? named : generic;
+    const seen = new Set<string>();
+
+    return chosen.filter((note) => {
+      if (seen.has(note.text)) return false;
+      seen.add(note.text);
+
+      return true;
+    });
+  }
+
+  private collectDeathNotes(
+    acc: Map<string, CombatChatFoldGroup>,
+    id: string,
+    memo: Map<string, { text: string; died: boolean }[]>,
+  ): { text: string; died: boolean }[] {
+    const cached = memo.get(id);
+    if (cached) return cached;
+    const group = acc.get(id);
+    const notes = group ? this.deathNotes(group.messages) : [];
+    if (group) {
+      for (const child of acc.values()) {
+        if (child.parentId !== id) continue;
+        for (const note of this.collectDeathNotes(acc, child.id, memo)) {
+          if (!notes.some((existing) => existing.text === note.text)) notes.push(note);
+        }
+      }
+    }
+    memo.set(id, notes);
+
+    return notes;
+  }
+
+  private spellFoldSummary(messages: ChatMessage[], deathNotes: { text: string; died: boolean }[]): string {
     const bits: string[] = [];
     const declaration = messages.find((message) => message.content.includes('требует касания'));
     const begin =
@@ -203,6 +257,7 @@ export class CombatChatFoldService {
     if (effect?.content) bits.push(this.compact(effect.content));
     bits.push(...this.injurySummaries(messages));
     bits.push(...this.declineSummaries(messages));
+    bits.push(...deathNotes.map((note) => note.text));
 
     if (bits.length > 0) return this.unique(bits).join(' ');
     const first = messages.find((message) => message.content !== '');
@@ -210,7 +265,7 @@ export class CombatChatFoldService {
     return first?.content ? this.compact(first.content) : 'Заклинание';
   }
 
-  attackFoldSummary(messages: ChatMessage[]): string {
+  attackFoldSummary(messages: ChatMessage[], deathNotes: { text: string; died: boolean }[] = []): string {
     const joined = messages.map((message) => message.content).join('\n');
     const spell = messages.find((message) => this.isSpellOutcome(message.content));
     const hasSpell = Boolean(spell) || messages.some((message) => this.isSpellEffect(message.content));
@@ -232,9 +287,10 @@ export class CombatChatFoldService {
     bits.push(...this.declineSummaries(messages, wide));
     const rush = this.rushSummary(joined);
     if (rush) bits.push(rush);
+    bits.push(...deathNotes.map((note) => note.text));
     if (bits.length === 0) return 'Атака';
 
-    return bits.join(' ');
+    return this.unique(bits).join(' ');
   }
 
   private checkFoldSummary(messages: ChatMessage[]): string {
@@ -265,16 +321,23 @@ export class CombatChatFoldService {
     return 'Проверка на инициативу';
   }
 
-  private foldSummary(kind: string, header: ChatMessage | undefined, body: ChatMessage[]): string {
-    if (kind === COMBAT_CHAT_SPELL) return this.spellFoldSummary(body);
-    if (kind === COMBAT_CHAT_ATTACK) return this.attackFoldSummary(header ? [header, ...body] : body);
+  private foldSummary(
+    kind: string,
+    header: ChatMessage | undefined,
+    body: ChatMessage[],
+    deathNotes: { text: string; died: boolean }[],
+  ): string {
+    if (kind === COMBAT_CHAT_SPELL) return this.spellFoldSummary(body, deathNotes);
+    if (kind === COMBAT_CHAT_ATTACK) return this.attackFoldSummary(header ? [header, ...body] : body, deathNotes);
     if (kind === COMBAT_CHAT_CHECK) return this.checkFoldSummary(header ? [header, ...body] : body);
     if (kind === COMBAT_CHAT_INITIATIVE) return this.initiativeFoldSummary(header ? [header, ...body] : body);
-    if (header?.content) return header.content;
-    if (kind === COMBAT_CHAT_TURN) return 'Ход';
-    if (kind === COMBAT_CHAT_ROUND) return 'Раунд';
+    const base = header?.content ? this.compact(header.content) : '';
+    const fallback = kind === COMBAT_CHAT_TURN ? 'Ход' : kind === COMBAT_CHAT_ROUND ? 'Раунд' : 'Свёртка';
+    const deathText = deathNotes.map((note) => note.text).join(' ');
+    if (base === '') return deathText === '' ? fallback : deathText;
+    if (deathText === '') return base;
 
-    return header?.content || 'Свёртка';
+    return `${base} — ${deathText}`;
   }
 
   private groupFirstId(group: CombatChatFoldGroup): number {
@@ -308,7 +371,11 @@ export class CombatChatFoldService {
     );
   }
 
-  private toNode(acc: Map<string, CombatChatFoldGroup>, group: CombatChatFoldGroup): ChatFoldNode {
+  private toNode(
+    acc: Map<string, CombatChatFoldGroup>,
+    group: CombatChatFoldGroup,
+    deathByGroup: Map<string, { text: string; died: boolean }[]>,
+  ): ChatFoldNode {
     const header =
       group.kind === COMBAT_CHAT_ATTACK || group.kind === COMBAT_CHAT_SPELL || group.kind === COMBAT_CHAT_INITIATIVE
         ? undefined
@@ -317,7 +384,7 @@ export class CombatChatFoldService {
     const childGroups = [...acc.values()].filter((candidate) => candidate.parentId === group.id);
     const children: ChatFoldChild[] = [
       ...body.map((message) => ({ type: 'message' as const, message })),
-      ...childGroups.map((child) => ({ type: 'fold' as const, fold: this.toNode(acc, child) })),
+      ...childGroups.map((child) => ({ type: 'fold' as const, fold: this.toNode(acc, child, deathByGroup) })),
     ].sort((left, right) => this.firstChildId(left) - this.firstChildId(right));
     const messageIds = [
       ...new Set([
@@ -326,13 +393,18 @@ export class CombatChatFoldService {
       ]),
     ];
     const block = this.isBlockKind(group.kind);
+    const deathNotes = deathByGroup.get(group.id) ?? [];
+    let tone: ChatFoldNode['tone'] =
+      group.kind === COMBAT_CHAT_ROUND || group.kind === COMBAT_CHAT_SESSION ? 'highlighted' : 'default';
+    if (deathNotes.length > 0) tone = 'highlighted';
+    if (deathNotes.some((note) => note.died)) tone = 'danger';
 
     return {
       id: group.id,
       kind: group.kind,
-      summary: this.foldSummary(group.kind, header, body),
+      summary: this.foldSummary(group.kind, header, body, deathNotes),
       chrome: block ? 'end' : 'start',
-      tone: group.kind === COMBAT_CHAT_ROUND || group.kind === COMBAT_CHAT_SESSION ? 'highlighted' : 'default',
+      tone,
       variant: block ? 'block' : 'divider',
       children,
       messageIds,
@@ -364,10 +436,14 @@ export class CombatChatFoldService {
         messages: [],
       });
     }
+    const deathByGroup = new Map<string, { text: string; died: boolean }[]>();
+    for (const group of acc.values()) {
+      this.collectDeathNotes(acc, group.id, deathByGroup);
+    }
     const roots = [...acc.values()].filter((group) => !group.parentId || !acc.has(group.parentId));
     const mixed: ChatFoldChild[] = [
       ...unthreaded.map((message) => ({ type: 'message' as const, message })),
-      ...roots.map((group) => ({ type: 'fold' as const, fold: this.toNode(acc, group) })),
+      ...roots.map((group) => ({ type: 'fold' as const, fold: this.toNode(acc, group, deathByGroup) })),
     ];
 
     return mixed.sort((left, right) => this.firstChildId(left) - this.firstChildId(right));

@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Character\Service\Sheet\CharacterRequirementFacts;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityActionSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityWithBase;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Zone\AutomaticZone;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
@@ -82,7 +83,7 @@ final class GameCardAvailability
 
         $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $document ??= $this->document($game, $actorKind, $actorId);
-        if ($this->isDead($slice, $document['sheet'])) {
+        if ($this->isDead($slice, $document['sheet']) && !$this->isWait($slice, $actionRuleCode)) {
             throw new GameInvalidException('Game action actor is dead');
         }
 
@@ -113,6 +114,22 @@ final class GameCardAvailability
         $this->remember($cacheKey, $spec);
 
         return $spec;
+    }
+
+    /**
+     * Карточка завершения хода, доступная мёртвому актору.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param string $code Карточка.
+     *
+     * @return bool Признак Ожидания.
+     */
+    private function isWait(CharacterRuleSlice $slice, string $code): bool
+    {
+        $rule = $slice->findLive($code);
+        $spec = $rule === null || $rule->isSpecBroken() ? null : $rule->getSpec();
+
+        return $spec instanceof AbilityActionSpec && $spec->getBase()->getCombatAction() === 'wait';
     }
 
     /**

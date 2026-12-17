@@ -63,6 +63,7 @@ function forwardVisibility(messageId: number, visibility?: ChatMessageVisibility
       v-else-if="node.fold.chrome === 'end'"
       :summary="node.fold.summary"
       :expanded="props.isExpanded(node.fold.id)"
+      :tone="node.fold.tone"
       :renderer-context="props.rendererContext"
       :open-entity="props.openEntity"
       @toggle="emit('toggle', node.fold.id)"

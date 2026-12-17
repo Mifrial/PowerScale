@@ -25,6 +25,7 @@ export type ChatVisibleRow =
       summary: string;
       expanded: boolean;
       level: number;
+      tone: ChatFoldTone;
       messages: ChatMessage[];
       /** Дочерние узлы панели: сообщения и вложенные свёртки. */
       children: ChatFoldChild[];

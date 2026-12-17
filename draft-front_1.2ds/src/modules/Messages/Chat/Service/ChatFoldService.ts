@@ -32,6 +32,7 @@ export class ChatFoldService {
             summary: fold.summary,
             expanded: isOpen,
             level,
+            tone: fold.tone,
             messages: isOpen ? this.collectMessages(fold.children) : [],
             children: fold.children,
             unread: !isOpen && unreadInGroup,

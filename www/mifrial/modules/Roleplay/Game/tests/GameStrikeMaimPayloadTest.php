@@ -108,6 +108,29 @@ final class GameStrikeMaimPayloadTest extends TestCase
 
         self::assertTrue($payload['details']['death']['died']);
         self::assertFalse($payload['details']['death']['roll']['success']);
+        self::assertTrue($payload['death']['died']);
+        self::assertSame($roll['death']['roll'], $payload['death']['roll']);
+        self::assertSame('Цель погибает от смертельного увечья.', $payload['death']['text']);
+    }
+
+    /**
+     * Выживший после проверки на смерть озвучивается отдельно.
+     *
+     * @return void
+     */
+    public function testMaimPayloadDeathSurvivedText(): void
+    {
+        $roll = [
+            'rating' => -8,
+            'difficulty' => ['base' => 8, 'size' => -1],
+            'injury' => ['strength' => 8, 'lethal' => true, 'permanent' => false],
+            'death' => ['roll' => ['base' => 2, 'size' => -1, 'success' => true], 'died' => false],
+        ];
+
+        $payload = $this->payload($roll);
+
+        self::assertFalse($payload['death']['died']);
+        self::assertSame('Цель выживает, несмотря на смертельное увечье.', $payload['death']['text']);
     }
 
     /**

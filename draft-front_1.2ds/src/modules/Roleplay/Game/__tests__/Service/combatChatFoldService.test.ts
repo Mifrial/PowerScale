@@ -478,4 +478,86 @@ describe('buildCombatChatFolds', () => {
     if (spell?.type !== 'fold') return;
     expect(spell.fold.summary).toBe('Колдунец что-то делает с [[rule:lightning-generator]].');
   });
+
+  it('смерть от увечья попадает в сводки атаки, хода и раунда и выделяется тоном danger', () => {
+    const roundThread = { id: 'r1', kind: COMBAT_CHAT_ROUND };
+    const turnThread = { id: 't1', parentId: 'r1', kind: COMBAT_CHAT_TURN };
+    const attackThread = { id: 'a1', parentId: 't1', kind: COMBAT_CHAT_ATTACK };
+    const forest = combatChatFoldService.buildCombatChatFolds([
+      msg(1, 'Новый раунд: 1', { kind: 'highlighted', thread: roundThread }),
+      msg(2, 'Ходит Гаррик', { kind: 'default', thread: turnThread }),
+      msg(3, '[[character:1,Гаррик]] попадает по [[npc:2,Бородач]] с 4 РУ.', {
+        thread: attackThread,
+        attachments: [{ type: ATTACK_CALC_ATTACHMENT_TYPE, payload: {} }],
+      }),
+      msg(4, '[[npc:2,Бородач]] получает смертельное увечье с силой 8.', { thread: attackThread }),
+      msg(5, '[[npc:2,Бородач]] погибает от смертельного увечья.', { thread: attackThread }),
+    ]);
+    const round = forest[0];
+    if (round?.type !== 'fold') throw new Error('round fold');
+    expect(round.fold.tone).toBe('danger');
+    expect(round.fold.summary).toContain('Проверка на смерть: [[npc:2,Бородач]] погибает!');
+    const turn = round.fold.children[0];
+    if (turn?.type !== 'fold') throw new Error('turn fold');
+    expect(turn.fold.tone).toBe('danger');
+    expect(turn.fold.summary).toContain('Проверка на смерть: [[npc:2,Бородач]] погибает!');
+    const attack = turn.fold.children.find((child) => child.type === 'fold');
+    if (attack?.type !== 'fold') throw new Error('attack fold');
+    expect(attack.fold.tone).toBe('danger');
+    expect(attack.fold.summary).toContain('получает смертельное увечье силой 8');
+    expect(attack.fold.summary).toContain('Проверка на смерть: [[npc:2,Бородач]] погибает!');
+  });
+
+  it('выживший после проверки на смерть тоже виден в сводке и выделен', () => {
+    const turnThread = { id: 't1', kind: COMBAT_CHAT_TURN };
+    const attackThread = { id: 'a1', parentId: 't1', kind: COMBAT_CHAT_ATTACK };
+    const forest = combatChatFoldService.buildCombatChatFolds([
+      msg(1, 'Ходит Гаррик', { kind: 'default', thread: turnThread }),
+      msg(2, '[[npc:2,Бородач]] получает смертельное увечье с силой 8.', { thread: attackThread }),
+      msg(3, '[[npc:2,Бородач]] выживает, несмотря на смертельное увечье.', { thread: attackThread }),
+    ]);
+    const turn = forest[0];
+    if (turn?.type !== 'fold') throw new Error('turn fold');
+    expect(turn.fold.tone).toBe('highlighted');
+    const attack = turn.fold.children[0];
+    if (attack?.type !== 'fold') throw new Error('attack fold');
+    expect(attack.fold.tone).toBe('highlighted');
+    expect(attack.fold.summary).toContain('Проверка на смерть: [[npc:2,Бородач]] выживает.');
+  });
+
+  it('проверка на смерть конца хода добавляется в сводку хода и раунда', () => {
+    const roundThread = { id: 'r1', kind: COMBAT_CHAT_ROUND };
+    const turnThread = { id: 't1', parentId: 'r1', kind: COMBAT_CHAT_TURN };
+    const forest = combatChatFoldService.buildCombatChatFolds([
+      msg(1, 'Новый раунд: 1', { kind: 'highlighted', thread: roundThread }),
+      msg(2, 'Ходит Hero', { kind: 'default', thread: turnThread }),
+      msg(3, 'Проверка на смерть: смерть.', { thread: turnThread }),
+      msg(4, 'Hero погибает от смертельного увечья.', { thread: turnThread }),
+    ]);
+    const round = forest[0];
+    if (round?.type !== 'fold') throw new Error('round fold');
+    const turn = round.fold.children[0];
+    if (turn?.type !== 'fold') throw new Error('turn fold');
+    expect(turn.fold.summary).toBe('Ходит Hero — Проверка на смерть: Hero погибает!');
+    expect(turn.fold.tone).toBe('danger');
+    expect(round.fold.summary).toBe('Новый раунд: 1 — Проверка на смерть: Hero погибает!');
+    expect(round.fold.tone).toBe('danger');
+  });
+
+  it('выживший в конце хода озвучивается в сводке хода', () => {
+    const roundThread = { id: 'r1', kind: COMBAT_CHAT_ROUND };
+    const turnThread = { id: 't1', parentId: 'r1', kind: COMBAT_CHAT_TURN };
+    const forest = combatChatFoldService.buildCombatChatFolds([
+      msg(1, 'Новый раунд: 1', { kind: 'highlighted', thread: roundThread }),
+      msg(2, 'Ходит Hero', { kind: 'default', thread: turnThread }),
+      msg(3, 'Проверка на смерть: выживает.', { thread: turnThread }),
+    ]);
+    const round = forest[0];
+    if (round?.type !== 'fold') throw new Error('round fold');
+    const turn = round.fold.children[0];
+    if (turn?.type !== 'fold') throw new Error('turn fold');
+    expect(turn.fold.summary).toBe('Ходит Hero — Проверка на смерть: выживает.');
+    expect(turn.fold.tone).toBe('highlighted');
+    expect(round.fold.summary).toBe('Новый раунд: 1 — Проверка на смерть: выживает.');
+  });
 });
