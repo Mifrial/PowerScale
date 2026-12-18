@@ -143,7 +143,7 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertArrayHasKey('character:' . $actorId, $pieces);
         self::assertArrayHasKey('npc:' . $npcId, $pieces);
         self::assertSame(72, $pieces['character:' . $actorId]->getHeight());
-        self::assertNull($pieces['npc:' . $npcId]->getHeight());
+        self::assertSame(77, $pieces['npc:' . $npcId]->getHeight());
         self::assertSame('Guard', $pieces['npc:' . $npcId]->getLabel());
         self::assertSame('master', $pieces['npc:' . $npcId]->getControlMode());
     }

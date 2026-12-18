@@ -65,6 +65,7 @@ final class GameNpcTagMysqlTest extends TestCase
                 'creatureId',
                 'folderCode',
                 'sortOrder',
+                'dead',
             ],
             array_keys($list['items'][0]),
         );

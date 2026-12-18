@@ -26,7 +26,7 @@ use Mifrial\Core\User\Tests\UserMysqlTables;
 final class CardsMysqlTables
 {
     /**
-     * Все 15 таблиц Cards в порядке DDL-зависимостей.
+     * Все таблицы Cards в порядке DDL-зависимостей.
      *
      * @return array<int, class-string<\Mifrial\Core\SmartTable\Table\SmartTableDefinition>> Карты.
      */

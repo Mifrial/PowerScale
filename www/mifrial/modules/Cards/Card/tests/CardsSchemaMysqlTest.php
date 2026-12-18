@@ -45,7 +45,7 @@ final class CardsSchemaMysqlTest extends TestCase
     private ?ISmartTableGateway $smartTableGateway = null;
 
     /**
-     * MySQL или skip; ставит все 15 таблиц Cards и зависимости user/file.
+     * MySQL или skip; ставит все таблицы Cards и зависимости user/file.
      *
      * @return void
      */
@@ -77,15 +77,15 @@ final class CardsSchemaMysqlTest extends TestCase
     }
 
     /**
-     * Создаются все 15 таблиц, повторный updateTable идемпотентен.
+     * Создаются все таблицы Cards, повторный updateTable идемпотентен.
      *
      * @return void
      */
-    public function testAllFifteenTablesInstalledAndIdempotent(): void
+    public function testAllTablesInstalledAndIdempotent(): void
     {
         $gateway = $this->gateway();
         $tableClasses = CardsMysqlTables::getTableClasses();
-        self::assertCount(15, $tableClasses);
+        self::assertCount(16, $tableClasses);
         foreach ($tableClasses as $tableClass) {
             self::assertTrue($gateway->open($tableClass)->schema()->exists(), $tableClass);
         }
