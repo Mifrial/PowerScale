@@ -322,6 +322,7 @@ DOT `maimEffect` пишет рану без `check-death`; проверку де
   "value_type": "flag",
   "aggregation": "max",
   "death": true,
+  "senses_disabled": true,
   "icon_code": "mdi-skull",
   "effects": [
     {
@@ -335,6 +336,11 @@ DOT `maimEffect` пишет рану без `check-death`; проверку де
 
 `dead` — маркер. Он не подавляет раны: они остаются для истории, лута и лечения.
 После смерти действия блокируются явными гейтами, а не только ОД 0.
+`StateSpec.senses_disabled: true` выключает все чувства листа: `CharacterLiveSenses`
+переводит каждую строку `senses` в статус `absent`, поэтому туман войны и
+Внимательность мёртвого не используют зрение, слух или иные чувства. В ревизии
+135 тот же флаг стоит у `unconscious`; для новых состояний флаг задаётся спекой,
+без привязки к кодам `dead`/`unconscious` в коде.
 
 ### 8.4. Поля `maim`
 

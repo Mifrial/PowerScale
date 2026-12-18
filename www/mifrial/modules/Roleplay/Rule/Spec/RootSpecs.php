@@ -191,6 +191,7 @@ final class RootSpecs
             StateTicks::byCode($document),
             SpecShape::bool($document, 'death'),
             SpecShape::optionalString($document, 'death_check_code'),
+            SpecShape::bool($document, 'senses_disabled'),
         );
     }
 

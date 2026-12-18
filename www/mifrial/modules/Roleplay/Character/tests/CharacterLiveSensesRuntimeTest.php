@@ -132,6 +132,28 @@ final class CharacterLiveSensesRuntimeTest extends TestCase
     }
 
     /**
+     * Состояние с `senses_disabled` выключает все чувства, включая временные.
+     *
+     * @return void
+     */
+    public function testStateDisablesAllSenses(): void
+    {
+        $slice = $this->allSensesSlice();
+        $states = [['stateRuleCode' => 'dead', 'value' => 1]];
+        $rows = $this->senses()->rows($slice, $this->choices(), [], [], [
+            ['ruleCode' => 'magic-sensation', 'value' => 2],
+        ], $states);
+
+        self::assertNotEmpty($rows);
+        foreach ($rows as $row) {
+            self::assertSame('absent', $row['status'], (string) ($row['ruleCode'] ?? ''));
+        }
+
+        self::assertSame([], $this->senses()->active($slice, $this->choices(), [], [], [], $states));
+        self::assertNull($this->senses()->bestDelta($rows));
+    }
+
+    /**
      * Сервис чувств на пустых формулах.
      *
      * @return CharacterLiveSenses Сервис.
@@ -217,6 +239,94 @@ final class CharacterLiveSensesRuntimeTest extends TestCase
                             'sense_code' => 'sense-vision',
                             'status' => 'absent',
                         ]],
+                    ],
+                    [],
+                    [],
+                    'needs_work',
+                    '',
+                    DateTime::now(),
+                ),
+                [],
+            ),
+        ], []);
+    }
+
+    /**
+     * Срез из двух auto_add чувств и состояния смерти, выключающего чувства.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function allSensesSlice(): CharacterRuleSlice
+    {
+        return new CharacterRuleSlice(1, 1, 'world', [
+            new CharacterResolvedRule(
+                new RuleVersionRecord(
+                    11,
+                    2,
+                    'sense-vision',
+                    true,
+                    'sense',
+                    'Зрение',
+                    '',
+                    ['type' => 'sense', 'status' => 'precise', 'radius' => ['base' => 30, 'size' => 0], 'auto_add' => true],
+                    [],
+                    [],
+                    'needs_work',
+                    '',
+                    DateTime::now(),
+                ),
+                [],
+            ),
+            new CharacterResolvedRule(
+                new RuleVersionRecord(
+                    13,
+                    4,
+                    'sense-hearing',
+                    true,
+                    'sense',
+                    'Слух',
+                    '',
+                    ['type' => 'sense', 'status' => 'precise', 'radius' => ['base' => 10, 'size' => 0], 'auto_add' => true],
+                    [],
+                    [],
+                    'needs_work',
+                    '',
+                    DateTime::now(),
+                ),
+                [],
+            ),
+            new CharacterResolvedRule(
+                new RuleVersionRecord(
+                    14,
+                    5,
+                    'magic-sensation',
+                    true,
+                    'sense',
+                    'Ощущение магии',
+                    '',
+                    ['type' => 'sense', 'status' => 'imprecise', 'radius' => ['base' => 0, 'size' => 0]],
+                    [],
+                    [],
+                    'needs_work',
+                    '',
+                    DateTime::now(),
+                ),
+                [],
+            ),
+            new CharacterResolvedRule(
+                new RuleVersionRecord(
+                    15,
+                    6,
+                    'dead',
+                    true,
+                    'state',
+                    'Мёртв',
+                    '',
+                    [
+                        'value_type' => 'flag',
+                        'aggregation' => 'max',
+                        'death' => true,
+                        'senses_disabled' => true,
                     ],
                     [],
                     [],

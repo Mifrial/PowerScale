@@ -48,6 +48,7 @@ final class StateSpec implements RuleSpec
      *        Каталог тиков по кодам выбора.
      * @param bool $death Маркер «мёртв».
      * @param ?string $deathCheckCode Проверка смерти строки увечья; null — проверок нет.
+     * @param bool $sensesDisabled Выключает все чувства.
      *
      * @return void
      */
@@ -82,6 +83,7 @@ final class StateSpec implements RuleSpec
         private readonly array $ticksByCode = [],
         private readonly bool $death = false,
         private readonly ?string $deathCheckCode = null,
+        private readonly bool $sensesDisabled = false,
     ) {
     }
 
@@ -398,5 +400,15 @@ final class StateSpec implements RuleSpec
     public function getDeathCheckCode(): ?string
     {
         return $this->deathCheckCode;
+    }
+
+    /**
+     * Выключает ли состояние все чувства.
+     *
+     * @return bool Значение.
+     */
+    public function isSensesDisabled(): bool
+    {
+        return $this->sensesDisabled;
     }
 }

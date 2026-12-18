@@ -131,6 +131,11 @@ final class CharacterLiveSenses
                 continue;
             }
 
+            if ($spec->isSensesDisabled()) {
+                $rows = $this->disableAllSenses($rows);
+                continue;
+            }
+
             foreach (StateEffects::active($spec, $state['parameters'] ?? []) as $effect) {
                 if (!$effect instanceof SenseStatusEffect) {
                     continue;
@@ -138,6 +143,22 @@ final class CharacterLiveSenses
 
                 $rows = $this->applySenseStatus($rows, $slice, $effect);
             }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Переводит все чувства в статус «отсутствует».
+     *
+     * @param array<string, array<string, mixed>> $rows Код → строка.
+     *
+     * @return array<string, array<string, mixed>> Код → строка.
+     */
+    private function disableAllSenses(array $rows): array
+    {
+        foreach (array_keys($rows) as $code) {
+            $rows[$code]['status'] = 'absent';
         }
 
         return $rows;

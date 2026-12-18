@@ -84,6 +84,7 @@ function stateFromSpec(value: RuleSpec | null): StateSpec {
     maim_thresholds: existing.maim_thresholds ?? (existing.maim === true ? { ...MAIM_THRESHOLD_DEFAULTS } : null),
     death: existing.death === true,
     death_check_code: existing.death_check_code ?? null,
+    senses_disabled: existing.senses_disabled === true,
     lying: existing.lying === true,
     unstable: existing.unstable === true,
     suppressed_state_codes: existing.suppressed_state_codes ?? [],
@@ -169,6 +170,7 @@ const specToEmit = computed<StateSpec>(() => ({
     ? { death_check_code: innerSpec.value.death_check_code }
     : {}),
   ...(innerSpec.value.death ? { death: true } : {}),
+  ...(innerSpec.value.senses_disabled ? { senses_disabled: true } : {}),
   ...(innerSpec.value.lying ? { lying: true } : {}),
   ...(innerSpec.value.unstable ? { unstable: true } : {}),
   ...(innerSpec.value.suppressed_state_codes?.length
@@ -303,6 +305,13 @@ function setLethalFailure(value: unknown): void {
             />
           </div>
           <v-switch v-model="innerSpec.death" label="Мёртв" color="primary" hide-details class="mt-2" />
+          <v-switch
+            v-model="innerSpec.senses_disabled"
+            label="Выключает все чувства"
+            color="primary"
+            hide-details
+            class="mt-2"
+          />
           <v-switch v-model="innerSpec.lying" label="Лежачее положение" color="primary" hide-details class="mt-2" />
           <v-switch v-model="innerSpec.unstable" label="Неустойчивость" color="primary" hide-details class="mt-2" />
           <div v-if="innerSpec.value_type === 'number'" class="d-flex ga-2 align-center mt-2">

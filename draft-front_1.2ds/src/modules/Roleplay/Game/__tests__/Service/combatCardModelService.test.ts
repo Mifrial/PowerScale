@@ -665,6 +665,33 @@ describe('combatMaim', () => {
   });
 });
 
+describe('combatDead', () => {
+  const deadRules = [
+    ...STATE_RULES,
+    {
+      ...stateRule(622, 'dead', 'Мёртв', 'flag', 'max'),
+      spec: {
+        icon_code: 'mdi-skull',
+        value_type: 'flag' as const,
+        aggregation: 'max' as const,
+        death: true,
+        senses_disabled: true,
+      },
+    },
+  ];
+
+  it('находит состояние-маркер смерти по флагу death', () => {
+    expect(combatCardModelService.combatDead([{ stateRuleCode: 'dead', value: 1 }], deadRules)).toBe(true);
+    expect(combatCardModelService.combatDead([{ stateRuleCode: 'dead' }], deadRules)).toBe(true);
+    expect(combatCardModelService.combatDead([{ stateRuleCode: 'dead', value: 0 }], deadRules)).toBe(false);
+    expect(combatCardModelService.combatDead([{ stateRuleCode: 'exhaustion', value: 4 }], deadRules)).toBe(false);
+  });
+
+  it('false без правила смерти в ревизии', () => {
+    expect(combatCardModelService.combatDead([{ stateRuleCode: 'dead', value: 1 }], STATE_RULES)).toBe(false);
+  });
+});
+
 describe('maimTotalDurationLabel', () => {
   it('полный срок = интервал −1 × сила', () => {
     expect(

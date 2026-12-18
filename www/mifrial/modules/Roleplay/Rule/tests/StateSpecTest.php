@@ -472,6 +472,31 @@ final class StateSpecTest extends TestCase
 
         self::assertFalse($plain->isDeath());
         self::assertNull($plain->getDeathCheckCode());
+        self::assertFalse($plain->isSensesDisabled());
+    }
+
+    /**
+     * Флаг «выключает все чувства» читается из карточки состояния.
+     *
+     * @return void
+     */
+    public function testSensesDisabledIsParsed(): void
+    {
+        $dead = RootSpecs::state([
+            'value_type' => 'flag',
+            'aggregation' => 'max',
+            'death' => true,
+            'senses_disabled' => true,
+        ]);
+
+        self::assertTrue($dead->isSensesDisabled());
+
+        $plain = RootSpecs::state([
+            'value_type' => 'flag',
+            'aggregation' => 'max',
+        ]);
+
+        self::assertFalse($plain->isSensesDisabled());
     }
 
     /**

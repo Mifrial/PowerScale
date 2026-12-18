@@ -528,6 +528,29 @@ const exhaustionByEntity = computed<Map<string, number>>(() => {
   return map;
 });
 
+const deadByEntity = computed<Map<string, true>>(() => {
+  const map = new Map<string, true>();
+  for (const participant of initiative.value?.participants ?? []) {
+    if (participant.entityId === null) continue;
+    const overlay = overlays.value.find((item) => item.entityKey === participant.id) ?? null;
+    const model = combatCardModelService.combatCardModel(
+      participant.id as CombatEntityKey,
+      props.characters,
+      props.npcs,
+      false,
+      null,
+      overlay,
+      runtimeProjectionOf(participant.id as CombatEntityKey),
+    );
+    if (!model.effectiveVersion) continue;
+    if (combatCardModelService.combatDead(model.effectiveVersion.states, props.rules)) {
+      map.set(participant.id, true);
+    }
+  }
+
+  return map;
+});
+
 const maimByEntity = computed<Map<string, number>>(() => {
   const map = new Map<string, number>();
   for (const participant of initiative.value?.participants ?? []) {
@@ -1416,17 +1439,22 @@ function kindIcon(kind: 'character' | 'npc'): string {
               <v-icon :size="16" class="initiative-track__row-icon">{{ kindIcon(participant.kind) }}</v-icon>
               <span class="initiative-track__row-name">{{ participant.name }}</span>
               <span v-if="canInspect(participant)" class="initiative-track__metrics">
-                <span
-                  v-if="actionPointsByEntity.has(participant.id)"
-                  class="initiative-track__ap"
-                  :title="`ОД: ${actionPointsByEntity.get(participant.id)}`"
-                >
-                  {{ actionPointsByEntity.get(participant.id) }} ОД
+                <span v-if="deadByEntity.has(participant.id)" class="initiative-track__dead" title="Мёртв">
+                  <v-icon icon="mdi-skull" size="16" color="error" />
                 </span>
-                <CombatConditionMarks
-                  :exhaustion="exhaustionByEntity.get(participant.id) ?? null"
-                  :maim="maimByEntity.get(participant.id) ?? null"
-                />
+                <template v-else>
+                  <span
+                    v-if="actionPointsByEntity.has(participant.id)"
+                    class="initiative-track__ap"
+                    :title="`ОД: ${actionPointsByEntity.get(participant.id)}`"
+                  >
+                    {{ actionPointsByEntity.get(participant.id) }} ОД
+                  </span>
+                  <CombatConditionMarks
+                    :exhaustion="exhaustionByEntity.get(participant.id) ?? null"
+                    :maim="maimByEntity.get(participant.id) ?? null"
+                  />
+                </template>
               </span>
             </div>
           </div>
@@ -1643,6 +1671,11 @@ function kindIcon(kind: 'character' | 'npc'): string {
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
+}
+.initiative-track__dead {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 .initiative-track__actions {
   display: flex;

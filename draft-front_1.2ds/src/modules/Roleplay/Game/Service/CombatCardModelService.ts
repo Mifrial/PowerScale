@@ -285,6 +285,19 @@ export class CombatCardModelService {
     return total > 0 ? total : null;
   }
 
+  /** Есть ли у участника состояние-маркер смерти. Правило ищется по флагу death. */
+  combatDead(states: CharacterStateValue[], rules: Rule[]): boolean {
+    const rule = rules.find((candidate) => {
+      if (candidate.type !== 'state') return false;
+      const spec = candidate.spec as StateSpec | undefined;
+
+      return spec?.death === true;
+    });
+    if (!rule) return false;
+
+    return states.some((state) => state.stateRuleCode === rule.code && (state.value === undefined || state.value > 0));
+  }
+
   /** Первый ресурс с auto_add. Нет такого — пула действий нет. */
   turnResourceRule(rules: Rule[]): Rule | null {
     return (
