@@ -16,6 +16,8 @@ const props = defineProps<{
   targetId: number | null;
   counters: Counter[];
   currentUserId: number | null;
+  initialType?: string | null;
+  initialCount?: number | null;
 }>();
 
 const emit = defineEmits<{ updated: [detail: CardTableDetail] }>();
@@ -23,15 +25,18 @@ const mutation = useCardTableMutation(
   (detail) => emit('updated', detail),
   undefined,
   () => props.detail.table.version,
+  () => props.detail,
 );
-const selectedType = ref('');
-const newCount = ref(1);
-const availableTypes = computed(() =>
-  cardTableCounterService.getAvailableTypes(
-    props.detail.manifest,
-    props.counters.map((counter) => counter.type),
-  ),
+const typeOptions = computed(() =>
+  cardTableCounterService.getActiveTokenTypes(props.detail.manifest).map((tokenType) => ({
+    code: tokenType.code,
+    title: tokenType.title,
+  })),
 );
+const selectedType = ref(
+  props.initialType && typeOptions.value.some((entry) => entry.code === props.initialType) ? props.initialType : '',
+);
+const newCount = ref(props.initialCount ?? 1);
 const canEdit = computed(() =>
   cardTableViewService.canEditCounter(props.detail, props.targetType, props.targetId, props.currentUserId),
 );
@@ -70,7 +75,7 @@ function removeCounter(type: string): void {
 }
 
 function addCounter(): void {
-  const type = selectedType.value || availableTypes.value[0]?.code || '';
+  const type = selectedType.value || typeOptions.value[0]?.code || '';
   if (type === '') return;
   setCounter(type, newCount.value);
   selectedType.value = '';
@@ -110,10 +115,10 @@ function addCounter(): void {
         @click="removeCounter(counter.type)"
       />
     </div>
-    <div v-if="canEdit && availableTypes.length > 0" class="d-flex align-center ga-1">
+    <div v-if="canEdit && typeOptions.length > 0" class="d-flex align-center ga-1">
       <v-select
         v-model="selectedType"
-        :items="availableTypes"
+        :items="typeOptions"
         item-title="title"
         item-value="code"
         label="Тип"
@@ -129,8 +134,14 @@ function addCounter(): void {
         hide-details
         style="max-width: 90px"
       />
-      <v-btn size="small" variant="tonal" :disabled="mutation.busy.value" @click="addCounter">Добавить</v-btn>
+      <v-btn size="small" variant="tonal" :disabled="mutation.busy.value" @click="addCounter">Задать</v-btn>
     </div>
+    <v-alert v-if="!canEdit" type="info" density="compact" variant="tonal">
+      Нет прав на изменение счётчиков этой карты.
+    </v-alert>
+    <v-alert v-else-if="typeOptions.length === 0" type="info" density="compact" variant="tonal">
+      В этой системе нет активных типов жетонов.
+    </v-alert>
     <v-alert v-if="mutation.error.value" type="error" density="compact">
       {{ mutation.error.value }}
       <template #append>

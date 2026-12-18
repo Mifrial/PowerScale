@@ -21,6 +21,7 @@ final class SetCardTableCounterInput implements IActionInput
      * @param string $type Тип счётчика.
      * @param mixed $count Число.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -31,6 +32,7 @@ final class SetCardTableCounterInput implements IActionInput
         public readonly string $type,
         public readonly mixed $count,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

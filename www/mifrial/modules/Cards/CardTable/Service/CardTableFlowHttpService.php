@@ -59,9 +59,10 @@ final class CardTableFlowHttpService
             $input->cardId,
             $input->stackZoneId,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -80,9 +81,10 @@ final class CardTableFlowHttpService
             $input->stackZoneId,
             $input->targetZoneId,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -101,9 +103,10 @@ final class CardTableFlowHttpService
             $input->stackZoneId,
             $input->graveyardZoneId,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -116,9 +119,9 @@ final class CardTableFlowHttpService
     public function untapMine(UntapCardTableMineInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->bulk->untapMine($actor, $input->id, $input->expectedVersion);
+        $meta = $this->bulk->untapMine($actor, $input->id, $input->expectedVersion, $input->seatId);
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -137,9 +140,10 @@ final class CardTableFlowHttpService
             $input->handZoneId,
             $input->graveyardZoneId,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -152,9 +156,15 @@ final class CardTableFlowHttpService
     public function setRound(SetCardTableRoundInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->progress->setRound($actor, $input->id, $input->round, $input->expectedVersion);
+        $meta = $this->progress->setRound(
+            $actor,
+            $input->id,
+            $input->round,
+            $input->expectedVersion,
+            $input->seatId,
+        );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -167,8 +177,14 @@ final class CardTableFlowHttpService
     public function setPhase(SetCardTablePhaseInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->progress->setPhase($actor, $input->id, $input->phase, $input->expectedVersion);
+        $meta = $this->progress->setPhase(
+            $actor,
+            $input->id,
+            $input->phase,
+            $input->expectedVersion,
+            $input->seatId,
+        );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 }

@@ -18,6 +18,7 @@ final class CardTableNew
      * @param string $mode Режим.
      * @param string $name Название.
      * @param mixed $seats Сырой список стульев.
+     * @param bool $hotSeat Хот-сит режим.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class CardTableNew
         private readonly string $mode,
         private readonly string $name,
         private readonly mixed $seats,
+        private readonly bool $hotSeat,
     ) {
     }
 
@@ -43,11 +45,15 @@ final class CardTableNew
         $ruleset = $fields['ruleset'] ?? null;
         $mode = $fields['mode'] ?? null;
         $name = $fields['name'] ?? null;
-        if (!is_string($ruleset) || !is_string($mode) || !is_string($name)) {
+        $hotSeat = $fields['hotSeat'] ?? false;
+        if (
+            !is_string($ruleset) || !is_string($mode) || !is_string($name)
+            || !is_bool($hotSeat)
+        ) {
             throw new CardInvalidException('Card table input is invalid');
         }
 
-        return new self($ruleset, $mode, $name, $fields['seats'] ?? null);
+        return new self($ruleset, $mode, $name, $fields['seats'] ?? null, $hotSeat);
     }
 
     /**
@@ -88,5 +94,15 @@ final class CardTableNew
     public function getSeats(): mixed
     {
         return $this->seats;
+    }
+
+    /**
+     * Хот-сит режим.
+     *
+     * @return bool Признак.
+     */
+    public function isHotSeat(): bool
+    {
+        return $this->hotSeat;
     }
 }

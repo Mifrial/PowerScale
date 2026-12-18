@@ -34,16 +34,17 @@ final class CardTableHttpResponder
      *
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      *
      * @return array<string, mixed> JSON.
      */
-    public function get(RequestActor $actor, int $tableId): array
+    public function get(RequestActor $actor, int $tableId, ?int $seatId = null): array
     {
-        $snapshot = $this->tables->getSnapshot($actor, $tableId);
+        $snapshot = $this->tables->getSnapshot($actor, $tableId, $seatId);
         $access = $snapshot->getAccess();
         if ($access === 'host' || $access === 'seat') {
             $this->journal->reconcile($snapshot);
-            $snapshot = $this->tables->getSnapshot($actor, $tableId);
+            $snapshot = $this->tables->getSnapshot($actor, $tableId, $seatId);
         }
 
         return $this->assembler->assemble($snapshot, $actor);
@@ -54,12 +55,13 @@ final class CardTableHttpResponder
      *
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      *
      * @return array<string, mixed> JSON.
      */
-    public function assemble(RequestActor $actor, int $tableId): array
+    public function assemble(RequestActor $actor, int $tableId, ?int $seatId = null): array
     {
-        return $this->assembler->assemble($this->tables->getSnapshot($actor, $tableId), $actor);
+        return $this->assembler->assemble($this->tables->getSnapshot($actor, $tableId, $seatId), $actor);
     }
 
     /**
@@ -67,14 +69,15 @@ final class CardTableHttpResponder
      *
      * @param RequestActor $actor Актор.
      * @param CardTableCommandMeta $meta Метаданные.
+     * @param int|null $seatId Активный стул.
      *
      * @return array<string, mixed> JSON.
      */
-    public function afterCommand(RequestActor $actor, CardTableCommandMeta $meta): array
+    public function afterCommand(RequestActor $actor, CardTableCommandMeta $meta, ?int $seatId = null): array
     {
         $this->journal->record($meta);
 
-        return $this->assemble($actor, $meta->getTableId());
+        return $this->assemble($actor, $meta->getTableId(), $seatId);
     }
 
     /**
@@ -82,14 +85,15 @@ final class CardTableHttpResponder
      *
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      *
      * @return array<string, mixed> JSON.
      */
-    public function afterCreate(RequestActor $actor, int $tableId): array
+    public function afterCreate(RequestActor $actor, int $tableId, ?int $seatId = null): array
     {
         $this->journal->recordCreated($actor, $tableId);
 
-        return $this->assemble($actor, $tableId);
+        return $this->assemble($actor, $tableId, $seatId);
     }
 
     /**

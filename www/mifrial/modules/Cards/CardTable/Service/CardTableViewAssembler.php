@@ -53,10 +53,9 @@ final class CardTableViewAssembler
      */
     public function assemble(CardTableSnapshot $snapshot, RequestActor $actor): array
     {
+        unset($actor);
         $table = $snapshot->getTable();
-        $seats = $snapshot->getSeats();
-        $mySeat = $this->rules->getSeatByUser($seats, $actor->getUserId());
-        $mySeatId = $mySeat?->getId();
+        $mySeatId = $snapshot->getActiveSeatId();
         $preparing = $table->getStatus() === TableStatus::PREPARING;
         $open = $snapshot->getAccess() === 'open';
         $manifest = $snapshot->getManifest();
@@ -101,6 +100,7 @@ final class CardTableViewAssembler
             'hostId' => $table->getHostId(),
             'ruleset' => $table->getRuleset(),
             'mode' => $table->getMode(),
+            'hotSeat' => $table->isHotSeat(),
             'name' => $table->getName(),
             'status' => $table->getStatus()->value,
             'version' => $table->getVersion(),
@@ -149,14 +149,17 @@ final class CardTableViewAssembler
         }
 
         $seats = [];
+        $hotSeat = $table->isHotSeat();
         foreach ($snapshot->getSeats() as $seat) {
             $seats[] = [
                 'id' => $seat->getId(),
                 'position' => $seat->getPosition(),
-                'userId' => $seat->getUserId(),
-                'reservedUserId' => $seat->getReservedUserId(),
+                'userId' => $hotSeat ? $table->getHostId() : $seat->getUserId(),
+                'reservedUserId' => $hotSeat ? null : $seat->getReservedUserId(),
                 'deckId' => $seat->getDeckId(),
-                'isHost' => $seat->getUserId() === $table->getHostId(),
+                'isHost' => $hotSeat
+                    ? $seat->getPosition() === 1
+                    : $seat->getUserId() === $table->getHostId(),
                 'handCount' => $handCounts[$seat->getId()] ?? 0,
                 'counters' => $preparing
                     ? []
@@ -366,7 +369,7 @@ final class CardTableViewAssembler
             $items = [];
             if (!$privateZone) {
                 foreach ($cards as $card) {
-                    $items[] = $this->maskCard($card, $mySeatId);
+                    $items[] = $this->maskCard($card, $mySeatId, $manifestZone?->hasPublicFace() ?? false);
                 }
             }
 
@@ -406,6 +409,7 @@ final class CardTableViewAssembler
             'visibility' => $visibility,
             'ownerOnly' => $manifestZone?->isOwnerOnly() ?? true,
             'active' => $manifestZone?->isActive() ?? false,
+            'publicFace' => $manifestZone?->hasPublicFace() ?? false,
             'position' => $zone->getPosition(),
         ];
     }
@@ -415,12 +419,16 @@ final class CardTableViewAssembler
      *
      * @param CardInstanceRecord $card Карта.
      * @param int|null $mySeatId Стул актора.
+     * @param bool $publicFace Карты зоны видны всем.
      *
      * @return array<string, mixed> Карта.
      */
-    private function maskCard(CardInstanceRecord $card, ?int $mySeatId): array
+    private function maskCard(CardInstanceRecord $card, ?int $mySeatId, bool $publicFace): array
     {
         $hidden = !$card->isFaceUp() && ($mySeatId === null || $card->getControllerSeatId() !== $mySeatId);
+        if ($publicFace) {
+            $hidden = false;
+        }
 
         return [
             'id' => $card->getId(),

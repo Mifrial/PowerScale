@@ -435,6 +435,161 @@ final class CardTableSyncMysqlTest extends CardTableHttpTestCase
     }
 
     /**
+     * Хот-сит SSE: строгий seatId, доступ только хосту, приватный кадр под активным стулом,
+     * закрытие потока при удалении активного стула и работа в архиве.
+     *
+     * @return void
+     */
+    public function testHotSeatSyncSeatIdPrivacyAndSeatRemovalClosure(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $setup = $this->createRunningHotSeatDkiTable($alice, 3);
+        $tableId = $setup['tableId'];
+        $seat1 = $setup['seats'][0];
+        $seat2 = $setup['seats'][1];
+        $seat3 = $setup['seats'][2];
+        $detail = $setup['detail'];
+        $delivery = $this->delivery();
+        $actorAlice = new RequestActor($alice, [], false);
+
+        $this->setActor(0);
+        $this->assertPreStreamError(['tableId' => (string) $tableId, 'seatId' => '1'], 'AUTH_REQUIRED');
+        $this->setCardsActor($alice);
+        foreach (['', '0', 'abc', ' 1', '01', '-1', ['1']] as $rawSeatId) {
+            $this->assertPreStreamError(
+                ['tableId' => (string) $tableId, 'seatId' => $rawSeatId],
+                'INVALID_PARAMS',
+            );
+        }
+        $this->setCardsActor($bob);
+        $this->assertPreStreamError(['tableId' => (string) $tableId, 'seatId' => (string) $seat1], 'CARD_NOT_FOUND');
+        $this->setCardsActor($alice);
+        $this->assertPreStreamError(['tableId' => (string) $tableId, 'seatId' => '99999'], 'CARD_NOT_FOUND');
+
+        $normal = $this->createRunningDkiTable($alice, $bob);
+        $this->setCardsActor($bob);
+        $this->assertPreStreamError(
+            ['tableId' => (string) $normal['tableId'], 'seatId' => (string) $normal['seat1']],
+            'CARD_TABLE_DENIED',
+        );
+        $chunks = '';
+        $this->runSync(['tableId' => (string) $normal['tableId'], 'seatId' => (string) $normal['seat2']], $chunks, 1);
+        self::assertStringContainsString('event: sync', $chunks);
+        $chunks = '';
+        $this->runSync(['tableId' => (string) $normal['tableId']], $chunks, 1);
+        self::assertStringContainsString('event: sync', $chunks);
+
+        $this->setCardsActor($alice);
+        $cursor = $delivery->open($actorAlice, $tableId, $seat2)['cursor'];
+        $version = $detail['table']['version'];
+        $seat2View = $this->dispatch('cardTable.get', ['id' => $tableId, 'seatId' => $seat2])['data'];
+        $zones2 = [];
+        foreach ($seat2View['zones'] as $zone) {
+            $zones2[($zone['seatId'] ?? '') . '|' . $zone['code']] = $zone;
+        }
+        self::assertTrue($zones2[$seat1 . '|hand']['hidden']);
+        self::assertSame([], $zones2[$seat1 . '|hand']['cards']);
+        $drawn = $this->dispatch('cardTable.drawTop', [
+            'id' => $tableId,
+            'deckZoneId' => $zones2[$seat2 . '|deck']['id'],
+            'handZoneId' => $zones2[$seat2 . '|hand']['id'],
+            'expectedVersion' => $version,
+            'seatId' => $seat2,
+        ]);
+        self::assertTrue($drawn['success'], json_encode($drawn, JSON_UNESCAPED_UNICODE) ?: '');
+        $newVersion = $drawn['data']['table']['version'];
+        $hand2 = null;
+        foreach ($drawn['data']['zones'] as $zone) {
+            if ($zone['id'] === $zones2[$seat2 . '|hand']['id']) {
+                $hand2 = $zone;
+            }
+        }
+        self::assertNotNull($hand2);
+        $newCardId = $hand2['cards'][count($hand2['cards']) - 1]['id'];
+
+        $frameOne = $delivery->tail($actorAlice, $tableId, $cursor, $seat1);
+        self::assertNotNull($frameOne);
+        $this->assertFrameKeys($frameOne, ['seat:' . $seat2], ['card:' . $newCardId]);
+        $frameTwo = $delivery->tail($actorAlice, $tableId, $cursor, $seat2);
+        self::assertNotNull($frameTwo);
+        $this->assertFrameKeys($frameTwo, ['card:' . $newCardId, 'seat:' . $seat2], []);
+        $frameDefault = $delivery->tail($actorAlice, $tableId, $cursor);
+        self::assertNotNull($frameDefault);
+        $this->assertFrameKeys($frameDefault, ['seat:' . $seat2], ['card:' . $newCardId]);
+
+        $chunks = '';
+        $this->runSync(
+            ['tableId' => (string) $tableId, 'lastCursor' => (string) $cursor, 'seatId' => (string) $seat1],
+            $chunks,
+            1,
+        );
+        self::assertStringNotContainsString('"type":"card","id":' . $newCardId, $chunks);
+        $chunks = '';
+        $this->runSync(
+            ['tableId' => (string) $tableId, 'lastCursor' => (string) $cursor, 'seatId' => (string) $seat2],
+            $chunks,
+            1,
+        );
+        self::assertStringContainsString('"type":"card","id":' . $newCardId, $chunks);
+
+        $this->setCardsActor($alice);
+        $preparing = $this->dispatch('cardTable.create', [
+            'ruleset' => 'dki',
+            'mode' => 'commander',
+            'name' => 'Хот-сит удаление',
+            'hotSeat' => true,
+            'seats' => [new JsonObject([]), new JsonObject([]), new JsonObject([])],
+        ]);
+        self::assertTrue($preparing['success'], json_encode($preparing, JSON_UNESCAPED_UNICODE) ?: '');
+        $prepId = $preparing['data']['table']['id'];
+        $prepSeats = array_map(static fn (array $seat): int => $seat['id'], $preparing['data']['seats']);
+        $prepCursor = $delivery->open($actorAlice, $prepId, $prepSeats[1])['cursor'];
+        $chunks = '';
+        $clock = $this->runSyncWithHook(
+            [
+                'tableId' => (string) $prepId,
+                'lastCursor' => (string) $prepCursor,
+                'seatId' => (string) $prepSeats[1],
+            ],
+            $chunks,
+            function () use ($prepId, $prepSeats, $alice): void {
+                $this->setCardsActor($alice);
+                $removed = $this->dispatch('cardTable.removeSeat', [
+                    'id' => $prepId,
+                    'seatId' => $prepSeats[1],
+                    'expectedVersion' => 1,
+                ]);
+                self::assertTrue($removed['success'], json_encode($removed, JSON_UNESCAPED_UNICODE) ?: '');
+            },
+        );
+        self::assertLessThanOrEqual(5, $clock->ticks);
+        self::assertStringNotContainsString('CARD_', $chunks);
+        $this->setCardsActor($alice);
+        $this->assertPreStreamError(
+            ['tableId' => (string) $prepId, 'seatId' => (string) $prepSeats[1]],
+            'CARD_NOT_FOUND',
+        );
+        $chunks = '';
+        $this->runSync(['tableId' => (string) $prepId, 'seatId' => (string) $prepSeats[0]], $chunks, 1);
+        self::assertStringContainsString('event: sync', $chunks);
+
+        $finished = $this->dispatch('cardTable.finish', [
+            'id' => $tableId,
+            'expectedVersion' => $newVersion,
+            'seatId' => $seat3,
+        ]);
+        self::assertTrue($finished['success'], json_encode($finished, JSON_UNESCAPED_UNICODE) ?: '');
+        $chunks = '';
+        $this->runSync(
+            ['tableId' => (string) $tableId, 'seatId' => (string) $seat3],
+            $chunks,
+            1,
+        );
+        self::assertStringContainsString('event: sync', $chunks);
+    }
+
+    /**
      * Создаёт стол с общей колодой для проверки приватности без контроллера.
      *
      * @param int $alice Хост.

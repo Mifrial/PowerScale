@@ -62,9 +62,10 @@ final class CardTableToolsHttpService
             $input->type,
             $input->count,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -85,9 +86,10 @@ final class CardTableToolsHttpService
             $input->type,
             $input->delta,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -107,9 +109,10 @@ final class CardTableToolsHttpService
             $this->optionalInt($input->targetId),
             $input->type,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -130,9 +133,10 @@ final class CardTableToolsHttpService
             $input->value,
             $input->until,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -151,9 +155,10 @@ final class CardTableToolsHttpService
             $input->cardId,
             $input->field,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -174,9 +179,10 @@ final class CardTableToolsHttpService
             $input->kind,
             $this->optionalInt($input->position),
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -189,9 +195,15 @@ final class CardTableToolsHttpService
     public function unlinkCard(UnlinkCardTableCardsInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->links->unlinkCard($actor, $input->id, $input->linkId, $input->expectedVersion);
+        $meta = $this->links->unlinkCard(
+            $actor,
+            $input->id,
+            $input->linkId,
+            $input->expectedVersion,
+            $input->seatId,
+        );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**

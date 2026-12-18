@@ -48,6 +48,7 @@ function detail(chatId: number | null, status: TableStatus = 'running'): CardTab
       hostId: 1,
       ruleset: 'dki',
       mode: 'commander',
+      hotSeat: false,
       name: 'Стол',
       status,
       version: 1,

@@ -7,4 +7,5 @@ export interface CardTableCounterAdjustRequest {
   type: string;
   delta: number;
   expectedVersion: number;
+  seatId?: number | null;
 }

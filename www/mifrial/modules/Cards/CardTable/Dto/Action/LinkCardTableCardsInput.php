@@ -21,6 +21,7 @@ final class LinkCardTableCardsInput implements IActionInput
      * @param string $kind Вид связи.
      * @param OptionalInt $position Позиция (необязательна).
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -31,6 +32,7 @@ final class LinkCardTableCardsInput implements IActionInput
         public readonly string $kind,
         public readonly OptionalInt $position,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

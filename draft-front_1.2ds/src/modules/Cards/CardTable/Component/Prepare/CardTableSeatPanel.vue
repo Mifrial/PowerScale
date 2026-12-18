@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 import { displayName } from '@/modules/Core/User/init';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardTableSeat } from '@/modules/Cards/CardTable/Dto/CardTableSeat';
@@ -7,6 +7,7 @@ import type { CardDeck } from '@/modules/Cards/CardDeck/Dto/CardDeck';
 import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
 import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
 import { useCardTableUserPicker } from '@/modules/Cards/CardTable/Composables/useCardTableUserPicker';
+import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
 
 const props = defineProps<{
   detail: CardTableDetail;
@@ -47,10 +48,32 @@ const availablePositions = computed(() => {
 
   return positions.map((position) => ({ title: `Позиция ${position}`, value: position }));
 });
-const ownSeat = computed(() => seats.value.find((seat) => seat.userId === props.currentUserId) ?? null);
+const ownSeat = computed(() => {
+  if (props.detail.mySeatId !== null) {
+    const byActive = seats.value.find((seat) => seat.id === props.detail.mySeatId);
+    if (byActive) return byActive;
+  }
+
+  return seats.value.find((seat) => seat.userId === props.currentUserId) ?? null;
+});
+const isHotSeat = computed(() => props.detail.table.hotSeat);
+const switching = inject(CARD_TABLE_SWITCHING_KEY, null);
+const isSwitching = computed(() => switching?.value === true);
+
+watch(isSwitching, (value) => {
+  if (!value) return;
+  reservationOpen.value = false;
+  addOpen.value = false;
+});
 
 function canJoin(seat: CardTableSeat): boolean {
   return cardTableViewService.canJoinSeat(props.detail, seat, props.currentUserId);
+}
+
+function canRemoveSeat(seat: CardTableSeat): boolean {
+  if (!isHost.value || !preparing.value || seat.position === 1 || seats.value.length <= 2) return false;
+
+  return props.detail.table.hotSeat || seat.userId === null;
 }
 
 function openReservation(seat: CardTableSeat): void {
@@ -73,7 +96,7 @@ function openAdd(): void {
 }
 
 function saveAdd(): void {
-  emit('addSeat', addPosition.value, addReservedUserId.value);
+  emit('addSeat', addPosition.value, props.detail.table.hotSeat ? null : addReservedUserId.value);
   addOpen.value = false;
 }
 </script>
@@ -92,9 +115,11 @@ function saveAdd(): void {
         <template #prepend>
           <v-avatar size="28" variant="tonal">{{ seat.position }}</v-avatar>
         </template>
-        <v-list-item-title>{{ cardTablePresentationService.getSeatUserLabel(seat) }}</v-list-item-title>
+        <v-list-item-title>{{ cardTablePresentationService.getSeatUserLabel(seat, isHotSeat) }}</v-list-item-title>
         <v-list-item-subtitle>
-          {{ seat.reservedUserId !== null ? `Резерв #${seat.reservedUserId}` : 'Без резерва' }}
+          <template v-if="!isHotSeat">
+            {{ seat.reservedUserId !== null ? `Резерв #${seat.reservedUserId}` : 'Без резерва' }}
+          </template>
           <template v-if="seat.deckId !== null">
             ·
             {{
@@ -108,24 +133,24 @@ function saveAdd(): void {
               Занять стул
             </v-btn>
             <v-btn
-              v-if="ownSeat && ownSeat.id === seat.id && !seat.isHost"
+              v-if="!isHotSeat && ownSeat && ownSeat.id === seat.id && !seat.isHost"
               size="small"
               variant="text"
               @click="emit('leave')"
             >
               Выйти
             </v-btn>
-            <template v-if="isHost && preparing && seat.position !== 1 && seat.userId === null">
+            <template v-if="!isHotSeat && isHost && preparing && seat.position !== 1 && seat.userId === null">
               <v-btn size="small" variant="text" @click="openReservation(seat)">Резерв</v-btn>
-              <v-btn
-                v-if="seats.length > 2"
-                icon="mdi-trash-can-outline"
-                size="small"
-                variant="text"
-                title="Удалить стул"
-                @click="emit('removeSeat', seat.id)"
-              />
             </template>
+            <v-btn
+              v-if="canRemoveSeat(seat)"
+              icon="mdi-trash-can-outline"
+              size="small"
+              variant="text"
+              title="Удалить стул"
+              @click="emit('removeSeat', seat.id)"
+            />
           </div>
         </template>
       </v-list-item>
@@ -158,6 +183,7 @@ function saveAdd(): void {
         <v-card-text class="d-flex flex-column ga-3">
           <v-select v-model="addPosition" :items="availablePositions" label="Позиция" />
           <v-select
+            v-if="!isHotSeat"
             v-model="addReservedUserId"
             :items="userItems"
             label="Резерв (необязательно)"

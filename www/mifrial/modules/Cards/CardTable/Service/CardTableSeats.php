@@ -15,10 +15,12 @@ use Mifrial\Cards\CardTable\Dto\CardTableCommandMeta;
 use Mifrial\Cards\CardTable\Dto\CardTableRecord;
 use Mifrial\Cards\CardTable\Dto\CardTableSeatRecord;
 use Mifrial\Cards\CardTable\Dto\TableSetupZoneInput;
+use Mifrial\Cards\CardTable\Enum\CounterTargetType;
 use Mifrial\Cards\CardTable\Enum\TableStatus;
 use Mifrial\Cards\CardTable\Exception\CardTableConflictException;
 use Mifrial\Cards\CardTable\Exception\CardTableDeniedException;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableSeats;
+use Mifrial\Cards\CardTable\Repository\CardCounterRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableDeliveryRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableSeatRepository;
@@ -43,6 +45,7 @@ final class CardTableSeats implements ICardTableSeats
      * @param ITransactionRunner $transactionRunner Транзакции.
      * @param CardTableCommandMetaFactory $metaFactory Фабрика метаданных.
      * @param CardTableDeliveryRepository $delivery Outbox-строки доставки.
+     * @param CardCounterRepository $counters Счётчики (очистка seat-целей при удалении стула).
      *
      * @return void
      */
@@ -55,6 +58,7 @@ final class CardTableSeats implements ICardTableSeats
         private readonly ITransactionRunner $transactionRunner,
         private readonly CardTableCommandMetaFactory $metaFactory,
         private readonly CardTableDeliveryRepository $delivery,
+        private readonly CardCounterRepository $counters,
     ) {
     }
 
@@ -131,6 +135,7 @@ final class CardTableSeats implements ICardTableSeats
             $this->validateRemoveSeat($table, $seats, $target);
             $this->rules->assertVersion($table, $expectedVersion);
             $position = $target->getPosition();
+            $this->counters->deleteByTarget($tableId, CounterTargetType::SEAT, [$seatId]);
             $this->seats->delete($seatId);
             $this->updateConditional($tableId, $expectedVersion);
             $this->delivery->add($tableId, $expectedVersion + 1, [
@@ -177,6 +182,14 @@ final class CardTableSeats implements ICardTableSeats
             [$table, $seats] = $this->lockTable($tableId);
             $this->assertMember($actor, $table, $seats);
             $this->assertHost($actor, $table);
+            if ($table->isHotSeat()) {
+                throw new CardInvalidException(
+                    'Hot-seat table does not support reservations',
+                    null,
+                    ['field' => 'seatId'],
+                );
+            }
+
             $this->rules->assertStatus($table, TableStatus::PREPARING);
             $target = $this->requireSeat($seats, $seatId);
             if ($target->getPosition() === 1 || $target->getUserId() !== null) {
@@ -242,7 +255,7 @@ final class CardTableSeats implements ICardTableSeats
         ): void {
             [$table, $seats] = $this->lockTable($tableId);
             $this->assertMember($actor, $table, $seats);
-            $target = $this->assertOwnSeat($actor, $seats, $seatId);
+            $target = $this->rules->assertControlledSeat($table, $seats, $actor, $seatId);
             $this->rules->assertStatus($table, TableStatus::PREPARING);
             $manifest = $this->setupRules->requireActiveTableManifest($table);
             if ($deckId !== null) {
@@ -301,7 +314,7 @@ final class CardTableSeats implements ICardTableSeats
         ): void {
             [$table, $seats] = $this->lockTable($tableId);
             $this->assertMember($actor, $table, $seats);
-            $target = $this->assertOwnSeat($actor, $seats, $seatId);
+            $target = $this->rules->assertControlledSeat($table, $seats, $actor, $seatId);
             $this->rules->assertStatus($table, TableStatus::PREPARING);
             $manifest = $this->setupRules->requireActiveTableManifest($table);
             $parsed = $this->parseZonesInput($zones);
@@ -398,6 +411,14 @@ final class CardTableSeats implements ICardTableSeats
             throw new CardInvalidException('Card table seat position is invalid', null, ['field' => 'seats']);
         }
 
+        if ($table->isHotSeat() && $reservedUserId !== null) {
+            throw new CardInvalidException(
+                'Hot-seat table does not support reservations',
+                null,
+                ['field' => 'reservedUserId'],
+            );
+        }
+
         if (
             $reservedUserId !== null
             && !$this->rules->isReservationUserUsable($reservedUserId, $table->getHostId(), $seats)
@@ -421,12 +442,16 @@ final class CardTableSeats implements ICardTableSeats
             throw new CardInvalidException('Host seat cannot be removed', null, ['field' => 'seatId']);
         }
 
-        if ($target->getUserId() !== null) {
-            throw new CardInvalidException('Occupied seat cannot be removed', null, ['field' => 'seatId']);
-        }
-
         if (count($seats) <= CardTableLimits::MIN_SEATS) {
             throw new CardInvalidException('Card table requires at least two seats', null, ['field' => 'seats']);
+        }
+
+        if ($table->isHotSeat()) {
+            return;
+        }
+
+        if ($target->getUserId() !== null) {
+            throw new CardInvalidException('Occupied seat cannot be removed', null, ['field' => 'seatId']);
         }
     }
 
@@ -515,25 +540,6 @@ final class CardTableSeats implements ICardTableSeats
         }
 
         return $rows;
-    }
-
-    /**
-     * Требует свой занятый стул.
-     *
-     * @param RequestActor $actor Актор.
-     * @param array<int, CardTableSeatRecord> $seats Стулья.
-     * @param int $seatId Стул.
-     *
-     * @return CardTableSeatRecord Свой стул.
-     */
-    private function assertOwnSeat(RequestActor $actor, array $seats, int $seatId): CardTableSeatRecord
-    {
-        $target = $this->requireSeat($seats, $seatId);
-        if ($target->getUserId() !== $actor->getUserId()) {
-            throw new CardTableDeniedException('Seat belongs to another user', null, ['field' => 'seatId']);
-        }
-
-        return $target;
     }
 
     /**

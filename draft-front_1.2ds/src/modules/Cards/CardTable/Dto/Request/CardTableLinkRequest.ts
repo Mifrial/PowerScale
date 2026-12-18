@@ -7,4 +7,5 @@ export interface CardTableLinkRequest {
   kind: CardLinkKind;
   position?: number | null;
   expectedVersion: number;
+  seatId?: number | null;
 }

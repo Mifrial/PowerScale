@@ -17,6 +17,7 @@ final class UpdateCardTableInput implements IActionInput
      * @param int $id Стол.
      * @param string $name Название.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class UpdateCardTableInput implements IActionInput
         public readonly int $id,
         public readonly string $name,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

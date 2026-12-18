@@ -23,6 +23,7 @@ interface ICardTableCounters
      * @param string $type Тип счётчика.
      * @param mixed $count Число.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -34,6 +35,7 @@ interface ICardTableCounters
         string $type,
         mixed $count,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -46,6 +48,7 @@ interface ICardTableCounters
      * @param string $type Тип счётчика.
      * @param mixed $delta Дельта.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -57,6 +60,7 @@ interface ICardTableCounters
         string $type,
         mixed $delta,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -68,6 +72,7 @@ interface ICardTableCounters
      * @param int|null $targetId Id цели.
      * @param string $type Тип счётчика.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -78,5 +83,6 @@ interface ICardTableCounters
         ?int $targetId,
         string $type,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 }

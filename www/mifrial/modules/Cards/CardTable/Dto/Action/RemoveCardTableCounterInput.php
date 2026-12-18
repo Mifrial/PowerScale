@@ -20,6 +20,7 @@ final class RemoveCardTableCounterInput implements IActionInput
      * @param OptionalInt $targetId Id цели (необязателен для table).
      * @param string $type Тип счётчика.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -29,6 +30,7 @@ final class RemoveCardTableCounterInput implements IActionInput
         public readonly OptionalInt $targetId,
         public readonly string $type,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

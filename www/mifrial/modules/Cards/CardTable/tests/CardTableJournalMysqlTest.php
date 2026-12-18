@@ -444,6 +444,40 @@ final class CardTableJournalMysqlTest extends CardTableHttpTestCase
     }
 
     /**
+     * Хот-сит: журнал команд от активного стула пишется хостом, чат только с хостом.
+     *
+     * @return void
+     */
+    public function testHotSeatJournalCommandsUseHostActor(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $this->readerId = $alice;
+        $setup = $this->createRunningHotSeatDkiTable($alice, 3);
+        $tableId = $setup['tableId'];
+        $seat2 = $setup['seats'][1];
+        $chatId = $setup['detail']['table']['chatId'];
+        self::assertIsInt($chatId);
+        $chats = $this->chats();
+        self::assertSame([$alice], $chats->getMemberIds($chatId));
+        self::assertNotContains($bob, $chats->getMemberIds($chatId));
+        $version = $setup['detail']['table']['version'];
+        $this->setCardsActor($alice);
+        $round = $this->ok('cardTable.setRound', [
+            'id' => $tableId,
+            'round' => 4,
+            'expectedVersion' => $version,
+            'seatId' => $seat2,
+        ]);
+        self::assertSame($seat2, $round['mySeatId']);
+        self::assertSame([$alice], $chats->getMemberIds($chatId));
+        $message = $this->lastMessage($chatId, $alice);
+        self::assertSame($alice, $message['userId']);
+        self::assertSame('Устанавливает раунд 4', $message['content']);
+        self::assertSame(['tableId' => $tableId], $message['attachments'][0]['payload']);
+    }
+
+    /**
      * Создаёт фишку и возвращает id/версию.
      *
      * @param int $tableId Стол.

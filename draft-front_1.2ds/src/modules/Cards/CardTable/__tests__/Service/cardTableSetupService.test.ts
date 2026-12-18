@@ -202,4 +202,56 @@ describe('CardTableSetupService', () => {
     const readiness = cardTableSetupService.isTableReady(detail, 1);
     expect(readiness.ready).toBe(true);
   });
+
+  describe('CardTableSetupService: hotSeat', () => {
+    it('buildSeatCreate без резервов и готовность всех стульев с деками/сетапом', async () => {
+      expect(cardTableSetupService.buildSeatCreate([null, null, null], true)).toEqual([{}, {}, {}]);
+      expect(cardTableSetupService.buildSeatCreate([null, 2], false)).toEqual([
+        { reservedUserId: null },
+        { reservedUserId: 2 },
+      ]);
+
+      const created = await mockCardTableApi.createTable({
+        ruleset: 'dki',
+        mode: 'commander',
+        name: 'Хот-сит',
+        hotSeat: true,
+        seats: [{}, {}, {}],
+      });
+      expect(created.seats.every((seat) => seat.userId === 1)).toBe(true);
+      expect(cardTableSetupService.isSeatReady(created, created.seats[1]!.id).ready).toBe(false);
+      expect(cardTableSetupService.isSeatReady(created, created.seats[1]!.id).reasons.join(' ')).not.toContain(
+        'не занят',
+      );
+      const initial = cardTableSetupService.isTableReady(created, 1);
+      expect(initial.ready).toBe(false);
+      for (const position of [1, 2, 3]) {
+        expect(initial.reasons.join(' ')).toContain(`Стул ${position}`);
+      }
+      expect(initial.reasons.join(' ')).toContain('не выбрана дека');
+      expect(initial.reasons.join(' ')).not.toContain('резервированные');
+
+      let version = created.table.version;
+      for (const seat of created.seats) {
+        const withDeck = await mockCardTableApi.setSeatDeck({
+          id: created.table.id,
+          seatId: seat.id,
+          deckId: 1,
+          expectedVersion: version,
+        });
+        version = withDeck.table.version;
+        const withSetup = await mockCardTableApi.setSeatSetup({
+          id: created.table.id,
+          seatId: seat.id,
+          zones: [{ zoneCode: 'hero', definitionIds: [1] }],
+          expectedVersion: version,
+        });
+        version = withSetup.table.version;
+      }
+      const detail = await mockCardTableApi.getTable(created.table.id);
+      const ready = cardTableSetupService.isTableReady(detail, 1);
+      expect(ready.ready).toBe(true);
+      expect(ready.reasons).toEqual([]);
+    });
+  });
 });

@@ -24,6 +24,8 @@ describe('ManifestMutationService', () => {
     expect(disabled.types[0]?.fields.find((field) => field.code === 'elite')?.active).toBe(false);
     expect(service.setModeActive(original, 'arena', false).modes[0]?.active).toBe(false);
     expect(service.setTypeActive(original, 'scout', false).types[1]?.active).toBe(false);
+    expect(service.updateType(original, 'fighter', 'Боец', true, 'mdi-sword').types[0]?.icon).toBe('mdi-sword');
+    expect(service.updateType(original, 'fighter', 'Боец', true, '').types[0]?.icon).toBeNull();
     expect(service.setZoneActive(original, 'arena', 'hand', false).modes[0]?.zones[0]?.active).toBe(false);
   });
 

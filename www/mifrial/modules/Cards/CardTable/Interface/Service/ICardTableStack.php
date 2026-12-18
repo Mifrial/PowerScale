@@ -20,6 +20,7 @@ interface ICardTableStack
      * @param int $cardId Карта.
      * @param int $stackZoneId Зона стека.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -29,6 +30,7 @@ interface ICardTableStack
         int $cardId,
         int $stackZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -39,6 +41,7 @@ interface ICardTableStack
      * @param int $stackZoneId Зона стека.
      * @param int $targetZoneId Целевая зона.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -48,6 +51,7 @@ interface ICardTableStack
         int $stackZoneId,
         int $targetZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -58,6 +62,7 @@ interface ICardTableStack
      * @param int $stackZoneId Зона стека.
      * @param int $graveyardZoneId Кладбище.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -67,5 +72,6 @@ interface ICardTableStack
         int $stackZoneId,
         int $graveyardZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 }

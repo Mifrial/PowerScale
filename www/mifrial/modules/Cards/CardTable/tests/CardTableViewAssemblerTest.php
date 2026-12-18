@@ -60,7 +60,7 @@ final class CardTableViewAssemblerTest extends TestCase
             array_keys($viewOne),
         );
         self::assertSame(
-            ['id', 'hostId', 'ruleset', 'mode', 'name', 'status', 'version', 'chatId', 'turnSeatId', 'round', 'phase', 'createdAt', 'updatedAt', 'counters'],
+            ['id', 'hostId', 'ruleset', 'mode', 'hotSeat', 'name', 'status', 'version', 'chatId', 'turnSeatId', 'round', 'phase', 'createdAt', 'updatedAt', 'counters'],
             array_keys($viewOne['table']),
         );
         self::assertSame('host', $viewOne['access']);
@@ -73,7 +73,7 @@ final class CardTableViewAssemblerTest extends TestCase
             array_keys($viewOne['seats'][0]),
         );
         self::assertSame(
-            ['id', 'seatId', 'code', 'title', 'scope', 'kind', 'visibility', 'ownerOnly', 'active', 'position', 'count', 'hidden', 'counters', 'cards'],
+            ['id', 'seatId', 'code', 'title', 'scope', 'kind', 'visibility', 'ownerOnly', 'active', 'publicFace', 'position', 'count', 'hidden', 'counters', 'cards'],
             array_keys($viewOne['zones'][0]),
         );
         $zoneByKey = [];
@@ -105,6 +105,14 @@ final class CardTableViewAssemblerTest extends TestCase
         // Публичная открытая карта чужого стула видна и запрошена, скрытая рубашка — нет.
         self::assertFalse($zoneByKey['2|graveyard']['cards'][0]['hidden']);
         self::assertSame(1, $zoneByKey['2|graveyard']['cards'][0]['definitionId']);
+        // Кладбище помечено publicFace: лежащая лицом вниз карта всё равно видна всем.
+        $graveCards = [];
+        foreach ($zoneByKey['2|graveyard']['cards'] as $card) {
+            $graveCards[$card['id']] = $card;
+        }
+        self::assertFalse($graveCards[8]['faceUp']);
+        self::assertFalse($graveCards[8]['hidden']);
+        self::assertSame(1, $graveCards[8]['definitionId']);
         self::assertSame(1, count($requested));
         $ids = $requested[0];
         sort($ids);
@@ -345,6 +353,247 @@ final class CardTableViewAssemblerTest extends TestCase
     }
 
     /**
+     * Хот-сит: проекция стульев хостом, активный стул задаёт mySeatId и приватность рук.
+     *
+     * @return void
+     */
+    public function testHotSeatProjectionSeatOwnershipAndPrivacySwitch(): void
+    {
+        $manifest = $this->manifestRecord(DkiManifest::data());
+        $requested = [];
+        $views = $this->createMock(ICardDefinitionViews::class);
+        $views->method('findViews')->willReturnCallback(function (array $ids) use (&$requested): array {
+            $requested[] = $ids;
+            $result = [];
+            foreach ($ids as $id) {
+                $result[$id] = ['id' => $id, 'name' => 'Def ' . $id];
+            }
+
+            return $result;
+        });
+        $assembler = new CardTableViewAssembler($views, $this->rules($manifest));
+        $zones = $this->hotSeatZones();
+        $instances = $this->hotSeatInstances();
+
+        $seatOne = $assembler->assemble(
+            $this->hotSeatSnapshot($manifest, 'running', 1, $zones, $instances),
+            new RequestActor(1, [], false),
+        );
+        self::assertTrue($seatOne['table']['hotSeat']);
+        self::assertSame(1, $seatOne['mySeatId']);
+        self::assertSame('host', $seatOne['access']);
+        foreach ($seatOne['seats'] as $index => $seat) {
+            self::assertSame(1, $seat['userId']);
+            self::assertNull($seat['reservedUserId']);
+            self::assertSame($index === 0, $seat['isHost']);
+        }
+        $zonesOne = [];
+        foreach ($seatOne['zones'] as $zone) {
+            $zonesOne[($zone['seatId'] ?? 'table') . '|' . $zone['code']] = $zone;
+        }
+        self::assertFalse($zonesOne['1|hand']['hidden']);
+        self::assertSame(1, $zonesOne['1|hand']['cards'][0]['definitionId']);
+        self::assertTrue($zonesOne['2|hand']['hidden']);
+        self::assertSame([], $zonesOne['2|hand']['cards']);
+        self::assertSame(1, $zonesOne['2|hand']['count']);
+        self::assertStringNotContainsString('Def 2', json_encode($seatOne) ?: '');
+        $requestedOne = $requested[0] ?? [];
+        sort($requestedOne);
+        self::assertSame([1, 5], $requestedOne);
+
+        $seatTwo = $assembler->assemble(
+            $this->hotSeatSnapshot($manifest, 'running', 2, $zones, $instances),
+            new RequestActor(1, [], false),
+        );
+        self::assertSame(2, $seatTwo['mySeatId']);
+        self::assertSame(1, $seatTwo['table']['hostId']);
+        $zonesTwo = [];
+        foreach ($seatTwo['zones'] as $zone) {
+            $zonesTwo[($zone['seatId'] ?? 'table') . '|' . $zone['code']] = $zone;
+        }
+        self::assertTrue($zonesTwo['1|hand']['hidden']);
+        self::assertSame([], $zonesTwo['1|hand']['cards']);
+        self::assertFalse($zonesTwo['2|hand']['hidden']);
+        self::assertSame(2, $zonesTwo['2|hand']['cards'][0]['definitionId']);
+        self::assertSame(['id' => 2, 'name' => 'Def 2'], $zonesTwo['2|hand']['cards'][0]['definition']);
+        $requestedTwo = $requested[1] ?? [];
+        sort($requestedTwo);
+        self::assertSame([2, 5], $requestedTwo);
+    }
+
+    /**
+     * Хот-сит подготовка: приватные выборы setup видны только активному стулу.
+     *
+     * @return void
+     */
+    public function testHotSeatPreparingSetupPrivacyByActiveSeat(): void
+    {
+        $data = DkiManifest::data();
+        foreach ($data['modes'][0]['zones'] as &$zone) {
+            if (($zone['code'] ?? null) === 'hero') {
+                $zone['visibility'] = 'private';
+            }
+        }
+        unset($zone);
+        $manifest = $this->manifestRecord($data);
+        $views = $this->createMock(ICardDefinitionViews::class);
+        $views->expects(self::never())->method('findViews');
+        $assembler = new CardTableViewAssembler($views, $this->rules($manifest));
+        $choices = [
+            $this->choice(1, 1, 'hero', 1),
+            $this->choice(2, 2, 'hero', 2),
+            $this->choice(3, 3, 'hero', 5),
+        ];
+        $seatOne = $assembler->assemble(
+            $this->hotSeatSnapshot($manifest, 'preparing', 1, [], $choices),
+            new RequestActor(1, [], false),
+        );
+        self::assertSame([1], $seatOne['setup']['seats'][0]['zones'][0]['definitionIds']);
+        self::assertSame([], $seatOne['setup']['seats'][1]['zones']);
+        self::assertSame([], $seatOne['setup']['seats'][2]['zones']);
+
+        $seatTwo = $assembler->assemble(
+            $this->hotSeatSnapshot($manifest, 'preparing', 2, [], $choices),
+            new RequestActor(1, [], false),
+        );
+        self::assertSame([], $seatTwo['setup']['seats'][0]['zones']);
+        self::assertSame([2], $seatTwo['setup']['seats'][1]['zones'][0]['definitionIds']);
+        self::assertSame([], $seatTwo['setup']['seats'][2]['zones']);
+    }
+
+    /**
+     * Снимок хот-сит-стола на 3 стула с выбранным активным стулом.
+     *
+     * @param RuleSetRecord $manifest Манифест.
+     * @param string $status Статус.
+     * @param int $activeSeatId Активный стул.
+     * @param array<int, CardZoneRecord> $zones Зоны.
+     * @param array<int, CardInstanceRecord>|array<int, TableSetupChoiceRecord> $rows Экземпляры/выборы.
+     *
+     * @return CardTableSnapshot Снимок.
+     */
+    private function hotSeatSnapshot(
+        RuleSetRecord $manifest,
+        string $status,
+        int $activeSeatId,
+        array $zones,
+        array $rows,
+    ): CardTableSnapshot {
+        $table = CardTableRecord::fromNormalized([
+            'id' => 1,
+            'host_id' => 1,
+            'ruleset' => 'dki',
+            'mode' => 'commander',
+            'name' => 'Хот-сит',
+            'status' => $status,
+            'chat_id' => null,
+            'version' => 1,
+            'turn_seat_id' => 1,
+            'round' => 0,
+            'phase' => '',
+            'hot_seat' => true,
+            'created_at' => DateTime::fromUnix(1),
+            'updated_at' => DateTime::fromUnix(2),
+        ]);
+        $seats = [
+            CardTableSeatRecord::fromNormalized([
+                'id' => 1, 'table_id' => 1, 'user_id' => 1, 'reserved_user_id' => null,
+                'position' => 1, 'deck_id' => 1,
+            ]),
+            CardTableSeatRecord::fromNormalized([
+                'id' => 2, 'table_id' => 1, 'user_id' => null, 'reserved_user_id' => null,
+                'position' => 2, 'deck_id' => 1,
+            ]),
+            CardTableSeatRecord::fromNormalized([
+                'id' => 3, 'table_id' => 1, 'user_id' => null, 'reserved_user_id' => null,
+                'position' => 3, 'deck_id' => 1,
+            ]),
+        ];
+        $choices = [];
+        $instances = [];
+        foreach ($rows as $row) {
+            if ($row instanceof TableSetupChoiceRecord) {
+                $choices[] = $row;
+            } else {
+                $instances[] = $row;
+            }
+        }
+
+        return new CardTableSnapshot(
+            $table,
+            $seats,
+            $choices,
+            $zones,
+            $instances,
+            $manifest,
+            'host',
+            [],
+            [],
+            [],
+            $activeSeatId,
+        );
+    }
+
+    /**
+     * Зоны хот-сит-стола: две руки, приватная зона стула 2 и общий стек.
+     *
+     * @return array<int, CardZoneRecord> Зоны.
+     */
+    private function hotSeatZones(): array
+    {
+        $rows = [
+            [10, 1, 'hand'],
+            [11, 2, 'hand'],
+            [12, null, 'stack'],
+            [13, 2, 'talents'],
+        ];
+        $zones = [];
+        foreach ($rows as [$id, $seatId, $code]) {
+            $zones[] = CardZoneRecord::fromNormalized([
+                'id' => $id,
+                'table_id' => 1,
+                'seat_id' => $seatId,
+                'scope_key' => $seatId === null ? 'table' : 'seat:' . $seatId,
+                'code' => $code,
+                'position' => 0,
+            ]);
+        }
+
+        return $zones;
+    }
+
+    /**
+     * Экземпляры хот-сит-стола: рубашки в руках 1 и 2, открытая карта стека.
+     *
+     * @return array<int, CardInstanceRecord> Экземпляры.
+     */
+    private function hotSeatInstances(): array
+    {
+        $rows = [
+            [1, 10, 1, 1, false, 1],
+            [2, 11, 2, 2, false, 2],
+            [5, 12, null, null, true, 5],
+        ];
+        $instances = [];
+        foreach ($rows as [$id, $zoneId, $controller, $owner, $faceUp, $definitionId]) {
+            $instances[] = CardInstanceRecord::fromNormalized([
+                'id' => $id,
+                'zone_id' => $zoneId,
+                'definition_id' => $definitionId,
+                'source_instance_id' => null,
+                'owner_seat_id' => $owner,
+                'controller_seat_id' => $controller,
+                'face_up' => $faceUp,
+                'rotated' => false,
+                'is_token' => false,
+                'position' => $id,
+            ]);
+        }
+
+        return $instances;
+    }
+
+    /**
      * Запись счётчика.
      *
      * @param int $id Id.
@@ -467,6 +716,7 @@ final class CardTableViewAssemblerTest extends TestCase
             'turn_seat_id' => 1,
             'round' => 0,
             'phase' => '',
+            'hot_seat' => false,
             'created_at' => DateTime::fromUnix(1),
             'updated_at' => DateTime::fromUnix(2),
         ]);
@@ -488,6 +738,13 @@ final class CardTableViewAssemblerTest extends TestCase
             }
         }
 
+        $activeSeatId = null;
+        if ($access === 'host') {
+            $activeSeatId = 1;
+        } elseif ($access === 'seat') {
+            $activeSeatId = 2;
+        }
+
         return new CardTableSnapshot(
             $table,
             $seats,
@@ -499,6 +756,7 @@ final class CardTableViewAssemblerTest extends TestCase
             $counters,
             $overrides,
             $links,
+            $activeSeatId,
         );
     }
 
@@ -546,6 +804,7 @@ final class CardTableViewAssemblerTest extends TestCase
             [5, 12, null, null, true, 5],
             [6, 13, 2, 2, true, 1],
             [7, 14, 1, 1, true, 2],
+            [8, 13, 2, 2, false, 1],
         ];
         $instances = [];
         foreach ($rows as [$id, $zoneId, $controller, $owner, $faceUp, $definitionId]) {

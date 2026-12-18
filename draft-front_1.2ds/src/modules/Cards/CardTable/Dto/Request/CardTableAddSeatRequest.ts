@@ -3,4 +3,5 @@ export interface CardTableAddSeatRequest {
   position: number;
   expectedVersion: number;
   reservedUserId?: number | null;
+  seatId?: number | null;
 }

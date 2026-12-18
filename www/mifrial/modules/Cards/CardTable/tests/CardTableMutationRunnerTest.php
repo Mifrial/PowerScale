@@ -197,6 +197,158 @@ final class CardTableMutationRunnerTest extends TestCase
     }
 
     /**
+     * seatId резолвится до callback: чужой/несуществующий в normal отвергается до CAS,
+     * в hotSeat активный стул определяет callback и права.
+     *
+     * @return void
+     */
+    public function testSeatIdResolutionNormalAndHotSeat(): void
+    {
+        $state = $this->state('running', 1);
+        $runner = $this->runner($state);
+        $actorTwo = new RequestActor(2, [], false);
+        $meta = $runner->run(
+            $actorTwo,
+            'cardTable.test',
+            1,
+            1,
+            CardTableMutationPolicy::runningSeated(),
+            static function ($table, $seat, $seats, $expected): array {
+                self::assertSame(2, $seat?->getId());
+                self::assertCount(2, $seats);
+                self::assertSame(1, $expected);
+
+                return [
+                    'metaDraft' => ['visibility' => 'public', 'affectedCount' => 1, 'card' => null],
+                    'tableValues' => [],
+                    'keys' => [['type' => 'table', 'id' => 1]],
+                ];
+            },
+            2,
+        );
+        self::assertSame(2, $meta->getVersion());
+
+        $calls = 0;
+        $work = static function () use (&$calls): array {
+            $calls++;
+
+            return [
+                'metaDraft' => ['visibility' => 'public', 'affectedCount' => 1, 'card' => null],
+                'tableValues' => ['round' => 99],
+                'keys' => [['type' => 'table', 'id' => 1]],
+            ];
+        };
+        $beforeUpdates = $state['conditional']->updates;
+        $versionBefore = $state['records']->getById(1)['version'] ?? null;
+        try {
+            $runner->run(
+                $actorTwo,
+                'cardTable.test',
+                1,
+                1,
+                CardTableMutationPolicy::runningSeated(),
+                $work,
+                1,
+            );
+            self::fail('CARD_TABLE_DENIED expected');
+        } catch (CardTableDeniedException $exception) {
+            self::assertSame('seatId', $exception->getErrorDetails()['field'] ?? null);
+        }
+        self::assertSame(0, $calls);
+        self::assertSame($beforeUpdates, $state['conditional']->updates);
+        self::assertSame($versionBefore, $state['records']->getById(1)['version'] ?? null);
+        $this->assertNotFound(fn () => $runner->run(
+            $actorTwo,
+            'cardTable.test',
+            1,
+            1,
+            CardTableMutationPolicy::runningSeated(),
+            $work,
+            999,
+        ));
+
+        // Ошибка резолвера важнее конфликта версии.
+        try {
+            $runner->run(
+                $actorTwo,
+                'cardTable.test',
+                1,
+                999,
+                CardTableMutationPolicy::runningSeated(),
+                $work,
+                1,
+            );
+            self::fail('CARD_TABLE_DENIED expected');
+        } catch (CardTableDeniedException) {
+            self::assertSame(0, $calls);
+        }
+
+        $hotState = $this->state('running', 1, true, true);
+        $hotRunner = $this->runner($hotState);
+        $actorOne = new RequestActor(1, [], false);
+        $hotState['seats']->update(2, ['user_id' => null]);
+        $hotRunner->run(
+            $actorOne,
+            'cardTable.test',
+            1,
+            1,
+            CardTableMutationPolicy::runningSeated(),
+            static function ($table, $seat, $seats, $expected): array {
+                self::assertTrue($table->isHotSeat());
+                self::assertSame(1, $seat?->getId());
+                self::assertSame(1, $seats[0]->getUserId());
+                self::assertNull($seats[1]->getUserId());
+
+                return [
+                    'metaDraft' => ['visibility' => 'public', 'affectedCount' => 1, 'card' => null],
+                    'tableValues' => [],
+                    'keys' => [['type' => 'table', 'id' => 1]],
+                ];
+            },
+        );
+        $hotRunner->run(
+            $actorOne,
+            'cardTable.test',
+            1,
+            2,
+            CardTableMutationPolicy::runningSeated(),
+            static function ($table, $seat, $seats, $expected): array {
+                self::assertSame(2, $seat?->getId());
+                self::assertSame(1, $table->getHostId());
+                self::assertCount(2, $seats);
+
+                return [
+                    'metaDraft' => ['visibility' => 'public', 'affectedCount' => 1, 'card' => null],
+                    'tableValues' => [],
+                    'keys' => [['type' => 'table', 'id' => 1]],
+                ];
+            },
+            2,
+        );
+        $hostOnly = new CardTableMutationPolicy(TableStatus::RUNNING, 'required', ['host'], true);
+        $hotRunner->run($actorOne, 'cardTable.test', 1, 3, $hostOnly, $work, 1);
+        self::assertSame(1, $calls);
+        $this->assertNotFound(fn () => $hotRunner->run(
+            new RequestActor(2, [], false),
+            'cardTable.test',
+            1,
+            4,
+            CardTableMutationPolicy::runningSeated(),
+            $work,
+            2,
+        ));
+        $this->assertNotFound(fn () => $hotRunner->run(
+            $actorOne,
+            'cardTable.test',
+            1,
+            4,
+            CardTableMutationPolicy::runningSeated(),
+            $work,
+            999,
+        ));
+    }
+
+    /**
      * CAS-конфликт и ошибка callback не оставляют записи и версию прежней.
      *
      * @return void
@@ -512,10 +664,11 @@ final class CardTableMutationRunnerTest extends TestCase
      * @param string $status Статус.
      * @param int $version Версия.
      * @param bool $hostIsActor1 Хост ли актор 1.
+     * @param bool $hotSeat Хот-сит режим.
      *
      * @return array{records: InMemoryOpenedRecords, seats: InMemoryOpenedRecords, conditional: object}
      */
-    private function state(string $status, int $version, bool $hostIsActor1 = true): array
+    private function state(string $status, int $version, bool $hostIsActor1 = true, bool $hotSeat = false): array
     {
         $records = new InMemoryOpenedRecords([[
             'id' => 1,
@@ -529,6 +682,7 @@ final class CardTableMutationRunnerTest extends TestCase
             'turn_seat_id' => 2,
             'round' => 0,
             'phase' => '',
+            'hot_seat' => $hotSeat,
             'created_at' => DateTime::fromUnix(1),
             'updated_at' => DateTime::fromUnix(1),
         ]]);

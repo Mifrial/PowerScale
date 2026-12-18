@@ -17,6 +17,7 @@ final class UnlinkCardTableCardsInput implements IActionInput
      * @param int $id Стол.
      * @param int $linkId Связь.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class UnlinkCardTableCardsInput implements IActionInput
         public readonly int $id,
         public readonly int $linkId,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

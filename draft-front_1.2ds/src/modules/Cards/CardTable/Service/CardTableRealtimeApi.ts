@@ -18,6 +18,7 @@ const KEY_TYPES: CardTableSyncKey['type'][] = ['table', 'seat', 'zone', 'card'];
 export class CardTableRealtimeApi implements ICardTableRealtimePort {
   private lastCursor: number | null = null;
   private lastTableId: number | null = null;
+  private lastSeatId: number | null = null;
   private tableId: number | null = null;
   private handle: SseHandle | null = null;
   private readonly listenersByTable = new Map<number, Set<(frame: CardTableSyncFrame) => void>>();
@@ -33,6 +34,7 @@ export class CardTableRealtimeApi implements ICardTableRealtimePort {
 
   subscribe(
     tableId: number,
+    seatId: number | null,
     listener: (frame: CardTableSyncFrame) => void,
     onError?: (error: ActionFailure) => void,
     onOpen?: () => void,
@@ -51,6 +53,7 @@ export class CardTableRealtimeApi implements ICardTableRealtimePort {
       this.openListenersByTable.set(tableId, opened);
     }
 
+    const activeSeatChanged = this.tableId === tableId && this.lastSeatId !== seatId;
     if (this.tableId !== null && this.tableId !== tableId) {
       const oldTableId = this.tableId;
       this.stopConnection();
@@ -62,9 +65,23 @@ export class CardTableRealtimeApi implements ICardTableRealtimePort {
     if (this.lastTableId !== tableId) {
       this.lastCursor = null;
       this.lastTableId = tableId;
+      this.lastSeatId = seatId;
+    } else if (this.lastSeatId !== seatId) {
+      this.lastCursor = null;
+      this.lastSeatId = seatId;
     }
     this.tableId = tableId;
-    if (!this.closed) return () => this.unsubscribe(tableId, listener, onError, onOpen);
+    if (!this.closed) {
+      if (activeSeatChanged) {
+        this.terminal = false;
+        this.backoffMs = RECONNECT_MIN_MS;
+        this.clearReconnect();
+        this.closeHandle();
+        this.startConnection();
+      }
+
+      return () => this.unsubscribe(tableId, listener, onError, onOpen);
+    }
 
     this.closed = false;
     this.terminal = false;
@@ -144,7 +161,9 @@ export class CardTableRealtimeApi implements ICardTableRealtimePort {
   private open(generation: number): void {
     const tableId = this.tableId;
     if (tableId === null) return;
+    const seatId = this.lastSeatId;
     const query: Record<string, string | number | undefined> = { tableId };
+    if (seatId !== null) query.seatId = seatId;
     if (this.lastCursor !== null) query.lastCursor = this.lastCursor;
     this.handle = this.engine.openSse('/cards/sync', query, {
       onOpen: () => {

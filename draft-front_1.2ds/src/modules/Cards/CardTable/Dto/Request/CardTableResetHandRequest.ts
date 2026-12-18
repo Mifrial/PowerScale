@@ -3,4 +3,5 @@ export interface CardTableResetHandRequest {
   handZoneId: number;
   graveyardZoneId: number;
   expectedVersion: number;
+  seatId?: number | null;
 }

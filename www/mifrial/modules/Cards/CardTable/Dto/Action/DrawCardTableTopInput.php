@@ -18,6 +18,7 @@ final class DrawCardTableTopInput implements IActionInput
      * @param int $deckZoneId Колода.
      * @param int $handZoneId Рука.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class DrawCardTableTopInput implements IActionInput
         public readonly int $deckZoneId,
         public readonly int $handZoneId,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

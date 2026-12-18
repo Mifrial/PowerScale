@@ -4,4 +4,6 @@ export interface CardTableMoveCardRequest {
   targetZoneId: number;
   targetPosition: number;
   expectedVersion: number;
+  seatId?: number | null;
+  faceUp?: boolean;
 }

@@ -2,8 +2,10 @@ import { ActionFailure } from '@/modules/Core/Engine/Service/ActionFailure';
 import type { ICardTableRealtimePort } from '@/modules/Cards/CardTable/Interface/ICardTableRealtimePort';
 import type { CardTableSyncFrame } from '@/modules/Cards/CardTable/Dto/Sync/CardTableSyncFrame';
 import { cardTableStore } from '@/modules/Cards/CardTable/Mock/cardTableStore';
+import { mockCardTableBase } from '@/modules/Cards/CardTable/Mock/mockCardTableBase';
 
 const DEFAULT_POLL_INTERVAL_MS = 250;
+const MEMBER_RELATIONS = ['host', 'seat', 'reserved'];
 
 /**
  * In-memory транспорт SSE-контракта: опрос версии стола и курсор = версия.
@@ -14,6 +16,7 @@ export class MockCardTableRealtimePort implements ICardTableRealtimePort {
   private readonly openListenersByTable = new Map<number, Set<() => void>>();
   private tableId: number | null = null;
   private lastTableId: number | null = null;
+  private lastSeatId: number | null = null;
   private lastCursor: number | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
@@ -21,6 +24,7 @@ export class MockCardTableRealtimePort implements ICardTableRealtimePort {
 
   subscribe(
     tableId: number,
+    seatId: number | null,
     listener: (frame: CardTableSyncFrame) => void,
     onError?: (error: ActionFailure) => void,
     onOpen?: () => void,
@@ -39,6 +43,7 @@ export class MockCardTableRealtimePort implements ICardTableRealtimePort {
       this.openListenersByTable.set(tableId, opened);
     }
 
+    const activeSeatChanged = this.tableId === tableId && this.lastSeatId !== seatId;
     if (this.tableId !== null && this.tableId !== tableId) {
       const oldTableId = this.tableId;
       this.stopTimer();
@@ -49,11 +54,20 @@ export class MockCardTableRealtimePort implements ICardTableRealtimePort {
     if (this.lastTableId !== tableId) {
       this.lastCursor = null;
       this.lastTableId = tableId;
+      this.lastSeatId = seatId;
+    } else if (this.lastSeatId !== seatId) {
+      this.lastCursor = null;
+      this.lastSeatId = seatId;
     }
     this.tableId = tableId;
-    if (this.timer === null) this.startSession();
+    if (activeSeatChanged) {
+      this.stopTimer();
+      this.startSession(true);
+    } else if (this.timer === null) {
+      this.startSession(false);
+    }
 
-    return () => this.unsubscribe(tableId, listener, onError, onOpen);
+    return () => this.unsubscribe(tableId, seatId, listener, onError, onOpen);
   }
 
   retryNow(): void {
@@ -76,11 +90,13 @@ export class MockCardTableRealtimePort implements ICardTableRealtimePort {
     this.openListenersByTable.clear();
     this.tableId = null;
     this.lastTableId = null;
+    this.lastSeatId = null;
     this.lastCursor = null;
   }
 
   private unsubscribe(
     tableId: number,
+    seatId: number | null,
     listener: (frame: CardTableSyncFrame) => void,
     onError?: (error: ActionFailure) => void,
     onOpen?: () => void,
@@ -101,29 +117,29 @@ export class MockCardTableRealtimePort implements ICardTableRealtimePort {
     if (this.tableId === tableId && (listeners === undefined || listeners.size === 0)) {
       this.stopTimer();
       this.tableId = null;
+      this.lastSeatId = seatId;
       this.listenersByTable.clear();
       this.errorsByTable.clear();
       this.openListenersByTable.clear();
     }
   }
 
-  private startSession(): void {
+  private startSession(forceHello: boolean): void {
     if (this.tableId === null) return;
-    this.resume(false);
+    this.resume(forceHello);
   }
 
   private resume(forceHello: boolean): void {
     const tableId = this.tableId;
     if (tableId === null) return;
+    if (!this.validateAccess(tableId, this.lastSeatId)) return;
     if (forceHello || this.lastCursor === null) {
       this.emitHello(tableId);
     } else {
       this.checkTable(tableId);
     }
-    if (this.tableExists(tableId)) {
-      this.notifyOpen(tableId);
-      this.startTimer();
-    }
+    this.notifyOpen(tableId);
+    this.startTimer();
   }
 
   private startTimer(): void {
@@ -142,7 +158,30 @@ export class MockCardTableRealtimePort implements ICardTableRealtimePort {
     this.checkTable(this.tableId);
   }
 
+  private validateAccess(tableId: number, seatId: number | null): boolean {
+    try {
+      const table = cardTableStore.getTables().find((entry) => entry.id === tableId);
+      if (table === undefined) throw new ActionFailure('CARD_NOT_FOUND', 'Стол недоступен');
+      const seats = cardTableStore.getSeats().filter((seat) => seat.tableId === tableId);
+      const relation = mockCardTableBase.getRelation(table, seats, mockCardTableBase.MOCK_USER_ID);
+      if (relation === 'none') throw new ActionFailure('CARD_NOT_FOUND', 'Стол недоступен');
+      if (!MEMBER_RELATIONS.includes(relation)) {
+        throw new ActionFailure('CARD_TABLE_DENIED', 'Доступ к столу запрещён');
+      }
+      mockCardTableBase.resolveActiveSeat(table, seats, seatId);
+
+      return true;
+    } catch (error) {
+      const failure = error instanceof ActionFailure ? error : new ActionFailure('CARD_NOT_FOUND', 'Стол недоступен');
+      this.stopTimer();
+      this.notifyError(tableId, failure);
+
+      return false;
+    }
+  }
+
   private checkTable(tableId: number): void {
+    if (!this.validateAccess(tableId, this.lastSeatId)) return;
     const table = cardTableStore.getTables().find((entry) => entry.id === tableId);
     if (table === undefined) {
       this.stopTimer();
@@ -174,10 +213,6 @@ export class MockCardTableRealtimePort implements ICardTableRealtimePort {
     }
     this.lastCursor = table.version;
     this.notifyFrame(tableId, { cursor: table.version, version: table.version, keys: [] });
-  }
-
-  private tableExists(tableId: number): boolean {
-    return cardTableStore.getTables().some((entry) => entry.id === tableId);
   }
 
   private notifyOpen(tableId: number): void {

@@ -253,10 +253,17 @@ export class ManifestMutationService {
    * @param title Название.
    * @param active Флаг.
    */
-  updateType(manifest: RuleSetManifest, typeCode: string, title: string, active: boolean): RuleSetManifest {
+  updateType(
+    manifest: RuleSetManifest,
+    typeCode: string,
+    title: string,
+    active: boolean,
+    icon?: string | null,
+  ): RuleSetManifest {
     return this.updateTypeBy(manifest, typeCode, (type) => {
       type.title = title;
       type.active = active;
+      if (icon !== undefined) type.icon = icon === '' ? null : icon;
     });
   }
 

@@ -20,6 +20,7 @@ final class CreateCardTableTokenInput implements IActionInput
      * @param ?int $definitionId Определение.
      * @param ?int $sourceInstanceId Исходный экземпляр.
      * @param mixed $overrides Сырой список оверрайдов.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -30,6 +31,7 @@ final class CreateCardTableTokenInput implements IActionInput
         public readonly ?int $definitionId = null,
         public readonly ?int $sourceInstanceId = null,
         public readonly mixed $overrides = [],
+        public readonly ?int $seatId = null,
     ) {
     }
 }

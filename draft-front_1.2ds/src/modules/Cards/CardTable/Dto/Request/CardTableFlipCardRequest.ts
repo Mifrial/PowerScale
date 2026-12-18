@@ -3,4 +3,5 @@ export interface CardTableFlipCardRequest {
   cardId: number;
   faceUp: boolean;
   expectedVersion: number;
+  seatId?: number | null;
 }

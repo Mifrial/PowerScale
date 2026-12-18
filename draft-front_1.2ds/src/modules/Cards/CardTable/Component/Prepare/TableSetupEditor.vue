@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 import { ActionFailure } from '@/modules/Core/Engine/Service/ActionFailure';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
@@ -7,6 +7,8 @@ import type { TableSetupZoneChoice } from '@/modules/Cards/CardTable/Dto/TableSe
 import { getCardSetsApi } from '@/modules/Cards/CardSet/init';
 import { getCardTableApi } from '@/modules/Cards/CardTable/init';
 import { cardTableSetupService } from '@/modules/Cards/CardTable/Service/Instance/cardTableSetupService';
+import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
+import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
 import CardTableCardPickerDialog from '@/modules/Cards/CardTable/Component/Prepare/CardTableCardPickerDialog.vue';
 
 const props = defineProps<{
@@ -25,6 +27,12 @@ const pickerOpen = ref(false);
 const pickerZoneCode = ref('');
 const saving = ref(false);
 const error = ref<string | null>(null);
+const switching = inject(CARD_TABLE_SWITCHING_KEY, null);
+const isSwitching = computed(() => switching?.value === true);
+
+watch(isSwitching, (value) => {
+  if (value) pickerOpen.value = false;
+});
 
 const manualZones = computed(() =>
   cardTableSetupService.getManualZones(props.detail.manifest, props.detail.table.mode, props.scope),
@@ -87,24 +95,19 @@ function remove(zoneCode: string, position: number): void {
 }
 
 async function save(): Promise<void> {
+  if (isSwitching.value) return;
   saving.value = true;
   error.value = null;
   try {
-    const expectedVersion = props.detail.table.version;
     const payload = choices.value.filter((choice) => choice.definitionIds.length > 0);
     const updated =
       props.scope === 'table'
-        ? await getCardTableApi().setTableSetup({
-            id: props.detail.table.id,
-            zones: payload,
-            expectedVersion,
-          })
-        : await getCardTableApi().setSeatSetup({
-            id: props.detail.table.id,
-            seatId: props.seatId ?? 0,
-            zones: payload,
-            expectedVersion,
-          });
+        ? await getCardTableApi().setTableSetup(
+            cardTableCommandService.buildSetTableSetupRequest(props.detail, payload),
+          )
+        : await getCardTableApi().setSeatSetup(
+            cardTableCommandService.buildSetSeatSetupRequest(props.detail, props.seatId ?? 0, payload),
+          );
     emit('saved', updated);
   } catch (caught) {
     error.value = caught instanceof ActionFailure ? caught.message : 'Не удалось сохранить сетап';
@@ -167,7 +170,9 @@ watch(
       <div v-if="manualZones.length === 0" class="text-medium-emphasis">В режиме нет ручных зон</div>
       <div class="d-flex">
         <v-spacer />
-        <v-btn size="small" color="primary" :loading="saving" @click="save">Сохранить выбор</v-btn>
+        <v-btn size="small" color="primary" :loading="saving" :disabled="isSwitching" @click="save">
+          Сохранить выбор
+        </v-btn>
       </div>
     </v-card-text>
     <CardTableCardPickerDialog

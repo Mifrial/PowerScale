@@ -18,6 +18,7 @@ final class RemoveCardTableOverrideInput implements IActionInput
      * @param int $cardId Экземпляр.
      * @param string $field Код поля.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class RemoveCardTableOverrideInput implements IActionInput
         public readonly int $cardId,
         public readonly string $field,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

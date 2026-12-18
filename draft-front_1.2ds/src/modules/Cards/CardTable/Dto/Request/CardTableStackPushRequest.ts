@@ -3,4 +3,5 @@ export interface CardTableStackPushRequest {
   cardId: number;
   stackZoneId: number;
   expectedVersion: number;
+  seatId?: number | null;
 }

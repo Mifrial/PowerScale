@@ -10,6 +10,7 @@ const props = defineProps<{
   modelValue: boolean;
   ruleset: string;
   manifest: RuleSetManifest;
+  dark?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -63,7 +64,7 @@ watch(
 
 <template>
   <v-dialog :model-value="props.modelValue" max-width="760" @update:model-value="emit('update:modelValue', $event)">
-    <v-card>
+    <v-card :class="{ 'card-picker-dialog--dark': props.dark }">
       <v-card-title>Выбор карты</v-card-title>
       <v-card-text class="d-flex flex-column ga-3">
         <v-text-field :model-value="query" label="Поиск" density="compact" @update:model-value="onSearch" />
@@ -90,6 +91,14 @@ watch(
 </template>
 
 <style scoped>
+.card-picker-dialog--dark {
+  --v-theme-primary: 143, 211, 182;
+  --v-theme-surface: 29, 37, 34;
+  --v-theme-on-surface: 231, 236, 232;
+  background: linear-gradient(180deg, #27302c, #1d2522);
+  color: #e7ece8;
+}
+
 .card-picker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

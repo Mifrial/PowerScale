@@ -24,6 +24,7 @@ const ruleset = ref('');
 const mode = ref('');
 const name = ref('');
 const reservedIds = ref<(number | null)[]>([null, null]);
+const hotSeat = ref(false);
 const saving = ref(false);
 const error = ref<string | null>(null);
 const errorField = ref<string | null>(null);
@@ -52,6 +53,7 @@ function resetForm(): void {
   mode.value = modeItems.value[0]?.value ?? '';
   name.value = '';
   reservedIds.value = [null, null];
+  hotSeat.value = false;
   error.value = null;
   errorField.value = null;
 }
@@ -82,7 +84,8 @@ async function create(): Promise<void> {
       ruleset: ruleset.value,
       mode: mode.value,
       name: name.value.trim(),
-      seats: cardTableSetupService.buildSeatCreate(reservedIds.value),
+      hotSeat: hotSeat.value,
+      seats: cardTableSetupService.buildSeatCreate(reservedIds.value, hotSeat.value),
     });
     emit('update:modelValue', false);
     emit('created');
@@ -142,6 +145,12 @@ watch(
           density="comfortable"
           :error-messages="errorField === 'name' ? ['Некорректное название'] : []"
         />
+        <v-checkbox
+          v-model="hotSeat"
+          label="Хот-сит (несколько игроков за одним устройством)"
+          density="compact"
+          hide-details
+        />
         <div class="d-flex align-center">
           <div class="text-subtitle-2">Стулья (2–6)</div>
           <v-spacer />
@@ -149,7 +158,8 @@ watch(
         </div>
         <div v-for="(_reserved, index) in reservedIds" :key="index" class="d-flex align-center ga-2">
           <span class="text-caption">Стул {{ index + 1 }}</span>
-          <span v-if="index === 0" class="text-body-2">Вы (хост)</span>
+          <span v-if="hotSeat" class="text-body-2">Вы (хост)</span>
+          <span v-else-if="index === 0" class="text-body-2">Вы (хост)</span>
           <v-select
             v-else
             :model-value="reservedIds[index] ?? null"

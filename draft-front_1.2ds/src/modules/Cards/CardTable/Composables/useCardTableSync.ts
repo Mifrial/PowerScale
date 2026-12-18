@@ -11,12 +11,14 @@ const MEMBER_ACCESS = ['host', 'seat', 'reserved'];
 /** Связка SSE-порта со страницей: кадр просит снапшот, ошибки дают health. */
 export function useCardTableSync(
   tableId: () => number,
+  activeSeatId: Ref<number | null>,
   detail: Ref<CardTableDetail | null>,
   requestDetailRefresh: () => Promise<CardTableDetail | null>,
 ) {
   const health = ref<CardTableSyncHealth>({ status: 'stopped', lastError: null });
   let stopSubscription: (() => void) | null = null;
   let subscribedTableId: number | null = null;
+  let subscribedSeatId: number | null = null;
 
   function setHealth(status: CardTableSyncHealth['status'], lastError: string | null = null): void {
     health.value = { status, lastError };
@@ -53,24 +55,38 @@ export function useCardTableSync(
     stopSubscription?.();
     stopSubscription = null;
     subscribedTableId = null;
+    subscribedSeatId = null;
     if (markStopped) setHealth('stopped', null);
   }
 
-  function start(id: number): void {
+  function start(id: number, seatId: number | null, keepHealth: boolean): void {
     stop(false);
     const port = getCardTableRealtimePort();
-    setHealth('connecting', null);
+    if (!keepHealth) setHealth('connecting', null);
     port.resetCursor();
     subscribedTableId = id;
-    stopSubscription = port.subscribe(id, onFrame, onError, onOpen);
+    subscribedSeatId = seatId;
+    stopSubscription = port.subscribe(id, seatId, onFrame, onError, onOpen);
   }
 
   watch(
-    [() => tableId(), () => detail.value?.table.id ?? null, () => detail.value?.access ?? null],
-    ([id, detailTableId, access]) => {
+    [
+      () => tableId(),
+      () => activeSeatId.value,
+      () => detail.value?.table.id ?? null,
+      () => detail.value?.access ?? null,
+    ],
+    ([id, seatId, detailTableId, access]) => {
       const isParticipant = detailTableId === id && access !== null && MEMBER_ACCESS.includes(access);
       if (isParticipant) {
-        if (subscribedTableId !== id || stopSubscription === null) start(id);
+        const needsSubscribe = subscribedTableId !== id || subscribedSeatId !== seatId || stopSubscription === null;
+        if (needsSubscribe) {
+          const isSeatSwitch = subscribedTableId === id && subscribedSeatId !== seatId;
+          start(id, seatId, isSeatSwitch);
+          if (isSeatSwitch && seatId !== null && detail.value?.mySeatId !== seatId) {
+            void requestDetailRefresh();
+          }
+        }
 
         return;
       }

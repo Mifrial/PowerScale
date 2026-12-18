@@ -17,6 +17,7 @@ final class SetCardTableTableSetupInput implements IActionInput
      * @param int $id Стол.
      * @param mixed $zones Сырой список выборов зон.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class SetCardTableTableSetupInput implements IActionInput
         public readonly int $id,
         public readonly mixed $zones,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

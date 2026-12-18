@@ -11,5 +11,6 @@ export interface ManifestZone {
   visibility: ZoneVisibility;
   ownerOnly: boolean;
   active: boolean;
+  publicFace?: boolean;
   starting: ManifestStarting;
 }

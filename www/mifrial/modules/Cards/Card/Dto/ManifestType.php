@@ -17,6 +17,7 @@ final class ManifestType
      * @param bool $active Тип включён.
      * @param array<int, ManifestField> $fields Поля типа.
      * @param array<int, ManifestLayoutSlot> $layout Раскладка типа.
+     * @param string|null $icon Иконка типа.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class ManifestType
         private readonly bool $active,
         private readonly array $fields,
         private readonly array $layout,
+        private readonly ?string $icon = null,
     ) {
     }
 
@@ -60,6 +62,16 @@ final class ManifestType
     }
 
     /**
+     * Иконка типа.
+     *
+     * @return string|null Иконка.
+     */
+    public function getIcon(): ?string
+    {
+        return $this->icon;
+    }
+
+    /**
      * Поля типа.
      *
      * @return array<int, ManifestField> Поля.
@@ -90,6 +102,7 @@ final class ManifestType
             'code' => $this->code,
             'title' => $this->title,
             'active' => $this->active,
+            'icon' => $this->icon,
             'fields' => array_map(static fn (ManifestField $field): array => $field->toArray(), $this->fields),
             'layout' => array_map(static fn (ManifestLayoutSlot $slot): array => $slot->toArray(), $this->layout),
         ];

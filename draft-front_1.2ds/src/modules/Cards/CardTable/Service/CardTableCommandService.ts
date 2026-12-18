@@ -15,6 +15,15 @@ import type { CounterTargetType } from '@/modules/Cards/CardTable/Enum/CounterTa
 import type { CardLinkKind } from '@/modules/Cards/CardTable/Enum/CardLinkKind';
 import type { OverrideValue } from '@/modules/Cards/CardSet/Dto/OverrideValue';
 import type { CardTableOverrideInput } from '@/modules/Cards/CardTable/Dto/Request/CardTableOverrideInput';
+import type { TableSetupZoneChoice } from '@/modules/Cards/CardTable/Dto/TableSetupZoneChoice';
+import type { CardTableUpdateRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableUpdateRequest';
+import type { CardTableAddSeatRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableAddSeatRequest';
+import type { CardTableRemoveSeatRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableRemoveSeatRequest';
+import type { CardTableSetTableSetupRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetTableSetupRequest';
+import type { CardTableStartRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableStartRequest';
+import type { CardTableFinishRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableFinishRequest';
+import type { CardTableSetSeatDeckRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetSeatDeckRequest';
+import type { CardTableSetSeatSetupRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetSeatSetupRequest';
 import type { CardTableCounterSetRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCounterSetRequest';
 import type { CardTableCounterAdjustRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCounterAdjustRequest';
 import type { CardTableCounterRemoveRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCounterRemoveRequest';
@@ -63,41 +72,82 @@ export class CardTableCommandService {
     const sameZone = sourceZone?.id === targetZone.id;
     const targetPosition = this.computeMovePosition(targetZone, card.id, dropIndex, sameZone);
 
+    return this.buildMoveRequestAt(detail, card, targetZone, targetPosition);
+  }
+
+  /**
+   * Запрос перемещения с уже рассчитанной позицией.
+   *
+   * @param detail Стол.
+   * @param card Карта.
+   * @param targetZone Целевая зона.
+   * @param targetPosition Готовая позиция вставки.
+   */
+  buildMoveRequestAt(
+    detail: CardTableDetail,
+    card: CardInstanceView,
+    targetZone: CardTableZone,
+    targetPosition: number,
+    faceUp?: boolean,
+  ): CardTableMoveCardRequest {
     return {
       id: detail.table.id,
       cardId: card.id,
       targetZoneId: targetZone.id,
-      targetPosition,
+      targetPosition: Math.max(
+        0,
+        Math.min(Math.trunc(targetPosition), Math.max(targetZone.cards.length, targetZone.count)),
+      ),
       expectedVersion: detail.table.version,
+      ...(faceUp === undefined ? {} : { faceUp }),
+      ...this.seatScope(detail),
     };
   }
 
   buildShuffleRequest(detail: CardTableDetail, zoneId: number): CardTableShuffleDeckRequest {
-    return { id: detail.table.id, zoneId, expectedVersion: detail.table.version };
+    return { id: detail.table.id, zoneId, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildDrawRequest(detail: CardTableDetail, deckZoneId: number, handZoneId: number): CardTableDrawTopRequest {
-    return { id: detail.table.id, deckZoneId, handZoneId, expectedVersion: detail.table.version };
+    return {
+      id: detail.table.id,
+      deckZoneId,
+      handZoneId,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
   }
 
   buildRotateRequest(detail: CardTableDetail, cardId: number, rotated: boolean): CardTableRotateCardRequest {
-    return { id: detail.table.id, cardId, rotated, expectedVersion: detail.table.version };
+    return { id: detail.table.id, cardId, rotated, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildFlipRequest(detail: CardTableDetail, cardId: number, faceUp: boolean): CardTableFlipCardRequest {
-    return { id: detail.table.id, cardId, faceUp, expectedVersion: detail.table.version };
+    return { id: detail.table.id, cardId, faceUp, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildTransferRequest(detail: CardTableDetail, cardId: number, targetZoneId: number): CardTableTransferCardRequest {
-    return { id: detail.table.id, cardId, targetZoneId, expectedVersion: detail.table.version };
+    return {
+      id: detail.table.id,
+      cardId,
+      targetZoneId,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
   }
 
   buildDealRequest(detail: CardTableDetail, deckZoneId: number, targetZoneId: number): CardTableDealSharedRequest {
-    return { id: detail.table.id, deckZoneId, targetZoneId, expectedVersion: detail.table.version };
+    return {
+      id: detail.table.id,
+      deckZoneId,
+      targetZoneId,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
   }
 
   buildTurnRequest(detail: CardTableDetail, targetSeatId: number): CardTableSetTurnRequest {
-    return { id: detail.table.id, targetSeatId, expectedVersion: detail.table.version };
+    return { id: detail.table.id, targetSeatId, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildCounterSetRequest(
@@ -114,6 +164,7 @@ export class CardTableCommandService {
       type,
       count,
       expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
     };
   }
 
@@ -131,6 +182,7 @@ export class CardTableCommandService {
       type,
       delta,
       expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
     };
   }
 
@@ -146,6 +198,7 @@ export class CardTableCommandService {
       ...(targetId !== null ? { targetId } : {}),
       type,
       expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
     };
   }
 
@@ -163,11 +216,12 @@ export class CardTableCommandService {
       value,
       until,
       expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
     };
   }
 
   buildOverrideRemoveRequest(detail: CardTableDetail, cardId: number, field: string): CardTableOverrideRemoveRequest {
-    return { id: detail.table.id, cardId, field, expectedVersion: detail.table.version };
+    return { id: detail.table.id, cardId, field, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildLinkRequest(
@@ -184,11 +238,12 @@ export class CardTableCommandService {
       kind,
       ...(position !== null ? { position } : {}),
       expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
     };
   }
 
   buildUnlinkRequest(detail: CardTableDetail, linkId: number): CardTableUnlinkRequest {
-    return { id: detail.table.id, linkId, expectedVersion: detail.table.version };
+    return { id: detail.table.id, linkId, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildCreateTokenRequest(
@@ -205,19 +260,26 @@ export class CardTableCommandService {
       targetZoneId,
       ...(overrides.length > 0 ? { overrides } : {}),
       expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
     };
   }
 
   buildDeleteTokenRequest(detail: CardTableDetail, cardId: number): CardTableTokenDeleteRequest {
-    return { id: detail.table.id, cardId, expectedVersion: detail.table.version };
+    return { id: detail.table.id, cardId, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildConvertTokenRequest(detail: CardTableDetail, cardId: number): CardTableTokenConvertRequest {
-    return { id: detail.table.id, cardId, expectedVersion: detail.table.version };
+    return { id: detail.table.id, cardId, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildPushToStackRequest(detail: CardTableDetail, cardId: number, stackZoneId: number): CardTableStackPushRequest {
-    return { id: detail.table.id, cardId, stackZoneId, expectedVersion: detail.table.version };
+    return {
+      id: detail.table.id,
+      cardId,
+      stackZoneId,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
   }
 
   buildPopFromStackRequest(
@@ -225,7 +287,13 @@ export class CardTableCommandService {
     stackZoneId: number,
     targetZoneId: number,
   ): CardTableStackPopRequest {
-    return { id: detail.table.id, stackZoneId, targetZoneId, expectedVersion: detail.table.version };
+    return {
+      id: detail.table.id,
+      stackZoneId,
+      targetZoneId,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
   }
 
   buildStackToGraveyardRequest(
@@ -238,11 +306,12 @@ export class CardTableCommandService {
       stackZoneId,
       graveyardZoneId,
       expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
     };
   }
 
   buildUntapMineRequest(detail: CardTableDetail): CardTableUntapMineRequest {
-    return { id: detail.table.id, expectedVersion: detail.table.version };
+    return { id: detail.table.id, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildResetHandRequest(
@@ -255,15 +324,78 @@ export class CardTableCommandService {
       handZoneId,
       graveyardZoneId,
       expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
     };
   }
 
   buildSetRoundRequest(detail: CardTableDetail, round: number): CardTableSetRoundRequest {
-    return { id: detail.table.id, round, expectedVersion: detail.table.version };
+    return { id: detail.table.id, round, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
   buildSetPhaseRequest(detail: CardTableDetail, phase: string): CardTableSetPhaseRequest {
-    return { id: detail.table.id, phase, expectedVersion: detail.table.version };
+    return { id: detail.table.id, phase, expectedVersion: detail.table.version, ...this.seatScope(detail) };
+  }
+
+  buildUpdateRequest(detail: CardTableDetail, name: string): CardTableUpdateRequest {
+    return { id: detail.table.id, name, expectedVersion: detail.table.version, ...this.seatScope(detail) };
+  }
+
+  buildAddSeatRequest(
+    detail: CardTableDetail,
+    position: number,
+    reservedUserId: number | null,
+  ): CardTableAddSeatRequest {
+    return {
+      id: detail.table.id,
+      position,
+      reservedUserId,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
+  }
+
+  buildRemoveSeatRequest(detail: CardTableDetail, seatId: number): CardTableRemoveSeatRequest {
+    return {
+      id: detail.table.id,
+      seatId,
+      expectedVersion: detail.table.version,
+      ...(detail.table.hotSeat && detail.mySeatId !== null ? { activeSeatId: detail.mySeatId } : {}),
+    };
+  }
+
+  buildSetTableSetupRequest(detail: CardTableDetail, zones: TableSetupZoneChoice[]): CardTableSetTableSetupRequest {
+    return {
+      id: detail.table.id,
+      zones,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
+  }
+
+  buildSetSeatDeckRequest(detail: CardTableDetail, seatId: number, deckId: number | null): CardTableSetSeatDeckRequest {
+    return { id: detail.table.id, seatId, deckId, expectedVersion: detail.table.version };
+  }
+
+  buildSetSeatSetupRequest(
+    detail: CardTableDetail,
+    seatId: number,
+    zones: TableSetupZoneChoice[],
+  ): CardTableSetSeatSetupRequest {
+    return { id: detail.table.id, seatId, zones, expectedVersion: detail.table.version };
+  }
+
+  buildStartRequest(detail: CardTableDetail): CardTableStartRequest {
+    return { id: detail.table.id, expectedVersion: detail.table.version, ...this.seatScope(detail) };
+  }
+
+  buildFinishRequest(detail: CardTableDetail): CardTableFinishRequest {
+    return { id: detail.table.id, expectedVersion: detail.table.version, ...this.seatScope(detail) };
+  }
+
+  private seatScope(detail: CardTableDetail): { seatId?: number } {
+    if (detail.table.hotSeat && detail.mySeatId !== null) return { seatId: detail.mySeatId };
+
+    return {};
   }
 
   getTransferTargets(detail: CardTableDetail, mySeatId: number | null): CardTableZone[] {

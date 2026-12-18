@@ -53,6 +53,7 @@ final class RuleSetManifestSchema
         'visibility',
         'ownerOnly',
         'active',
+        'publicFace',
         'starting',
     ];
 
@@ -67,7 +68,7 @@ final class RuleSetManifestSchema
 
     public const STARTING_KEYS = ['source', 'count', 'min', 'max', 'shuffle'];
 
-    public const TYPE_KEYS = ['code', 'title', 'active', 'fields', 'layout'];
+    public const TYPE_KEYS = ['code', 'title', 'active', 'icon', 'fields', 'layout'];
 
     public const TYPE_REQUIRED_KEYS = ['code', 'title', 'fields', 'layout'];
 

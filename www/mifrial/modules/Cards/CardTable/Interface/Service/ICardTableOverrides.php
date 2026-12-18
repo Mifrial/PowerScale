@@ -22,6 +22,7 @@ interface ICardTableOverrides
      * @param mixed $value Значение.
      * @param string $until Подпись срока.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -33,6 +34,7 @@ interface ICardTableOverrides
         mixed $value,
         string $until,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -43,6 +45,7 @@ interface ICardTableOverrides
      * @param int $cardId Экземпляр.
      * @param string $field Код поля.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -52,5 +55,6 @@ interface ICardTableOverrides
         int $cardId,
         string $field,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 }

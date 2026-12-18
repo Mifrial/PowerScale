@@ -55,6 +55,7 @@ final class CardTableMutationRunner
      * @param int $expectedVersion Ожидаемая версия.
      * @param CardTableMutationPolicy $policy Политика.
      * @param callable $work Callback возвращает metaDraft, tableValues и keys.
+     * @param int|null $seatId Запрошенный активный стул.
      *
      * @return CardTableCommandMeta Метаданные команды.
      */
@@ -65,6 +66,7 @@ final class CardTableMutationRunner
         int $expectedVersion,
         CardTableMutationPolicy $policy,
         callable $work,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->transactionRunner->run(function () use (
             $actor,
@@ -73,8 +75,9 @@ final class CardTableMutationRunner
             $expectedVersion,
             $policy,
             $work,
+            $seatId,
         ): CardTableCommandMeta {
-            [$table, $seat, $seats] = $this->requireContext($actor, $tableId, $policy);
+            [$table, $seat, $seats] = $this->requireContext($actor, $tableId, $policy, $seatId);
             $result = $work($table, $seat, $seats, $expectedVersion);
             $keys = $result['keys'] ?? null;
             if (!is_array($keys)) {
@@ -97,6 +100,7 @@ final class CardTableMutationRunner
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
      * @param CardTableMutationPolicy $policy Политика.
+     * @param int|null $seatId Запрошенный активный стул.
      *
      * @return array{0: CardTableRecord, 1: CardTableSeatRecord|null, 2: array<int, CardTableSeatRecord>} Контекст.
      */
@@ -104,6 +108,7 @@ final class CardTableMutationRunner
         RequestActor $actor,
         int $tableId,
         CardTableMutationPolicy $policy,
+        ?int $seatId,
     ): array {
         $table = $this->tables->getCurrentConditional($tableId);
         if (!$table instanceof CardTableRecord) {
@@ -120,7 +125,8 @@ final class CardTableMutationRunner
             throw new CardTableDeniedException();
         }
 
-        $seat = $this->rules->getSeatByUser($seats, $actor->getUserId());
+        $resolution = $this->rules->resolveActiveSeat($table, $seats, $actor, $seatId);
+        $seat = $resolution->getSeat();
         $seatRequirement = $policy->getSeatRequirement();
         if ($seatRequirement === 'required' && !$seat instanceof CardTableSeatRecord) {
             throw new CardTableDeniedException('Only seated actor may run commands');

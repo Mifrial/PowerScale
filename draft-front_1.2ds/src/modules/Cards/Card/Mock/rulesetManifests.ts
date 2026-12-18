@@ -42,6 +42,7 @@ export const rulesetManifests: RuleSetRecord[] = [
               visibility: 'public',
               ownerOnly: true,
               active: true,
+              publicFace: true,
               starting: { source: 'none' },
             },
             {
@@ -52,6 +53,7 @@ export const rulesetManifests: RuleSetRecord[] = [
               visibility: 'public',
               ownerOnly: true,
               active: true,
+              publicFace: true,
               starting: { source: 'none' },
             },
             {
@@ -129,6 +131,7 @@ export const rulesetManifests: RuleSetRecord[] = [
               visibility: 'public',
               ownerOnly: true,
               active: true,
+              publicFace: true,
               starting: { source: 'none' },
             },
             {
@@ -139,6 +142,7 @@ export const rulesetManifests: RuleSetRecord[] = [
               visibility: 'public',
               ownerOnly: true,
               active: true,
+              publicFace: true,
               starting: { source: 'none' },
             },
             {
@@ -268,11 +272,12 @@ export const rulesetManifests: RuleSetRecord[] = [
         {
           code: 'hero',
           title: 'Герой',
+          icon: 'mdi-shield-crown-outline',
           active: true,
           fields: [
             {
               code: 'hp',
-              title: 'Здоровье',
+              title: 'HP',
               type: 'number',
               required: true,
               active: true,
@@ -320,6 +325,7 @@ export const rulesetManifests: RuleSetRecord[] = [
         {
           code: 'creature',
           title: 'Существо',
+          icon: 'mdi-skull-outline',
           active: true,
           fields: [
             {
@@ -373,6 +379,7 @@ export const rulesetManifests: RuleSetRecord[] = [
         {
           code: 'wall',
           title: 'Стена',
+          icon: 'mdi-wall',
           active: true,
           fields: [
             {
@@ -426,6 +433,7 @@ export const rulesetManifests: RuleSetRecord[] = [
         {
           code: 'enchantment',
           title: 'Чары',
+          icon: 'mdi-magic-staff',
           active: true,
           fields: [
             {
@@ -451,6 +459,7 @@ export const rulesetManifests: RuleSetRecord[] = [
         {
           code: 'spell',
           title: 'Волшебство',
+          icon: 'mdi-auto-fix',
           active: true,
           fields: [
             {
@@ -476,6 +485,7 @@ export const rulesetManifests: RuleSetRecord[] = [
         {
           code: 'talent',
           title: 'Талант',
+          icon: 'mdi-star-circle-outline',
           active: true,
           fields: [
             {
@@ -502,6 +512,7 @@ export const rulesetManifests: RuleSetRecord[] = [
         {
           code: 'artifact',
           title: 'Артефакт',
+          icon: 'mdi-diamond-stone',
           active: true,
           fields: [
             {
@@ -526,7 +537,7 @@ export const rulesetManifests: RuleSetRecord[] = [
         },
       ],
       tokenTypes: [
-        { code: 'hp', title: 'Здоровье', active: true },
+        { code: 'hp', title: 'HP', active: true },
         { code: 'mana', title: 'Мана', active: true },
         { code: 'leadership', title: 'Лидерство', active: true },
         { code: 'attack', title: 'Атака', active: true },
@@ -536,6 +547,7 @@ export const rulesetManifests: RuleSetRecord[] = [
         { code: 'bond', title: 'Жетон Уз', active: true },
         { code: 'flesh', title: 'Плоть', active: true },
         { code: 'bone', title: 'Кость', active: true },
+        { code: '+0/+1', title: 'Жетон +0/+1', active: true },
         { code: '+1/+1', title: 'Жетон +1/+1', active: true },
         { code: 'shield', title: 'Щит', active: true },
       ],

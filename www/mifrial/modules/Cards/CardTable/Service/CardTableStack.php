@@ -60,6 +60,7 @@ final class CardTableStack implements ICardTableStack
      * @param int $cardId Карта.
      * @param int $stackZoneId Зона стека.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -69,6 +70,7 @@ final class CardTableStack implements ICardTableStack
         int $cardId,
         int $stackZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -135,6 +137,7 @@ final class CardTableStack implements ICardTableStack
                     'keys' => $this->moveKeys($card->getId(), $source, $stack),
                 ];
             },
+            $seatId,
         );
     }
 
@@ -146,6 +149,7 @@ final class CardTableStack implements ICardTableStack
      * @param int $stackZoneId Зона стека.
      * @param int $targetZoneId Целевая зона.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -155,6 +159,7 @@ final class CardTableStack implements ICardTableStack
         int $stackZoneId,
         int $targetZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -234,6 +239,7 @@ final class CardTableStack implements ICardTableStack
                     'keys' => $this->moveKeys($top->getId(), $stack, $target),
                 ];
             },
+            $seatId,
         );
     }
 
@@ -245,6 +251,7 @@ final class CardTableStack implements ICardTableStack
      * @param int $stackZoneId Зона стека.
      * @param int $graveyardZoneId Кладбище.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -254,6 +261,7 @@ final class CardTableStack implements ICardTableStack
         int $stackZoneId,
         int $graveyardZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -376,6 +384,7 @@ final class CardTableStack implements ICardTableStack
                     'keys' => $this->graveyardKeys($stackCards, $stack, $graveyard),
                 ];
             },
+            $seatId,
         );
     }
 

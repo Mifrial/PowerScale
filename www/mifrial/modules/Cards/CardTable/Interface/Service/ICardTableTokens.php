@@ -22,6 +22,7 @@ interface ICardTableTokens
      * @param int $targetZoneId Целевая зона.
      * @param mixed $overrides Сырой список оверрайдов.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -33,6 +34,7 @@ interface ICardTableTokens
         int $targetZoneId,
         mixed $overrides,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -42,6 +44,7 @@ interface ICardTableTokens
      * @param int $tableId Стол.
      * @param int $cardId Фишка.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -50,6 +53,7 @@ interface ICardTableTokens
         int $tableId,
         int $cardId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -59,6 +63,7 @@ interface ICardTableTokens
      * @param int $tableId Стол.
      * @param int $cardId Фишка.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -67,5 +72,6 @@ interface ICardTableTokens
         int $tableId,
         int $cardId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 }

@@ -48,10 +48,11 @@ final class CardTableRepository
      * @param string $ruleset Система.
      * @param string $mode Режим.
      * @param string $name Название.
+     * @param bool $hotSeat Хот-сит режим.
      *
      * @return int Id.
      */
-    public function add(int $hostId, string $ruleset, string $mode, string $name): int
+    public function add(int $hostId, string $ruleset, string $mode, string $name, bool $hotSeat = false): int
     {
         try {
             return $this->recordStore->add([
@@ -63,6 +64,7 @@ final class CardTableRepository
                 'version' => 1,
                 'round' => 0,
                 'phase' => '',
+                'hot_seat' => $hotSeat,
             ]);
         } catch (
             FieldInvalidException | MapInvalidException | ReferenceConstraintException

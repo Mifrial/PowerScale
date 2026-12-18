@@ -126,6 +126,49 @@ final class CardTableDeliveryProjectorTest extends TestCase
     }
 
     /**
+     * Хот-сит проекция: кадр под активным стулом 1 скрывает карту стула 2 в seat-ключ,
+     * под активным стулом 2 отдаёт card-ключ.
+     *
+     * @return void
+     */
+    public function testHotSeatFramePrivacySwitchesByActiveSeat(): void
+    {
+        $zones = new InMemoryOpenedRecords([
+            ['id' => 10, 'table_id' => 1, 'seat_id' => 1, 'scope_key' => 'seat:1', 'code' => 'hand', 'position' => 0],
+            ['id' => 11, 'table_id' => 1, 'seat_id' => 2, 'scope_key' => 'seat:2', 'code' => 'hand', 'position' => 0],
+        ]);
+        $instances = new InMemoryOpenedRecords([
+            $this->cardRow(1, 10, false),
+            $this->cardRow(2, 11, false),
+        ]);
+        $projector = new CardTableDeliveryProjector(
+            new CardInstanceRepository($instances),
+            new CardZoneRepository($zones),
+        );
+        $manifest = (new RuleSetManifestValidator())->validateManifest(DkiManifest::data());
+        $mode = $manifest->getModes()[0];
+        $rows = [
+            CardTableDeliveryRecord::fromNormalized([
+                'id' => 1,
+                'table_id' => 1,
+                'version' => 2,
+                'keys' => [['type' => 'card', 'id' => 1], ['type' => 'card', 'id' => 2]],
+            ]),
+        ];
+        $seatOne = $projector->project($rows, $mode, 1);
+        self::assertSame([
+            ['type' => 'card', 'id' => 1],
+            ['type' => 'seat', 'id' => 2],
+        ], $seatOne);
+        self::assertNotContains(['type' => 'card', 'id' => 2], $seatOne);
+        $seatTwo = $projector->project($rows, $mode, 2);
+        self::assertSame([
+            ['type' => 'card', 'id' => 2],
+            ['type' => 'seat', 'id' => 1],
+        ], $seatTwo);
+    }
+
+    /**
      * Строка экземпляра.
      *
      * @param int $id Id.

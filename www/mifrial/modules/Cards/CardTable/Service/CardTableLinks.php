@@ -63,6 +63,7 @@ final class CardTableLinks implements ICardTableLinks
      * @param string $kind Вид.
      * @param int|null $position Позиция.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -74,6 +75,7 @@ final class CardTableLinks implements ICardTableLinks
         string $kind,
         ?int $position,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -163,6 +165,7 @@ final class CardTableLinks implements ICardTableLinks
                     ),
                 ];
             },
+            $seatId,
         );
     }
 
@@ -173,6 +176,7 @@ final class CardTableLinks implements ICardTableLinks
      * @param int $tableId Стол.
      * @param int $linkId Связь.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -181,6 +185,7 @@ final class CardTableLinks implements ICardTableLinks
         int $tableId,
         int $linkId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -251,6 +256,7 @@ final class CardTableLinks implements ICardTableLinks
                     ),
                 ];
             },
+            $seatId,
         );
     }
 

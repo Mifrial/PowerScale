@@ -21,6 +21,7 @@ final class AdjustCardTableCounterInput implements IActionInput
      * @param string $type Тип счётчика.
      * @param mixed $delta Дельта.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -31,6 +32,7 @@ final class AdjustCardTableCounterInput implements IActionInput
         public readonly string $type,
         public readonly mixed $delta,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

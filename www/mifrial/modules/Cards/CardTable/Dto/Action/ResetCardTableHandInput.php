@@ -18,6 +18,7 @@ final class ResetCardTableHandInput implements IActionInput
      * @param int $handZoneId Рука.
      * @param int $graveyardZoneId Кладбище.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class ResetCardTableHandInput implements IActionInput
         public readonly int $handZoneId,
         public readonly int $graveyardZoneId,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

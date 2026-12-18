@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Mifrial\Cards\CardTable\Service;
 
 use Mifrial\Cards\Card\Dto\RuleSetRecord;
-use Mifrial\Cards\Card\Exception\CardNotFoundException;
 use Mifrial\Cards\Card\Interface\Service\IRuleSetManifests;
 use Mifrial\Cards\CardTable\Dto\CardTableRecord;
 use Mifrial\Cards\CardTable\Dto\CardTableSnapshot;
@@ -60,30 +59,41 @@ final class CardTableSnapshotReader
      *
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableSnapshot Снимок.
      */
-    public function read(RequestActor $actor, int $tableId): CardTableSnapshot
+    public function read(RequestActor $actor, int $tableId, ?int $seatId = null): CardTableSnapshot
     {
         $table = $this->tables->getById($tableId);
         $seats = $this->seats->findByTableId($tableId);
-        $relation = $this->rules->getRelation($table, $seats, $actor->getUserId());
-        if ($relation === 'none') {
-            throw new CardNotFoundException('Card table was not found');
-        }
-
+        $resolution = $this->rules->resolveActiveSeat($table, $seats, $actor, $seatId);
+        $relation = $resolution->getRelation();
+        $activeSeatId = $resolution->getSeatId();
         $manifest = $this->manifests->getByCode($table->getRuleset());
         if ($table->getStatus() === TableStatus::PREPARING && $relation !== 'open') {
             $choices = $this->setup->findByTableId($tableId);
 
-            return new CardTableSnapshot($table, $seats, $choices, [], [], $manifest, $relation);
+            return new CardTableSnapshot(
+                $table,
+                $seats,
+                $choices,
+                [],
+                [],
+                $manifest,
+                $relation,
+                [],
+                [],
+                [],
+                $activeSeatId,
+            );
         }
 
         if ($table->getStatus() !== TableStatus::PREPARING) {
-            return $this->readRunning($table, $seats, $manifest, $relation);
+            return $this->readRunning($table, $seats, $manifest, $relation, $activeSeatId);
         }
 
-        return new CardTableSnapshot($table, $seats, [], [], [], $manifest, $relation);
+        return new CardTableSnapshot($table, $seats, [], [], [], $manifest, $relation, [], [], [], $activeSeatId);
     }
 
     /**
@@ -93,6 +103,7 @@ final class CardTableSnapshotReader
      * @param array<int, \Mifrial\Cards\CardTable\Dto\CardTableSeatRecord> $seats Стулья.
      * @param \Mifrial\Cards\Card\Dto\RuleSetRecord $manifest Манифест.
      * @param string $relation Роль.
+     * @param int|null $activeSeatId Активный стул.
      *
      * @return CardTableSnapshot Снимок.
      */
@@ -101,6 +112,7 @@ final class CardTableSnapshotReader
         array $seats,
         RuleSetRecord $manifest,
         string $relation,
+        ?int $activeSeatId,
     ): CardTableSnapshot {
         $zones = $this->zones->findByTableId($table->getId());
         $zoneIds = array_map(static fn ($zone): int => $zone->getId(), $zones);
@@ -119,6 +131,7 @@ final class CardTableSnapshotReader
             $this->counters->findByTableId($table->getId()),
             $overrides,
             $this->links->findByTableId($table->getId()),
+            $activeSeatId,
         );
     }
 }

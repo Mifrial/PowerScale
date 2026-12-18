@@ -19,6 +19,7 @@ interface ICardTableProgress
      * @param int $tableId Стол.
      * @param mixed $round Номер.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -27,6 +28,7 @@ interface ICardTableProgress
         int $tableId,
         mixed $round,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -36,6 +38,7 @@ interface ICardTableProgress
      * @param int $tableId Стол.
      * @param string $phase Подпись.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -44,5 +47,6 @@ interface ICardTableProgress
         int $tableId,
         string $phase,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 }

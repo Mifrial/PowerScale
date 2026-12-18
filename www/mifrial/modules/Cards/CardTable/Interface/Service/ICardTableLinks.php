@@ -22,6 +22,7 @@ interface ICardTableLinks
      * @param string $kind Вид связи.
      * @param int|null $position Позиция или null.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -33,6 +34,7 @@ interface ICardTableLinks
         string $kind,
         ?int $position,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -42,6 +44,7 @@ interface ICardTableLinks
      * @param int $tableId Стол.
      * @param int $linkId Связь.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -50,5 +53,6 @@ interface ICardTableLinks
         int $tableId,
         int $linkId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 }

@@ -142,6 +142,9 @@ onMounted(() => {
             <v-card-title class="d-flex align-center ga-2">
               <span class="text-truncate">{{ table.name }}</span>
               <v-spacer />
+              <v-chip v-if="table.hotSeat" size="x-small" color="deep-purple" variant="tonal">
+                {{ cardTablePresentationService.getHotSeatLabel() }}
+              </v-chip>
               <v-chip size="x-small" variant="tonal">{{ typeLabel(table) }}</v-chip>
             </v-card-title>
             <v-card-subtitle class="d-flex align-center ga-2">
@@ -167,6 +170,9 @@ onMounted(() => {
             <v-card-title class="d-flex align-center ga-2">
               <span class="text-truncate">{{ table.name }}</span>
               <v-spacer />
+              <v-chip v-if="table.hotSeat" size="x-small" color="deep-purple" variant="tonal">
+                {{ cardTablePresentationService.getHotSeatLabel() }}
+              </v-chip>
               <v-chip size="x-small" variant="tonal">{{ typeLabel(table) }}</v-chip>
             </v-card-title>
             <v-card-subtitle>

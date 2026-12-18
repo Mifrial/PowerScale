@@ -18,6 +18,7 @@ final class DealCardTableSharedInput implements IActionInput
      * @param int $deckZoneId Общая колода.
      * @param int $targetZoneId Целевая рука.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class DealCardTableSharedInput implements IActionInput
         public readonly int $deckZoneId,
         public readonly int $targetZoneId,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

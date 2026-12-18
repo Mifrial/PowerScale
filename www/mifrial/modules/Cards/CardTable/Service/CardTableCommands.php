@@ -64,6 +64,7 @@ final class CardTableCommands implements ICardTableCommands
      * @param int $tableId Стол.
      * @param int $zoneId Зона.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -72,6 +73,7 @@ final class CardTableCommands implements ICardTableCommands
         int $tableId,
         int $zoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -120,6 +122,7 @@ final class CardTableCommands implements ICardTableCommands
                     'keys' => $keys,
                 ];
             },
+            $seatId,
         );
     }
 
@@ -132,6 +135,8 @@ final class CardTableCommands implements ICardTableCommands
      * @param int $targetZoneId Зона.
      * @param int $targetPosition Позиция.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
+     * @param bool|null $faceUp Лицом вверх после переноса (null — рука→поле лицом вверх, иначе по правилам зоны).
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -142,6 +147,8 @@ final class CardTableCommands implements ICardTableCommands
         int $targetZoneId,
         int $targetPosition,
         int $expectedVersion,
+        ?int $seatId = null,
+        ?bool $faceUp = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -159,6 +166,7 @@ final class CardTableCommands implements ICardTableCommands
                 $cardId,
                 $targetZoneId,
                 $targetPosition,
+                $faceUp,
             ): array {
                 unset($_seats);
                 $seat = $this->requireSeated($seat);
@@ -169,6 +177,21 @@ final class CardTableCommands implements ICardTableCommands
                 $targetManifest = $this->requireManifestZone($table, $target);
                 $this->assertMovePermissions($card, $sourceManifest, $source, $targetManifest, $target, $seat);
                 $state = $this->toolRules->normalizeMoveState($card, $target, $targetManifest);
+                $faceUpOverride = $faceUp;
+                if (
+                    $faceUpOverride === null
+                    && $sourceManifest->getKind() === ZoneKind::HAND
+                    && $targetManifest->getKind() === ZoneKind::BATTLEFIELD
+                ) {
+                    $faceUpOverride = true;
+                }
+                if (
+                    $faceUpOverride !== null
+                    && $targetManifest->getKind() !== ZoneKind::HAND
+                    && $targetManifest->getKind() !== ZoneKind::DECK
+                ) {
+                    $state['face_up'] = $faceUpOverride;
+                }
                 if ($source->getId() === $target->getId()) {
                     if ($targetManifest->getKind() === ZoneKind::STACK) {
                         throw new CardInvalidException(
@@ -207,6 +230,7 @@ final class CardTableCommands implements ICardTableCommands
                         $targetManifest,
                         $targetPosition,
                         $expected,
+                        $faceUpOverride,
                     );
                 }
 
@@ -247,6 +271,7 @@ final class CardTableCommands implements ICardTableCommands
                     'keys' => $keys,
                 ];
             },
+            $seatId,
         );
     }
 
@@ -258,6 +283,7 @@ final class CardTableCommands implements ICardTableCommands
      * @param int $deckZoneId Колода.
      * @param int $handZoneId Рука.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -267,6 +293,7 @@ final class CardTableCommands implements ICardTableCommands
         int $deckZoneId,
         int $handZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -320,6 +347,7 @@ final class CardTableCommands implements ICardTableCommands
                     ],
                 ];
             },
+            $seatId,
         );
     }
 
@@ -331,6 +359,7 @@ final class CardTableCommands implements ICardTableCommands
      * @param int $cardId Карта.
      * @param bool $rotated Повёрнута.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -340,6 +369,7 @@ final class CardTableCommands implements ICardTableCommands
         int $cardId,
         bool $rotated,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -391,6 +421,7 @@ final class CardTableCommands implements ICardTableCommands
                     'keys' => $keys,
                 ];
             },
+            $seatId,
         );
     }
 
@@ -402,6 +433,7 @@ final class CardTableCommands implements ICardTableCommands
      * @param int $cardId Карта.
      * @param bool $faceUp Лицом вверх.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -411,6 +443,7 @@ final class CardTableCommands implements ICardTableCommands
         int $cardId,
         bool $faceUp,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -475,6 +508,7 @@ final class CardTableCommands implements ICardTableCommands
                     'keys' => $keys,
                 ];
             },
+            $seatId,
         );
     }
 
@@ -486,6 +520,7 @@ final class CardTableCommands implements ICardTableCommands
      * @param int $cardId Карта.
      * @param int $targetZoneId Целевая рука.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -495,6 +530,7 @@ final class CardTableCommands implements ICardTableCommands
         int $cardId,
         int $targetZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -519,7 +555,7 @@ final class CardTableCommands implements ICardTableCommands
                 $sourceManifest = $this->requireManifestZone($table, $source);
                 $targetManifest = $this->requireManifestZone($table, $target);
                 $this->assertOwnHand($source, $sourceManifest, $seat);
-                $targetSeatId = $this->assertTargetHand($target, $targetManifest, $seat, $seats);
+                $targetSeatId = $this->assertTargetHand($table, $target, $targetManifest, $seat, $seats);
                 $this->moveToTargetHand($table, $card, $source, $target, $targetSeatId, $expected);
                 $keys = [
                     ['type' => 'card', 'id' => $card->getId()],
@@ -537,6 +573,7 @@ final class CardTableCommands implements ICardTableCommands
                     'keys' => $keys,
                 ];
             },
+            $seatId,
         );
     }
 
@@ -548,6 +585,7 @@ final class CardTableCommands implements ICardTableCommands
      * @param int $deckZoneId Общая колода.
      * @param int $targetZoneId Рука.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -557,6 +595,7 @@ final class CardTableCommands implements ICardTableCommands
         int $deckZoneId,
         int $targetZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -595,7 +634,7 @@ final class CardTableCommands implements ICardTableCommands
 
                 $target = $this->requireZone($tableId, $targetZoneId);
                 $targetManifest = $this->requireManifestZone($table, $target);
-                $targetSeatId = $this->assertTargetHand($target, $targetManifest, $seat, $seats);
+                $targetSeatId = $this->assertTargetHand($table, $target, $targetManifest, $seat, $seats);
                 $deckCards = $this->zoneOrder->sort($this->instances->findByZoneIds([$deck->getId()]));
                 $top = $deckCards[0] ?? null;
                 if (!$top instanceof CardInstanceRecord) {
@@ -615,6 +654,7 @@ final class CardTableCommands implements ICardTableCommands
                     ],
                 ];
             },
+            $seatId,
         );
     }
 
@@ -625,6 +665,7 @@ final class CardTableCommands implements ICardTableCommands
      * @param int $tableId Стол.
      * @param int $targetSeatId Целевой стул.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -633,6 +674,7 @@ final class CardTableCommands implements ICardTableCommands
         int $tableId,
         int $targetSeatId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -657,7 +699,7 @@ final class CardTableCommands implements ICardTableCommands
                 if (
                     !$target instanceof CardTableSeatRecord
                     || $target->getId() === $seat->getId()
-                    || $target->getUserId() === null
+                    || !$this->rules->isSeatOccupied($table, $target)
                 ) {
                     throw new CardInvalidException('Target seat is invalid', null, ['field' => 'targetSeatId']);
                 }
@@ -683,6 +725,7 @@ final class CardTableCommands implements ICardTableCommands
                     'keys' => $keys,
                 ];
             },
+            $seatId,
         );
     }
 
@@ -722,6 +765,7 @@ final class CardTableCommands implements ICardTableCommands
      * @param ManifestZone $targetManifest Объявление цели.
      * @param int $targetPosition Позиция.
      * @param int $expected Версия.
+     * @param bool|null $faceUp Лицом вверх после переноса.
      *
      * @return void
      */
@@ -733,6 +777,7 @@ final class CardTableCommands implements ICardTableCommands
         ManifestZone $targetManifest,
         int $targetPosition,
         int $expected,
+        ?bool $faceUp = null,
     ): void {
         $sourceCards = $this->zoneOrder->sort($this->instances->findByZoneIds([$source->getId()]));
         $targetCards = $this->zoneOrder->sort($this->instances->findByZoneIds([$target->getId()]));
@@ -740,6 +785,13 @@ final class CardTableCommands implements ICardTableCommands
         $this->assertPosition($targetPosition, count($targetCards));
         $desired = $this->zoneOrder->insert($targetCards, $card, $targetPosition);
         $state = $this->normalizedState($card, $target, $targetManifest);
+        if (
+            $faceUp !== null
+            && $targetManifest->getKind() !== ZoneKind::HAND
+            && $targetManifest->getKind() !== ZoneKind::DECK
+        ) {
+            $state['face_up'] = $faceUp;
+        }
         $this->rules->assertVersion($table, $expected);
         $this->applyPositions($remaining);
         $this->applyCardMove($desired, $card, $target->getId(), $state);
@@ -954,6 +1006,7 @@ final class CardTableCommands implements ICardTableCommands
     /**
      * Проверяет целевую руку другого занятого стула.
      *
+     * @param CardTableRecord $table Стол.
      * @param CardZoneRecord $target Зона.
      * @param ManifestZone $manifestZone Объявление.
      * @param CardTableSeatRecord $seat Стул актора.
@@ -962,6 +1015,7 @@ final class CardTableCommands implements ICardTableCommands
      * @return int Id целевого стула.
      */
     private function assertTargetHand(
+        CardTableRecord $table,
         CardZoneRecord $target,
         ManifestZone $manifestZone,
         CardTableSeatRecord $seat,
@@ -978,7 +1032,7 @@ final class CardTableCommands implements ICardTableCommands
         }
 
         $targetSeat = $this->rules->getSeatById($seats, $targetSeatId);
-        if (!$targetSeat instanceof CardTableSeatRecord || $targetSeat->getUserId() === null) {
+        if (!$targetSeat instanceof CardTableSeatRecord || !$this->rules->isSeatOccupied($table, $targetSeat)) {
             throw new CardInvalidException('Target hand seat is not occupied', null, ['field' => 'targetZoneId']);
         }
 

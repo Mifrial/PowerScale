@@ -26,6 +26,7 @@ final class ManifestZone
      * @param ZoneVisibility $visibility Видимость.
      * @param bool $ownerOnly Только владелец стула.
      * @param bool $active Зона включена.
+     * @param bool $publicFace Карты зоны видны всем независимо от face_up.
      * @param ManifestStarting $starting Стартовое наполнение.
      *
      * @return void
@@ -38,6 +39,7 @@ final class ManifestZone
         private readonly ZoneVisibility $visibility,
         private readonly bool $ownerOnly,
         private readonly bool $active,
+        private readonly bool $publicFace,
         private readonly ManifestStarting $starting,
     ) {
     }
@@ -113,6 +115,21 @@ final class ManifestZone
     }
 
     /**
+     * Видны ли карты зоны всем независимо от face_up.
+     *
+     * Кладбище и изгнание публичны по природе зоны: их содержимое открыто,
+     * даже если манифест не выставил флаг явно.
+     *
+     * @return bool Признак.
+     */
+    public function hasPublicFace(): bool
+    {
+        return $this->publicFace
+            || $this->kind === ZoneKind::GRAVEYARD
+            || $this->kind === ZoneKind::EXILE;
+    }
+
+    /**
      * Стартовое наполнение.
      *
      * @return ManifestStarting Старт.
@@ -137,6 +154,7 @@ final class ManifestZone
             'visibility' => $this->visibility->value,
             'ownerOnly' => $this->ownerOnly,
             'active' => $this->active,
+            'publicFace' => $this->publicFace,
             'starting' => $this->starting->toArray(),
         ];
     }

@@ -17,6 +17,7 @@ final class SetCardTableRoundInput implements IActionInput
      * @param int $id Стол.
      * @param mixed $round Номер раунда.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class SetCardTableRoundInput implements IActionInput
         public readonly int $id,
         public readonly mixed $round,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

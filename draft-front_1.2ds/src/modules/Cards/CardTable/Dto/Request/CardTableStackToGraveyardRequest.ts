@@ -3,4 +3,5 @@ export interface CardTableStackToGraveyardRequest {
   stackZoneId: number;
   graveyardZoneId: number;
   expectedVersion: number;
+  seatId?: number | null;
 }

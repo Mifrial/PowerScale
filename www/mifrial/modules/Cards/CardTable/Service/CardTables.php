@@ -127,12 +127,13 @@ final class CardTables implements ICardTables
      *
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableSnapshot Снимок.
      */
-    public function getSnapshot(RequestActor $actor, int $tableId): CardTableSnapshot
+    public function getSnapshot(RequestActor $actor, int $tableId, ?int $seatId = null): CardTableSnapshot
     {
-        return $this->snapshotReader->read($actor, $tableId);
+        return $this->snapshotReader->read($actor, $tableId, $seatId);
     }
 
     /**
@@ -147,14 +148,23 @@ final class CardTables implements ICardTables
     {
         $record = $this->rules->resolveActiveRuleset($new->getRuleset(), $new->getMode());
         $name = $this->rules->normalizeName($new->getName());
-        $seats = $this->rules->parseSeats($new->getSeats(), $actor->getUserId());
+        $hotSeat = $new->isHotSeat();
+        $seats = $this->rules->parseSeats($new->getSeats(), $actor->getUserId(), $hotSeat);
 
-        return (int) $this->transactionRunner->run(function () use ($actor, $record, $new, $name, $seats): int {
+        return (int) $this->transactionRunner->run(function () use (
+            $actor,
+            $record,
+            $new,
+            $name,
+            $seats,
+            $hotSeat,
+        ): int {
             $tableId = $this->tables->add(
                 $actor->getUserId(),
                 $record->getCode(),
                 trim($new->getMode()),
                 $name,
+                $hotSeat,
             );
             $rows = [];
             foreach ($seats as $index => $seat) {
@@ -162,7 +172,7 @@ final class CardTables implements ICardTables
                     'table_id' => $tableId,
                     'position' => $index + 1,
                     'user_id' => $index === 0 ? $actor->getUserId() : null,
-                    'reserved_user_id' => $index === 0 ? null : $seat['reservedUserId'],
+                    'reserved_user_id' => $hotSeat || $index === 0 ? null : $seat['reservedUserId'],
                     'deck_id' => null,
                 ];
             }
@@ -265,6 +275,10 @@ final class CardTables implements ICardTables
         $this->transactionRunner->run(function () use ($actor, $tableId, $seatId, $expectedVersion, &$position): void {
             [$table, $seats] = $this->lockTable($tableId);
             $this->assertMember($actor, $table, $seats);
+            if ($table->isHotSeat()) {
+                throw new CardTableDeniedException('Hot-seat table cannot be joined', null, ['field' => 'seatId']);
+            }
+
             $this->rules->assertStatus($table, TableStatus::PREPARING);
             $target = $this->rules->getSeatById($seats, $seatId);
             if (!$target instanceof CardTableSeatRecord) {
@@ -353,7 +367,7 @@ final class CardTables implements ICardTables
             $manifest = $this->setupRules->requireActiveTableManifest($table);
             $choices = $this->setup->findByTableId($tableId);
             $this->setupRules->validateStart($table, $manifest['record'], $manifest['mode'], $seats, $choices);
-            $deckData = $this->collectDeckData($seats, $manifest['mode']);
+            $deckData = $this->collectDeckData($table, $seats, $manifest['mode']);
             $this->setupRules->validateDrawCounts($manifest['mode'], $deckData['deck']);
             $this->rules->assertVersion($table, $expectedVersion);
             $created = $this->materialize(
@@ -439,13 +453,17 @@ final class CardTables implements ICardTables
             return null;
         }
 
-        $mySeat = $relation === 'host' || $relation === 'seat'
-            ? $this->rules->getSeatByUser($seats, $actor->getUserId())
-            : null;
+        $mySeat = null;
+        if ($table->isHotSeat()) {
+            $mySeat = $relation === 'host' ? $this->rules->getHostSeat($seats) : null;
+        } elseif ($relation === 'host' || $relation === 'seat') {
+            $mySeat = $this->rules->getSeatByUser($seats, $actor->getUserId());
+        }
+
         $occupied = 0;
         $free = 0;
         foreach ($seats as $seat) {
-            if ($seat->getUserId() !== null) {
+            if ($this->rules->isSeatOccupied($table, $seat)) {
                 $occupied++;
             } elseif ($seat->getReservedUserId() === null) {
                 $free++;
@@ -467,6 +485,7 @@ final class CardTables implements ICardTables
             $relation,
             $table->getCreatedAt()->toUnix(),
             $table->getUpdatedAt()->toUnix(),
+            $table->isHotSeat(),
         );
     }
 
@@ -643,13 +662,14 @@ final class CardTables implements ICardTables
     /**
      * Собирает определения колоды для зоны колоды/добора и секции других зон.
      *
+     * @param CardTableRecord $table Стол.
      * @param array<int, CardTableSeatRecord> $seats Стулья.
      * @param ManifestMode $mode Режим.
      *
      * @return array{deck: array<int, array<int, int>>,
      *     sections: array<int, array<int, array{section: ManifestDeckSection, definitionIds: array<int, int>}>>} Данные.
      */
-    private function collectDeckData(array $seats, ManifestMode $mode): array
+    private function collectDeckData(CardTableRecord $table, array $seats, ManifestMode $mode): array
     {
         $plan = $this->setupRules->getDeckPlan($mode);
         $deckConfig = $mode->getDeck();
@@ -660,7 +680,7 @@ final class CardTables implements ICardTables
         $deckZoneCode = $plan['deckZone']?->getCode();
         $result = ['deck' => [], 'sections' => []];
         foreach ($seats as $seat) {
-            if ($seat->getUserId() === null || $seat->getDeckId() === null) {
+            if (!$this->rules->isSeatOccupied($table, $seat) || $seat->getDeckId() === null) {
                 continue;
             }
 
@@ -759,7 +779,7 @@ final class CardTables implements ICardTables
         $nextPositions = [];
         $plan = $this->setupRules->getDeckPlan($mode);
         foreach ($seats as $seat) {
-            if ($seat->getUserId() === null) {
+            if (!$this->rules->isSeatOccupied($table, $seat)) {
                 continue;
             }
 
@@ -944,7 +964,7 @@ final class CardTables implements ICardTables
             }
 
             foreach ($seats as $seat) {
-                if ($seat->getUserId() === null) {
+                if (!$this->rules->isSeatOccupied($table, $seat)) {
                     continue;
                 }
 

@@ -53,8 +53,8 @@ function addField(type: ManifestType): void {
   emit('update:manifest', manifestMutationService.addField(props.manifest, type.code, field));
 }
 
-function updateType(code: string, title: string, active: boolean): void {
-  emit('update:manifest', manifestMutationService.updateType(props.manifest, code, title, active));
+function updateType(code: string, title: string, active: boolean, icon?: string | null): void {
+  emit('update:manifest', manifestMutationService.updateType(props.manifest, code, title, active, icon));
 }
 
 function toggleType(code: string, active: boolean): void {
@@ -89,6 +89,14 @@ function removeType(code: string): void {
               hide-details
               class="manifest-type-editor__title"
               @update:model-value="updateType(type.code, $event ?? '', type.active)"
+            />
+            <v-text-field
+              :model-value="type.icon ?? ''"
+              label="Иконка (mdi-...)"
+              density="compact"
+              hide-details
+              class="manifest-type-editor__icon"
+              @update:model-value="updateType(type.code, type.title, type.active, $event ?? '')"
             />
             <v-switch
               :model-value="type.active"
@@ -135,5 +143,9 @@ function removeType(code: string): void {
 <style scoped>
 .manifest-type-editor__title {
   min-width: 220px;
+}
+
+.manifest-type-editor__icon {
+  min-width: 180px;
 }
 </style>

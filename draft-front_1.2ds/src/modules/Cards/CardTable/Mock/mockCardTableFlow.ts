@@ -61,7 +61,7 @@ function maxPosition(cards: CardInstance[]): number {
 
 export const mockCardTableFlow = {
   async pushToStack(request: CardTableStackPushRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const stack = requireStackZone(context.table, request.stackZoneId);
     if (!canUseZone(stack.manifestZone, stack.zone, context.seat)) throw denied('stackZoneId');
     const card = instanceOfId(context.table.id, request.cardId);
@@ -86,11 +86,11 @@ export const mockCardTableFlow = {
     applyCardStateToZone(card, stack.zone, stack.manifestZone);
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async popFromStack(request: CardTableStackPopRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const stack = requireStackZone(context.table, request.stackZoneId);
     if (!canUseZone(stack.manifestZone, stack.zone, context.seat)) throw denied('stackZoneId');
     const target = requireCardZoneContext(context.table, request.targetZoneId);
@@ -112,11 +112,11 @@ export const mockCardTableFlow = {
     applyCardStateToZone(top, target.zone, target.manifestZone);
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async stackToGraveyard(request: CardTableStackToGraveyardRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     if (context.table.hostId !== MOCK_USER_ID && context.table.turnSeatId !== context.seat.id) {
       throw denied();
     }
@@ -146,11 +146,11 @@ export const mockCardTableFlow = {
 
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async untapMine(request: CardTableUntapMineRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const zoneIds = new Set(
       zonesOf(context.table.id)
         .filter((zone) => zone.seatId === context.seat.id)
@@ -161,11 +161,11 @@ export const mockCardTableFlow = {
     });
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async resetHand(request: CardTableResetHandRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const handContext = requireCardZoneContext(context.table, request.handZoneId);
     if (handContext.zone.seatId !== context.seat.id || handContext.manifestZone.scope !== 'seat') {
       throw denied('handZoneId');
@@ -200,11 +200,11 @@ export const mockCardTableFlow = {
 
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async setRound(request: CardTableSetRoundRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     if (context.table.hostId !== MOCK_USER_ID && context.table.turnSeatId !== context.seat.id) {
       throw denied();
     }
@@ -212,11 +212,11 @@ export const mockCardTableFlow = {
     context.table.round = mockCardTableValidation.normalizeRound(request.round);
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async setPhase(request: CardTableSetPhaseRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     if (context.table.hostId !== MOCK_USER_ID && context.table.turnSeatId !== context.seat.id) {
       throw denied();
     }
@@ -224,6 +224,6 @@ export const mockCardTableFlow = {
     context.table.phase = mockCardTableValidation.normalizePhase(request.phase);
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 };

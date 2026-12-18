@@ -30,7 +30,7 @@ describe('CardTableRealtimeApi', () => {
     const { engine, openSse, runAction } = engineWithSse();
     const api = new CardTableRealtimeApi(engine);
     const listener = vi.fn();
-    api.subscribe(7, listener);
+    api.subscribe(7, null, listener);
 
     expect(openSse).toHaveBeenCalledWith('/cards/sync', { tableId: 7 }, expect.any(Object));
     expect(runAction).not.toHaveBeenCalled();
@@ -49,7 +49,7 @@ describe('CardTableRealtimeApi', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const { engine, openSse } = engineWithSse();
     const api = new CardTableRealtimeApi(engine);
-    api.subscribe(7, vi.fn());
+    api.subscribe(7, null, vi.fn());
     handlersOf(openSse).onEvent('sync', { cursor: 15, version: 15, keys: [] });
     handlersOf(openSse).onEnd?.();
 
@@ -66,7 +66,7 @@ describe('CardTableRealtimeApi', () => {
     const { engine, openSse } = engineWithSse();
     const api = new CardTableRealtimeApi(engine);
     const onError = vi.fn();
-    api.subscribe(7, vi.fn(), onError);
+    api.subscribe(7, null, vi.fn(), onError);
     handlersOf(openSse).onEvent('sync', { cursor: 3, version: 2, keys: [] });
     handlersOf(openSse).onError({ code: 'INTERNAL', message: 'обрыв' });
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'INTERNAL' }));
@@ -84,7 +84,7 @@ describe('CardTableRealtimeApi', () => {
     const { engine, openSse } = engineWithSse();
     const api = new CardTableRealtimeApi(engine);
     const onError = vi.fn();
-    api.subscribe(7, vi.fn(), onError);
+    api.subscribe(7, null, vi.fn(), onError);
     handlersOf(openSse).onEvent('sync', { cursor: 9, version: 9, keys: [] });
     handlersOf(openSse).onError({ code: 'CARD_TABLE_DENIED', message: 'нет доступа' });
     vi.advanceTimersByTime(100000);
@@ -100,7 +100,7 @@ describe('CardTableRealtimeApi', () => {
     vi.useFakeTimers();
     const { engine, openSse } = engineWithSse();
     const api = new CardTableRealtimeApi(engine);
-    api.subscribe(7, vi.fn());
+    api.subscribe(7, null, vi.fn());
     handlersOf(openSse).onEvent('sync', { cursor: 12, version: 12, keys: [] });
     handlersOf(openSse).onError({ code: 'INTERNAL', message: 'обрыв' });
     api.retryNow();
@@ -115,8 +115,8 @@ describe('CardTableRealtimeApi', () => {
     const api = new CardTableRealtimeApi(engine);
     const first = vi.fn();
     const second = vi.fn();
-    const stopFirst = api.subscribe(7, first);
-    const stopSecond = api.subscribe(7, second);
+    const stopFirst = api.subscribe(7, null, first);
+    const stopSecond = api.subscribe(7, null, second);
     expect(openSse).toHaveBeenCalledTimes(1);
     handlersOf(openSse).onEvent('sync', { cursor: 5, version: 5, keys: [] });
     expect(first).toHaveBeenCalledTimes(1);
@@ -124,7 +124,7 @@ describe('CardTableRealtimeApi', () => {
 
     stopFirst();
     expect(close).not.toHaveBeenCalled();
-    api.subscribe(8, vi.fn());
+    api.subscribe(8, null, vi.fn());
     expect(close).toHaveBeenCalledTimes(1);
     expect(openSse).toHaveBeenLastCalledWith('/cards/sync', { tableId: 8 }, expect.anything());
     stopSecond();
@@ -135,7 +135,7 @@ describe('CardTableRealtimeApi', () => {
     const { engine, openSse } = engineWithSse();
     const api = new CardTableRealtimeApi(engine);
     const onOpen = vi.fn();
-    api.subscribe(7, vi.fn(), undefined, onOpen);
+    api.subscribe(7, null, vi.fn(), undefined, onOpen);
     handlersOf(openSse).onOpen?.();
     expect(onOpen).toHaveBeenCalledTimes(1);
     handlersOf(openSse).onEvent('sync', { cursor: 4, version: 4, keys: [] });
@@ -143,5 +143,68 @@ describe('CardTableRealtimeApi', () => {
     api.retryNow();
     handlersOf(openSse, 1).onOpen?.();
     expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  describe('CardTableRealtimeApi: seatId', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('передаёт seatId в query и переподключается при смене seatId без курсора, игнорируя старый поток', () => {
+      vi.useFakeTimers();
+      const closeFirst = vi.fn();
+      const closeSecond = vi.fn();
+      const openSse = vi.fn().mockReturnValueOnce({ close: closeFirst }).mockReturnValueOnce({ close: closeSecond });
+      const engine = { openSse, runAction: vi.fn() } as unknown as Engine;
+      const api = new CardTableRealtimeApi(engine);
+      const listener = vi.fn();
+      const onOpen = vi.fn();
+      const stop = api.subscribe(7, 5, listener, undefined, onOpen);
+      expect(openSse).toHaveBeenLastCalledWith('/cards/sync', { tableId: 7, seatId: 5 }, expect.any(Object));
+      handlersOf(openSse, 0).onEvent('sync', { cursor: 9, version: 9, keys: [] });
+      expect(listener).toHaveBeenCalledTimes(1);
+      listener.mockClear();
+
+      const stopSecond = api.subscribe(7, 6, listener, undefined, onOpen);
+      expect(closeFirst).toHaveBeenCalledTimes(1);
+      expect(openSse).toHaveBeenLastCalledWith('/cards/sync', { tableId: 7, seatId: 6 }, expect.any(Object));
+      handlersOf(openSse, 0).onEvent('sync', { cursor: 10, version: 10, keys: [] });
+      handlersOf(openSse, 0).onOpen?.();
+      expect(listener).not.toHaveBeenCalled();
+      expect(onOpen).not.toHaveBeenCalled();
+      handlersOf(openSse, 1).onOpen?.();
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      handlersOf(openSse, 1).onEvent('sync', { cursor: 10, version: 10, keys: [{ type: 'seat', id: 6 }] });
+      expect(listener).toHaveBeenCalledWith({ cursor: 10, version: 10, keys: [{ type: 'seat', id: 6 }] });
+      stop();
+      stopSecond();
+    });
+
+    it('терминальная ошибка старого seatId не блокирует новое соединение с другим seatId', () => {
+      vi.useFakeTimers();
+      const openSse = vi.fn().mockReturnValue({ close: vi.fn() });
+      const engine = { openSse } as unknown as Engine;
+      const api = new CardTableRealtimeApi(engine);
+      const onError = vi.fn();
+      api.subscribe(7, 5, vi.fn(), onError);
+      handlersOf(openSse, 0).onError({ code: 'CARD_TABLE_DENIED', message: 'нет доступа' });
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'CARD_TABLE_DENIED' }));
+      vi.advanceTimersByTime(100000);
+      expect(openSse).toHaveBeenCalledTimes(1);
+
+      api.subscribe(7, 6, vi.fn(), onError);
+      expect(openSse).toHaveBeenCalledTimes(2);
+      expect(openSse).toHaveBeenLastCalledWith('/cards/sync', { tableId: 7, seatId: 6 }, expect.any(Object));
+    });
+
+    it('повторный subscribe того же стола с тем же seatId не открывает новое соединение', () => {
+      const openSse = vi.fn().mockReturnValue({ close: vi.fn() });
+      const engine = { openSse } as unknown as Engine;
+      const api = new CardTableRealtimeApi(engine);
+      api.subscribe(7, 5, vi.fn());
+      api.subscribe(7, 5, vi.fn());
+      expect(openSse).toHaveBeenCalledTimes(1);
+    });
   });
 });

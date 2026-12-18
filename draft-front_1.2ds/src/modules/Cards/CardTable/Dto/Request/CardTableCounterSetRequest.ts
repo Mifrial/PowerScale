@@ -7,4 +7,5 @@ export interface CardTableCounterSetRequest {
   type: string;
   count: number;
   expectedVersion: number;
+  seatId?: number | null;
 }

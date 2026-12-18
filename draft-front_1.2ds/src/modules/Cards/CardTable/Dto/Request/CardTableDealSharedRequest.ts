@@ -3,4 +3,5 @@ export interface CardTableDealSharedRequest {
   deckZoneId: number;
   targetZoneId: number;
   expectedVersion: number;
+  seatId?: number | null;
 }

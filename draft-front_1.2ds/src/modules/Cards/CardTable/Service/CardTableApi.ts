@@ -53,8 +53,10 @@ export class CardTableApi implements ICardTableApi {
     return this.requireData(await this.engine.runAction<CardTablePage>('cardTable.findPage', query, signal));
   }
 
-  async getTable(id: number, signal?: AbortSignal): Promise<CardTableDetail> {
-    return this.requireData(await this.engine.runAction<CardTableDetail>('cardTable.get', { id }, signal));
+  async getTable(id: number, seatId?: number | null, signal?: AbortSignal): Promise<CardTableDetail> {
+    const payload = seatId != null ? { id, seatId } : { id };
+
+    return this.requireData(await this.engine.runAction<CardTableDetail>('cardTable.get', payload, signal));
   }
 
   async createTable(request: CardTableCreateRequest, signal?: AbortSignal): Promise<CardTableDetail> {

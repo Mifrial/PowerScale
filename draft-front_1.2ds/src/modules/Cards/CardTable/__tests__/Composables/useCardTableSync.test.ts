@@ -27,14 +27,23 @@ function createFakePort() {
   let onError: ((error: ActionFailure) => void) | null = null;
   let onOpen: (() => void) | null = null;
   const stop = vi.fn();
-  const port: ICardTableRealtimePort = {
-    subscribe: vi.fn((_tableId, nextListener, nextError, nextOpen) => {
+  const subscribe = vi.fn(
+    (
+      _tableId: number,
+      _seatId: number | null,
+      nextListener: (frame: CardTableSyncFrame) => void,
+      nextError?: (error: ActionFailure) => void,
+      nextOpen?: () => void,
+    ) => {
       listener = nextListener;
       onError = nextError ?? null;
       onOpen = nextOpen ?? null;
 
       return stop;
-    }),
+    },
+  );
+  const port: ICardTableRealtimePort = {
+    subscribe,
     retryNow: vi.fn(),
     resetCursor: vi.fn(),
   };
@@ -42,10 +51,33 @@ function createFakePort() {
   return {
     port,
     stop,
+    subscribe,
+    subscribedSeats: () => subscribe.mock.calls.map((call) => call[1]),
     emit: (frame: CardTableSyncFrame) => listener?.(frame),
     fail: (error: ActionFailure) => onError?.(error),
     opened: () => onOpen?.(),
   };
+}
+
+function hotDetailOf(version: number, mySeatId: number): CardTableDetail {
+  return {
+    table: { id: 1, name: 'Стол', version, hotSeat: true },
+    access: 'host',
+    mySeatId,
+    seats: [1, 2, 3].map((id, index) => ({
+      id,
+      position: index + 1,
+      userId: 1,
+      reservedUserId: null,
+      deckId: null,
+      isHost: index === 0,
+      handCount: 0,
+      counters: [],
+    })),
+    zones: [],
+    links: [],
+    setup: null,
+  } as unknown as CardTableDetail;
 }
 
 function mountPage(fakePort: ReturnType<typeof createFakePort>, getTable: ReturnType<typeof vi.fn>, tableId = 1) {
@@ -146,7 +178,7 @@ describe('useCardTableSync и useCardTablePage', () => {
       .fn()
       .mockResolvedValueOnce(version5)
       .mockImplementation(
-        (_id: number, signal?: AbortSignal) =>
+        (_id: number, _seatId: number | null, signal?: AbortSignal) =>
           new Promise<CardTableDetail>((_resolve) => {
             if (signal) signals.push(signal);
           }),
@@ -212,5 +244,36 @@ describe('useCardTableSync и useCardTablePage', () => {
     await firstRefresh;
     expect(page.detail.value?.table.version).toBe(8);
     app.unmount();
+  });
+
+  describe('useCardTableSync и useCardTablePage: hotSeat', () => {
+    it('смена activeSeatId переподписывает с новым seatId и просит refresh; ошибка удалённого стула ведёт к fallback и новому подключению', async () => {
+      const fake = createFakePort();
+      const getTable = vi
+        .fn()
+        .mockResolvedValueOnce(hotDetailOf(3, 1))
+        .mockImplementation((_id: number, seatId: number | null) => Promise.resolve(hotDetailOf(3, seatId ?? 1)));
+      const { page, app } = mountPage(fake, getTable);
+      await vi.waitFor(() => expect(page.detail.value?.mySeatId).toBe(1));
+      await vi.waitFor(() => expect(fake.subscribedSeats()).toContain(1));
+
+      page.setActiveSeat(2);
+      await vi.waitFor(() => expect(page.detail.value?.mySeatId).toBe(2));
+      expect(fake.subscribedSeats()).toContain(2);
+      expect(getTable).toHaveBeenCalledWith(1, 2, expect.any(AbortSignal));
+      expect(fake.subscribe.mock.calls.length).toBeGreaterThanOrEqual(2);
+
+      getTable.mockImplementation((_id: number, seatId: number | null) =>
+        seatId === 2
+          ? Promise.reject(new ActionFailure('CARD_NOT_FOUND', 'Стул удалён'))
+          : Promise.resolve(hotDetailOf(4, 1)),
+      );
+      fake.fail(new ActionFailure('CARD_NOT_FOUND', 'Стол недоступен'));
+      await vi.waitFor(() => expect(page.detail.value?.table.version).toBe(4));
+      expect(page.activeSeatId.value).toBe(1);
+      expect(fake.subscribedSeats()[fake.subscribedSeats().length - 1]).toBe(1);
+      expect(fake.subscribe.mock.calls.length).toBeGreaterThanOrEqual(3);
+      app.unmount();
+    });
   });
 });

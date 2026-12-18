@@ -339,6 +339,118 @@ abstract class CardTableHttpTestCase extends TestCase
     }
 
     /**
+     * Создаёт и запускает хот-сит DKI-стол на 2–6 стульях с деками и сетапом всех стульев.
+     *
+     * @param int $hostId Id хоста.
+     * @param int $seatCount Число стульев.
+     * @param bool $withSharedDeck Добавить табличную общую колоду с двумя картами.
+     *
+     * @return array<string, mixed> Контекст: tableId, seats, data, secondDeckId, detail.
+     */
+    protected function createRunningHotSeatDkiTable(
+        int $hostId,
+        int $seatCount = 3,
+        bool $withSharedDeck = false,
+    ): array {
+        $this->seedManifests();
+        if ($withSharedDeck) {
+            $dki = $this->cardManifests()->getByCode('dki');
+            $manifest = $dki->getManifest()->toArray();
+            $manifest['modes'][0]['zones'][] = [
+                'code' => 'shared_deck',
+                'title' => 'Общая колода',
+                'scope' => 'table',
+                'kind' => 'deck',
+                'visibility' => 'public',
+                'ownerOnly' => false,
+                'starting' => ['source' => 'manual', 'min' => 0, 'max' => 2],
+            ];
+            $this->admin()->update($dki->getId(), $manifest);
+        }
+
+        $this->setCardsActor($hostId);
+        $deckData = $this->seedDkiDeck();
+        $secondDeckId = $this->dispatch('cardDeck.create', [
+            'ruleset' => 'dki',
+            'mode' => 'commander',
+            'name' => 'Вторая колода',
+        ])['data']['id'];
+        $entries = $this->dispatch('cardDeck.updateEntries', [
+            'id' => $secondDeckId,
+            'entries' => [
+                ['definitionId' => $deckData['heroId'], 'count' => 1],
+                ['definitionId' => $deckData['wallId'], 'count' => 4],
+            ],
+        ]);
+        self::assertTrue($entries['success'], json_encode($entries, JSON_UNESCAPED_UNICODE) ?: '');
+
+        $seatInputs = [];
+        for ($index = 0; $index < $seatCount; $index++) {
+            $seatInputs[] = new JsonObject([]);
+        }
+
+        $created = $this->dispatch('cardTable.create', [
+            'ruleset' => 'dki',
+            'mode' => 'commander',
+            'name' => 'Хот-сит стол',
+            'seats' => $seatInputs,
+            'hotSeat' => true,
+        ]);
+        self::assertTrue($created['success'], json_encode($created, JSON_UNESCAPED_UNICODE) ?: '');
+        $tableId = $created['data']['table']['id'];
+        $seatIds = array_map(static fn (array $seat): int => $seat['id'], $created['data']['seats']);
+        $version = $created['data']['table']['version'];
+
+        foreach ($seatIds as $index => $seatId) {
+            $deckId = $index % 2 === 0 ? $deckData['deckId'] : $secondDeckId;
+            $deckResult = $this->dispatch('cardTable.setSeatDeck', [
+                'id' => $tableId,
+                'seatId' => $seatId,
+                'deckId' => $deckId,
+                'expectedVersion' => $version,
+            ]);
+            self::assertTrue($deckResult['success'], json_encode($deckResult, JSON_UNESCAPED_UNICODE) ?: '');
+            $version = $deckResult['data']['table']['version'];
+            $setupResult = $this->dispatch('cardTable.setSeatSetup', [
+                'id' => $tableId,
+                'seatId' => $seatId,
+                'zones' => [
+                    ['zoneCode' => 'hero', 'definitionIds' => [$deckData['heroId']]],
+                ],
+                'expectedVersion' => $version,
+            ]);
+            self::assertTrue($setupResult['success'], json_encode($setupResult, JSON_UNESCAPED_UNICODE) ?: '');
+            $version = $setupResult['data']['table']['version'];
+        }
+
+        if ($withSharedDeck) {
+            $tableSetup = $this->dispatch('cardTable.setTableSetup', [
+                'id' => $tableId,
+                'zones' => [
+                    ['zoneCode' => 'shared_deck', 'definitionIds' => [$deckData['wallId'], $deckData['heroId']]],
+                ],
+                'expectedVersion' => $version,
+            ]);
+            self::assertTrue($tableSetup['success'], json_encode($tableSetup, JSON_UNESCAPED_UNICODE) ?: '');
+            $version = $tableSetup['data']['table']['version'];
+        }
+
+        $started = $this->dispatch('cardTable.start', [
+            'id' => $tableId,
+            'expectedVersion' => $version,
+        ]);
+        self::assertTrue($started['success'], json_encode($started, JSON_UNESCAPED_UNICODE) ?: '');
+
+        return [
+            'tableId' => $tableId,
+            'seats' => $seatIds,
+            'data' => $deckData,
+            'secondDeckId' => $secondDeckId,
+            'detail' => $started['data'],
+        ];
+    }
+
+    /**
      * Создаёт и запускает duel-стол с одним типом карты и портретом.
      *
      * @param int $alice Id хоста.

@@ -41,7 +41,7 @@ async function parseOverrides(
   const raw = createRequest.overrides;
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) throw invalid('overrides', 'Оверрайды должны быть списком');
-  const context = requireCommandContext(createRequest.id, createRequest.expectedVersion);
+  const context = requireCommandContext(createRequest.id, createRequest.expectedVersion, createRequest.seatId ?? null);
   const { record } = requireManifest(context.table, false);
   const seen = new Set<string>();
   const result: ParsedOverride[] = [];
@@ -80,7 +80,7 @@ async function parseOverrides(
 
 export const mockCardTableTokens = {
   async createToken(request: CardTableTokenCreateRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const definitionId = request.definitionId ?? null;
     const sourceInstanceId = request.sourceInstanceId ?? null;
     if (definitionId === null && sourceInstanceId === null) {
@@ -167,11 +167,11 @@ export const mockCardTableTokens = {
     ]);
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async deleteToken(request: CardTableTokenDeleteRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const card = instanceOfId(context.table.id, request.cardId);
     const zone = zoneOfId(context.table.id, card.zoneId);
     const zoneContext = requireCardZoneContext(context.table, card.zoneId);
@@ -198,11 +198,11 @@ export const mockCardTableTokens = {
     );
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async convertToken(request: CardTableTokenConvertRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const card = instanceOfId(context.table.id, request.cardId);
     const zone = zoneOfId(context.table.id, card.zoneId);
     const zoneContext = requireCardZoneContext(context.table, card.zoneId);
@@ -218,6 +218,6 @@ export const mockCardTableTokens = {
     );
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 };

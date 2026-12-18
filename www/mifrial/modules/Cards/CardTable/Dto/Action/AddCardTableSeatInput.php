@@ -18,6 +18,7 @@ final class AddCardTableSeatInput implements IActionInput
      * @param int $position Позиция.
      * @param int $expectedVersion Ожидаемая версия.
      * @param ?int $reservedUserId Резерв.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class AddCardTableSeatInput implements IActionInput
         public readonly int $position,
         public readonly int $expectedVersion,
         public readonly ?int $reservedUserId = null,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

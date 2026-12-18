@@ -6,6 +6,7 @@ export interface CardTableSummary {
   hostId: number;
   ruleset: string;
   mode: string;
+  hotSeat: boolean;
   name: string;
   status: TableStatus;
   version: number;

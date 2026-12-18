@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { ActionFailure } from '@/modules/Core/Engine/Service/ActionFailure';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import { getCardTableApi } from '@/modules/Cards/CardTable/init';
 import { getCardDecksApi } from '@/modules/Cards/CardDeck/init';
 import type { CardDeck } from '@/modules/Cards/CardDeck/Dto/CardDeck';
+import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
+import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
+import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
 import CardTableSeatPanel from '@/modules/Cards/CardTable/Component/Prepare/CardTableSeatPanel.vue';
 import CardTableDeckPicker from '@/modules/Cards/CardTable/Component/Prepare/CardTableDeckPicker.vue';
 import TableSetupEditor from '@/modules/Cards/CardTable/Component/Prepare/TableSetupEditor.vue';
@@ -20,11 +23,26 @@ const decks = ref<CardDeck[]>([]);
 const decksLoading = ref(false);
 const decksError = ref<string | null>(null);
 const pending = ref<(() => Promise<void>) | null>(null);
+const switching = inject(CARD_TABLE_SWITCHING_KEY, null);
 
-const ownSeat = computed(() => props.detail.seats.find((seat) => seat.userId === props.currentUserId) ?? null);
+const activeSeat = computed(() => {
+  if (props.detail.mySeatId !== null) {
+    const byActive = props.detail.seats.find((seat) => seat.id === props.detail.mySeatId);
+    if (byActive) return byActive;
+  }
+  if (props.currentUserId == null) return null;
+
+  return props.detail.seats.find((seat) => seat.userId === props.currentUserId) ?? null;
+});
+const canEditActiveSeat = computed(
+  () =>
+    activeSeat.value !== null &&
+    cardTableViewService.canEditSeat(props.detail, activeSeat.value.id, props.currentUserId),
+);
 const isHost = computed(() => props.detail.access === 'host' && props.currentUserId === props.detail.table.hostId);
 
 async function run(action: () => Promise<CardTableDetail>): Promise<void> {
+  if (switching?.value === true) return;
   error.value = null;
   pending.value = async () => {
     await run(action);
@@ -55,24 +73,13 @@ function leave(): void {
 }
 
 function addSeat(position: number, reservedUserId: number | null): void {
-  void run(() =>
-    getCardTableApi().addSeat({
-      id: props.detail.table.id,
-      position,
-      reservedUserId,
-      expectedVersion: props.detail.table.version,
-    }),
-  );
+  const request = cardTableCommandService.buildAddSeatRequest(props.detail, position, reservedUserId);
+  void run(() => getCardTableApi().addSeat(request));
 }
 
 function removeSeat(seatId: number): void {
-  void run(() =>
-    getCardTableApi().removeSeat({
-      id: props.detail.table.id,
-      seatId,
-      expectedVersion: props.detail.table.version,
-    }),
-  );
+  const request = cardTableCommandService.buildRemoveSeatRequest(props.detail, seatId);
+  void run(() => getCardTableApi().removeSeat(request));
 }
 
 function setReservation(seatId: number, reservedUserId: number | null): void {
@@ -153,17 +160,17 @@ function retry(): void {
         />
       </v-col>
       <v-col cols="12" md="6" class="d-flex flex-column ga-3">
-        <template v-if="ownSeat && ownSeat.userId === currentUserId">
+        <template v-if="activeSeat && canEditActiveSeat">
           <CardTableDeckPicker
             :detail="detail"
-            :seat-id="ownSeat.id"
+            :seat-id="activeSeat.id"
             :current-user-id="currentUserId"
             @saved="onUpdated"
           />
-          <TableSetupEditor :detail="detail" scope="seat" :seat-id="ownSeat.id" @saved="onUpdated" />
+          <TableSetupEditor :detail="detail" scope="seat" :seat-id="activeSeat.id" @saved="onUpdated" />
         </template>
         <TableSetupEditor v-if="isHost" :detail="detail" scope="table" :seat-id="null" @saved="onUpdated" />
-        <v-alert v-if="detail.access === 'open'" type="info" variant="tonal" density="compact">
+        <v-alert v-if="detail.access === 'open' && !detail.table.hotSeat" type="info" variant="tonal" density="compact">
           Это подготовительный просмотр стола. Выберите свободный стул слева, чтобы участвовать.
         </v-alert>
       </v-col>

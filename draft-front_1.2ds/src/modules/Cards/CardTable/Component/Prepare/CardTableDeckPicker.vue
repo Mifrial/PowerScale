@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { ActionFailure } from '@/modules/Core/Engine/Service/ActionFailure';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardDeck } from '@/modules/Cards/CardDeck/Dto/CardDeck';
 import { getCardDecksApi } from '@/modules/Cards/CardDeck/init';
 import { getCardTableApi } from '@/modules/Cards/CardTable/init';
+import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
+import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
 
 const props = defineProps<{
   detail: CardTableDetail;
@@ -30,6 +32,8 @@ const deckItems = computed(() =>
   })),
 );
 const currentSeat = computed(() => props.detail.seats.find((seat) => seat.id === props.seatId) ?? null);
+const switching = inject(CARD_TABLE_SWITCHING_KEY, null);
+const isSwitching = computed(() => switching?.value === true);
 
 async function loadDecks(): Promise<void> {
   loading.value = true;
@@ -51,15 +55,12 @@ async function loadDecks(): Promise<void> {
 }
 
 async function save(): Promise<void> {
+  if (isSwitching.value) return;
   saving.value = true;
   error.value = null;
   try {
-    const updated = await getCardTableApi().setSeatDeck({
-      id: props.detail.table.id,
-      seatId: props.seatId,
-      deckId: selected.value,
-      expectedVersion: props.detail.table.version,
-    });
+    const request = cardTableCommandService.buildSetSeatDeckRequest(props.detail, props.seatId, selected.value);
+    const updated = await getCardTableApi().setSeatDeck(request);
     emit('saved', updated);
   } catch (caught) {
     const message = caught instanceof ActionFailure ? caught.message : 'Не удалось выбрать деку';
@@ -71,7 +72,7 @@ async function save(): Promise<void> {
 }
 
 watch(
-  () => props.seatId,
+  () => [props.seatId, props.detail.table.version],
   () => {
     selected.value = currentSeat.value?.deckId ?? null;
   },
@@ -103,7 +104,9 @@ onMounted(() => {
       <div class="d-flex align-center">
         <v-btn size="small" variant="tonal" :disabled="loading" @click="loadDecks">Обновить список</v-btn>
         <v-spacer />
-        <v-btn color="primary" size="small" :loading="saving" :disabled="loading" @click="save"> Сохранить деку </v-btn>
+        <v-btn color="primary" size="small" :loading="saving" :disabled="loading || isSwitching" @click="save">
+          Сохранить деку
+        </v-btn>
       </div>
     </v-card-text>
   </v-card>

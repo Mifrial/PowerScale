@@ -83,6 +83,7 @@ final class CardTableTokens implements ICardTableTokens
      * @param int $targetZoneId Целевая зона.
      * @param mixed $overrides Сырой список оверрайдов.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -94,6 +95,7 @@ final class CardTableTokens implements ICardTableTokens
         int $targetZoneId,
         mixed $overrides,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -205,6 +207,7 @@ final class CardTableTokens implements ICardTableTokens
                     'keys' => $this->deliveryKeys($newId, $targetZone),
                 ];
             },
+            $seatId,
         );
     }
 
@@ -215,6 +218,7 @@ final class CardTableTokens implements ICardTableTokens
      * @param int $tableId Стол.
      * @param int $cardId Фишка.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -223,6 +227,7 @@ final class CardTableTokens implements ICardTableTokens
         int $tableId,
         int $cardId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -267,6 +272,7 @@ final class CardTableTokens implements ICardTableTokens
                     'keys' => $this->deliveryKeys($card->getId(), $zone),
                 ];
             },
+            $seatId,
         );
     }
 
@@ -277,6 +283,7 @@ final class CardTableTokens implements ICardTableTokens
      * @param int $tableId Стол.
      * @param int $cardId Фишка.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -285,6 +292,7 @@ final class CardTableTokens implements ICardTableTokens
         int $tableId,
         int $cardId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -328,6 +336,7 @@ final class CardTableTokens implements ICardTableTokens
                     'keys' => $this->deliveryKeys($card->getId(), $zone),
                 ];
             },
+            $seatId,
         );
     }
 

@@ -18,6 +18,7 @@ final class FlipCardTableCardInput implements IActionInput
      * @param int $cardId Карта.
      * @param bool $faceUp Лицом вверх.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class FlipCardTableCardInput implements IActionInput
         public readonly int $cardId,
         public readonly bool $faceUp,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

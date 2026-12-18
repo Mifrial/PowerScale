@@ -3,4 +3,5 @@ export interface CardTableTransferCardRequest {
   cardId: number;
   targetZoneId: number;
   expectedVersion: number;
+  seatId?: number | null;
 }

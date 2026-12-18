@@ -49,9 +49,10 @@ final class CardTableTokensHttpService
             $input->targetZoneId,
             $input->overrides,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -64,9 +65,15 @@ final class CardTableTokensHttpService
     public function deleteToken(DeleteCardTableTokenInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->tokens->deleteToken($actor, $input->id, $input->cardId, $input->expectedVersion);
+        $meta = $this->tokens->deleteToken(
+            $actor,
+            $input->id,
+            $input->cardId,
+            $input->expectedVersion,
+            $input->seatId,
+        );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -79,8 +86,14 @@ final class CardTableTokensHttpService
     public function convertToken(ConvertCardTableTokenInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->tokens->convertToken($actor, $input->id, $input->cardId, $input->expectedVersion);
+        $meta = $this->tokens->convertToken(
+            $actor,
+            $input->id,
+            $input->cardId,
+            $input->expectedVersion,
+            $input->seatId,
+        );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 }

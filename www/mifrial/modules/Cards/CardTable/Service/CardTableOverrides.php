@@ -65,6 +65,7 @@ final class CardTableOverrides implements ICardTableOverrides
      * @param mixed $value Значение.
      * @param string $until Срок.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -76,6 +77,7 @@ final class CardTableOverrides implements ICardTableOverrides
         mixed $value,
         string $until,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -134,6 +136,7 @@ final class CardTableOverrides implements ICardTableOverrides
                     'keys' => $this->deliveryKeys($card, $zone),
                 ];
             },
+            $seatId,
         );
     }
 
@@ -145,6 +148,7 @@ final class CardTableOverrides implements ICardTableOverrides
      * @param int $cardId Экземпляр.
      * @param string $field Код поля.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -154,6 +158,7 @@ final class CardTableOverrides implements ICardTableOverrides
         int $cardId,
         string $field,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -194,6 +199,7 @@ final class CardTableOverrides implements ICardTableOverrides
                     'keys' => $this->deliveryKeys($card, $zone),
                 ];
             },
+            $seatId,
         );
     }
 

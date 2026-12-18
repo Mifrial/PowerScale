@@ -13,6 +13,11 @@ use Mifrial\Core\User\Field\UserReferenceField;
 
 /**
  * Карта таблицы стульев карточного стола `card_table_seat`.
+ *
+ * Уникальный ключ `(table_id, user_id)` сохраняется для обычных столов;
+ * в хот-сит-столе только стул position 1 хранит `user_id = host_id`, остальные
+ * стулья имеют `user_id = NULL` и `reserved_user_id = NULL`, а домен считает их
+ * занятыми через `CardTableSeatResolver::isSeatOccupied`.
  */
 final class CardTableSeatTable extends SmartTableDefinition
 {

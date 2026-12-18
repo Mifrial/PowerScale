@@ -14,6 +14,7 @@ export interface CardTableZone {
   visibility: ZoneVisibility;
   ownerOnly: boolean;
   active: boolean;
+  publicFace: boolean;
   position: number;
   count: number;
   hidden: boolean;

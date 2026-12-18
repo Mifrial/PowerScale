@@ -98,6 +98,7 @@ final class CardTableDeliveryMysqlTest extends CardTableHttpTestCase
             $deps->transactionRunner($locator),
             $deps->metaFactory($locator),
             $delivery,
+            $deps->counterRepository($locator),
         );
         $actorAlice = new RequestActor($alice, [CardPermissionKeys::TABLE_CREATE], false);
         $actorBob = new RequestActor($bob, [CardPermissionKeys::TABLE_CREATE], false);

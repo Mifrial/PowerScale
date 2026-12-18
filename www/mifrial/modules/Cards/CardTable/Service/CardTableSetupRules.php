@@ -38,6 +38,7 @@ final class CardTableSetupRules
      * @param ICardDecks $decks Деки.
      * @param ICardDefinitions $definitions Определения.
      * @param ICardSets $sets Наборы.
+     * @param CardTableSeatResolver $seatResolver Резолвер стульев.
      *
      * @return void
      */
@@ -46,6 +47,7 @@ final class CardTableSetupRules
         private readonly ICardDecks $decks,
         private readonly ICardDefinitions $definitions,
         private readonly ICardSets $sets,
+        private readonly CardTableSeatResolver $seatResolver = new CardTableSeatResolver(),
     ) {
     }
 
@@ -348,11 +350,27 @@ final class CardTableSetupRules
                 $hostSeat = $seat;
             }
 
-            if ($seat->getUserId() !== null) {
+            if ($this->seatResolver->isSeatOccupied($table, $seat)) {
                 $occupied++;
             }
 
             $reserved = $seat->getReservedUserId();
+            if ($table->isHotSeat()) {
+                if ($reserved !== null) {
+                    throw new CardInvalidException(
+                        'Hot-seat table does not support reservations',
+                        null,
+                        ['field' => 'reserved'],
+                    );
+                }
+
+                if ($seat->getPosition() !== 1 && $seat->getUserId() !== null) {
+                    throw new CardInvalidException('Hot-seat seat is invalid', null, ['field' => 'seats']);
+                }
+
+                continue;
+            }
+
             if ($reserved !== null && $seat->getUserId() !== $reserved) {
                 throw new CardInvalidException('Reserved seat is not occupied', null, ['field' => 'reserved']);
             }
@@ -382,7 +400,7 @@ final class CardTableSetupRules
     private function assertOccupiedSeatsHaveDecks(CardTableRecord $table, array $seats): void
     {
         foreach ($seats as $seat) {
-            if ($seat->getUserId() === null) {
+            if (!$this->seatResolver->isSeatOccupied($table, $seat)) {
                 continue;
             }
 
@@ -550,7 +568,7 @@ final class CardTableSetupRules
             }
 
             $seat = $seatMap[$seatId] ?? null;
-            if (!$seat instanceof CardTableSeatRecord || $seat->getUserId() === null) {
+            if (!$seat instanceof CardTableSeatRecord || !$this->seatResolver->isSeatOccupied($table, $seat)) {
                 throw $this->zoneError($field, 'Stored setup row belongs to inactive seat');
             }
         } elseif ($choice->getScopeKey() !== 'table' || $seatId !== null) {
@@ -578,7 +596,7 @@ final class CardTableSetupRules
     ): void {
         $this->validateTableStored($table, $manifestRecord, $mode, $grouped);
         foreach ($seats as $seat) {
-            if ($seat->getUserId() === null) {
+            if (!$this->seatResolver->isSeatOccupied($table, $seat)) {
                 continue;
             }
 

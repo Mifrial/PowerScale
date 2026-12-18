@@ -61,6 +61,9 @@ const {
   instanceOfId,
   findMode,
   getRelation,
+  resolveActiveSeat,
+  assertControlledSeat,
+  isSeatOccupied,
   seatOfUser,
   requireManifest,
   assertVersion,
@@ -136,8 +139,8 @@ export const mockCardTableApi: ICardTableApi = {
     return { items: structuredClone(summaries.slice(offset, offset + limit)), total: summaries.length };
   },
 
-  async getTable(id: number, _signal?: AbortSignal): Promise<CardTableDetail> {
-    return buildDetail(id);
+  async getTable(id: number, seatId?: number | null, _signal?: AbortSignal): Promise<CardTableDetail> {
+    return buildDetail(id, seatId ?? null);
   },
 
   async createTable(request: CardTableCreateRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
@@ -148,13 +151,15 @@ export const mockCardTableApi: ICardTableApi = {
     if (!mode || mode.active === false) throw invalid('mode', 'Режим выключен или отсутствует');
     const name = request.name.trim();
     if (name === '' || name.length > NAME_MAX) throw invalid('name', 'Некорректное название');
-    const seats = parseSeats(request.seats, MOCK_USER_ID);
+    const hotSeat = request.hotSeat === true;
+    const seats = parseSeats(request.seats, MOCK_USER_ID, hotSeat);
     const stamp = nowUnix();
     const table: CardTableInfo = {
       id: cardTableStore.nextTableId(),
       hostId: MOCK_USER_ID,
       ruleset: request.ruleset.trim(),
       mode: request.mode,
+      hotSeat,
       name,
       status: 'preparing',
       version: 1,
@@ -173,7 +178,7 @@ export const mockCardTableApi: ICardTableApi = {
         tableId: table.id,
         position: index + 1,
         userId: index === 0 ? MOCK_USER_ID : null,
-        reservedUserId: index === 0 ? null : seat.reservedUserId,
+        reservedUserId: hotSeat ? null : index === 0 ? null : seat.reservedUserId,
         deckId: null,
       });
     });
@@ -187,6 +192,7 @@ export const mockCardTableApi: ICardTableApi = {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
+    if (request.seatId != null) resolveActiveSeat(table, seats, request.seatId);
     if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     assertHost(table);
     const name = request.name.trim();
@@ -197,7 +203,7 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(table, seats);
     appendMockTableLog(chatId, table.id, `Переименовывает стол в «${name}»`);
 
-    return buildDetail(table.id);
+    return buildDetail(table.id, request.seatId ?? null);
   },
 
   async deleteTable(request: CardTableDeleteRequest, _signal?: AbortSignal): Promise<void> {
@@ -226,6 +232,7 @@ export const mockCardTableApi: ICardTableApi = {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
+    if (table.hotSeat) throw denied('seatId');
     if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     const target = seats.find((seat) => seat.id === request.seatId);
     if (!target) throw invalid('seatId', 'Стул не найден');
@@ -250,10 +257,10 @@ export const mockCardTableApi: ICardTableApi = {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
-    if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     if (table.hostId === MOCK_USER_ID) throw denied();
     const seat = seatOfUser(seats, MOCK_USER_ID);
     if (!seat) throw denied();
+    if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     assertVersion(table, request.expectedVersion);
     const chatId = ensureMockTableChat(table, seats);
     const position = seat.position;
@@ -273,6 +280,7 @@ export const mockCardTableApi: ICardTableApi = {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
+    if (request.seatId != null) resolveActiveSeat(table, seats, request.seatId);
     if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     assertHost(table);
     if (seats.length >= MAX_SEATS) throw invalid('seats', 'Слишком много стульев');
@@ -285,6 +293,9 @@ export const mockCardTableApi: ICardTableApi = {
     }
 
     const reserved = request.reservedUserId ?? null;
+    if (table.hotSeat && reserved !== null) {
+      throw invalid('reservedUserId', 'Хот-сит не поддерживает резервы');
+    }
     if (reserved !== null) {
       if (
         reserved < 1 ||
@@ -301,27 +312,30 @@ export const mockCardTableApi: ICardTableApi = {
       tableId: table.id,
       position: request.position,
       userId: null,
-      reservedUserId: reserved,
+      reservedUserId: table.hotSeat ? null : reserved,
       deckId: null,
     });
     bump(table);
     const chatId = ensureMockTableChat(table, seatsOf(table.id));
     appendMockTableLog(chatId, table.id, `Добавляет стул ${request.position}`);
 
-    return buildDetail(table.id);
+    return buildDetail(table.id, request.seatId ?? null);
   },
 
   async removeSeat(request: CardTableRemoveSeatRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
+    const activeSeatId =
+      request.activeSeatId != null && request.activeSeatId !== request.seatId ? request.activeSeatId : null;
     assertMember(table, seats);
+    if (activeSeatId !== null) resolveActiveSeat(table, seats, activeSeatId);
     if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     assertHost(table);
     const target = seats.find((seat) => seat.id === request.seatId);
     if (!target) throw notFound('Стул не найден');
     if (target.position === 1 || target.userId === table.hostId) throw invalid('seatId', 'Стул хоста нельзя удалить');
-    if (target.userId !== null) throw invalid('seatId', 'Занятый стул нельзя удалить');
     if (seats.length <= MIN_SEATS) throw invalid('seats', 'Нужно минимум два стула');
+    if (!table.hotSeat && target.userId !== null) throw invalid('seatId', 'Занятый стул нельзя удалить');
     assertVersion(table, request.expectedVersion);
     cardTableStore.replaceSeats(cardTableStore.getSeats().filter((seat) => seat.id !== target.id));
     cardTableStore.replaceSetupChoices(
@@ -329,22 +343,30 @@ export const mockCardTableApi: ICardTableApi = {
         .getSetupChoices()
         .filter((row) => row.tableId !== table.id || row.scopeKey !== `seat:${target.id}`),
     );
+    cardTableStore.replaceCounterRows(
+      cardTableStore
+        .getCounterRows()
+        .filter((row) => !(row.tableId === table.id && row.targetType === 'seat' && row.targetId === target.id)),
+    );
     bump(table);
     const chatId = ensureMockTableChat(table, seatsOf(table.id));
     appendMockTableLog(chatId, table.id, `Удаляет стул ${target.position}`);
 
-    return buildDetail(table.id);
+    return buildDetail(table.id, activeSeatId);
   },
 
   async setReservation(request: CardTableSetReservationRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
-    if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     assertHost(table);
+    if (table.hotSeat) throw invalid('seatId', 'Хот-сит не поддерживает резервы');
+    if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     const target = seats.find((seat) => seat.id === request.seatId);
     if (!target) throw notFound('Стул не найден');
-    if (target.position === 1 || target.userId !== null) throw invalid('seatId', 'Стул нельзя зарезервировать');
+    if (target.position === 1 || target.userId !== null) {
+      throw invalid('seatId', 'Стул нельзя зарезервировать');
+    }
     const reserved = request.reservedUserId;
     if (reserved !== null) {
       const busy = seats.some(
@@ -370,10 +392,8 @@ export const mockCardTableApi: ICardTableApi = {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
+    const target = assertControlledSeat(table, seats, request.seatId);
     if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
-    const target = seats.find((seat) => seat.id === request.seatId);
-    if (!target) throw notFound('Стул не найден');
-    if (target.userId !== MOCK_USER_ID) throw denied('seatId');
     requireManifest(table, true);
     if (request.deckId !== null) validateDeck(table, request.deckId);
     assertVersion(table, request.expectedVersion);
@@ -388,17 +408,15 @@ export const mockCardTableApi: ICardTableApi = {
         : `Выбирает деку для стула ${target.position}`,
     );
 
-    return buildDetail(table.id);
+    return buildDetail(table.id, request.seatId);
   },
 
   async setSeatSetup(request: CardTableSetSeatSetupRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
+    const target = assertControlledSeat(table, seats, request.seatId);
     if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
-    const target = seats.find((seat) => seat.id === request.seatId);
-    if (!target) throw notFound('Стул не найден');
-    if (target.userId !== MOCK_USER_ID) throw denied('seatId');
     const { record, mode } = requireManifest(table, true);
     const zones = parseZonesRaw(request.zones);
     validateManualChoices(table, record.manifest, mode, 'seat', zones);
@@ -408,13 +426,14 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(table, seatsOf(table.id));
     appendMockTableLog(chatId, table.id, `Меняет стартовые карты стула ${target.position}`);
 
-    return buildDetail(table.id);
+    return buildDetail(table.id, request.seatId);
   },
 
   async setTableSetup(request: CardTableSetTableSetupRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
+    if (request.seatId != null) resolveActiveSeat(table, seats, request.seatId);
     if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     assertHost(table);
     const { record, mode } = requireManifest(table, true);
@@ -426,13 +445,14 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(table, seatsOf(table.id));
     appendMockTableLog(chatId, table.id, 'Меняет стартовые карты стола');
 
-    return buildDetail(table.id);
+    return buildDetail(table.id, request.seatId ?? null);
   },
 
   async startTable(request: CardTableStartRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
+    if (request.seatId != null) resolveActiveSeat(table, seats, request.seatId);
     if (table.status !== 'preparing') throw invalid('status', 'Статус не допускает действие');
     assertHost(table);
     const { record, mode } = requireManifest(table, true);
@@ -446,13 +466,14 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(table, seatsOf(table.id));
     appendMockTableLog(chatId, table.id, 'Запускает стол');
 
-    return buildDetail(table.id);
+    return buildDetail(table.id, request.seatId ?? null);
   },
 
   async finishTable(request: CardTableFinishRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
     const table = requireTable(request.id);
     const seats = seatsOf(table.id);
     assertMember(table, seats);
+    if (request.seatId != null) resolveActiveSeat(table, seats, request.seatId);
     if (table.status !== 'running') throw invalid('status', 'Статус не допускает действие');
     assertHost(table);
     assertVersion(table, request.expectedVersion);
@@ -461,11 +482,11 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(table, seatsOf(table.id));
     appendMockTableLog(chatId, table.id, 'Завершает стол');
 
-    return buildDetail(table.id);
+    return buildDetail(table.id, request.seatId ?? null);
   },
 
   async shuffleDeck(request: CardTableShuffleDeckRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const { zone, manifestZone } = requireCardZoneContext(context.table, request.zoneId);
     if (manifestZone.kind !== 'deck') throw invalid('zoneId', 'Зона не является колодой');
     if (!canUseZone(manifestZone, zone, context.seat)) throw denied('zoneId');
@@ -475,11 +496,11 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
     appendMockTableLog(chatId, context.table.id, 'Перемешивает колоду');
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async moveCard(request: CardTableMoveCardRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const card = instanceOfId(context.tableId, request.cardId);
     const source = zoneOfId(context.tableId, card.zoneId);
     const target = zoneOfId(context.tableId, request.targetZoneId);
@@ -521,6 +542,11 @@ export const mockCardTableApi: ICardTableApi = {
       const desired = insertInstance(targetCards, card, request.targetPosition);
       applyPositions(sourceRemaining);
       applyCardStateToZone(card, target, targetManifest);
+      if (request.faceUp !== undefined && targetManifest.kind !== 'hand' && targetManifest.kind !== 'deck') {
+        card.faceUp = request.faceUp;
+      } else if (sourceManifest.kind === 'hand' && targetManifest.kind === 'battlefield') {
+        card.faceUp = true;
+      }
       card.zoneId = target.id;
       applyPositions(desired);
     }
@@ -540,11 +566,11 @@ export const mockCardTableApi: ICardTableApi = {
       isPublic ? card.id : undefined,
     );
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async drawTop(request: CardTableDrawTopRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const { zone: deck, manifestZone: deckManifest } = requireCardZoneContext(context.table, request.deckZoneId);
     const { zone: hand, manifestZone: handManifest } = requireCardZoneContext(context.table, request.handZoneId);
     if (deck.seatId !== context.seat.id || deckManifest.scope !== 'seat') throw denied('deckZoneId');
@@ -566,11 +592,11 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
     appendMockTableLog(chatId, context.table.id, 'Берёт карту из колоды в руку');
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async rotateCard(request: CardTableRotateCardRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const card = instanceOfId(context.tableId, request.cardId);
     const { zone, manifestZone } = requireCardZoneContext(context.table, card.zoneId);
     if (!canActOnCard(card, manifestZone, zone, context.seat)) throw denied('cardId');
@@ -588,11 +614,11 @@ export const mockCardTableApi: ICardTableApi = {
       isPublic ? card.id : undefined,
     );
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async flipCard(request: CardTableFlipCardRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const card = instanceOfId(context.tableId, request.cardId);
     const { zone, manifestZone } = requireCardZoneContext(context.table, card.zoneId);
     if (zone.seatId === null && manifestZone.kind === 'deck') throw denied();
@@ -611,11 +637,11 @@ export const mockCardTableApi: ICardTableApi = {
       isPublic ? card.id : undefined,
     );
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async transferCard(request: CardTableTransferCardRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const card = instanceOfId(context.tableId, request.cardId);
     const source = zoneOfId(context.tableId, card.zoneId);
     const target = zoneOfId(context.tableId, request.targetZoneId);
@@ -630,11 +656,11 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
     appendMockTableLog(chatId, context.table.id, 'Передаёт карту из руки');
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async dealFromSharedDeck(request: CardTableDealSharedRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const { zone: deck, manifestZone: deckManifest } = requireCardZoneContext(context.table, request.deckZoneId);
     if (deck.seatId !== null || deckManifest.scope !== 'table') throw denied('deckZoneId');
     if (deckManifest.kind !== 'deck') throw invalid('deckZoneId', 'Зона не является колодой');
@@ -647,14 +673,14 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
     appendMockTableLog(chatId, context.table.id, 'Раздаёт карту из общей колоды в руку');
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async setTurn(request: CardTableSetTurnRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     if (context.table.turnSeatId !== context.seat.id) throw denied();
     const target = context.seats.find((seat) => seat.id === request.targetSeatId);
-    if (!target || target.id === context.seat.id || target.userId === null) {
+    if (!target || target.id === context.seat.id || !isSeatOccupied(context.table, target)) {
       throw invalid('targetSeatId', 'Целевой стул недопустим');
     }
 
@@ -663,6 +689,6 @@ export const mockCardTableApi: ICardTableApi = {
     const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
     appendMockTableLog(chatId, context.table.id, `Передаёт ход на стул ${target.position}`);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 };

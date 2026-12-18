@@ -254,6 +254,39 @@ final class CardTableChatMysqlTest extends CardTableHttpTestCase
     }
 
     /**
+     * Хот-сит: член чата только хост, команды от активного стула журналируются без лишних участников.
+     *
+     * @return void
+     */
+    public function testHotSeatChatMembershipOnlyHostAndCommandsJournal(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $setup = $this->createRunningHotSeatDkiTable($alice, 3);
+        $tableId = $setup['tableId'];
+        $seat2 = $setup['seats'][1];
+        $chatId = $setup['detail']['table']['chatId'];
+        self::assertIsInt($chatId);
+        $chats = $this->chats();
+        self::assertSame([$alice], $chats->getMemberIds($chatId));
+        self::assertNotContains($bob, $chats->getMemberIds($chatId));
+        $this->setCardsActor($alice);
+        $view = $this->dispatch('cardTable.get', ['id' => $tableId, 'seatId' => $seat2]);
+        self::assertTrue($view['success']);
+        self::assertSame($seat2, $view['data']['mySeatId']);
+        self::assertSame([$alice], $chats->getMemberIds($chatId));
+        $round = $this->dispatch('cardTable.setRound', [
+            'id' => $tableId,
+            'round' => 3,
+            'expectedVersion' => $setup['detail']['table']['version'],
+            'seatId' => $seat2,
+        ]);
+        self::assertTrue($round['success'], json_encode($round, JSON_UNESCAPED_UNICODE) ?: '');
+        self::assertSame([$alice], $chats->getMemberIds($chatId));
+        self::assertSame($alice, $this->lastMessage($chatId, $alice)['userId']);
+    }
+
+    /**
      * Читает последнее сообщение чата.
      *
      * @param int $chatId Чат.

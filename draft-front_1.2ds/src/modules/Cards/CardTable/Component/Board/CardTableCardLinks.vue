@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardTableZone } from '@/modules/Cards/CardTable/Dto/CardTableZone';
 import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
@@ -10,23 +10,35 @@ import { useCardTableMutation } from '@/modules/Cards/CardTable/Composables/useC
 import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
 import { cardTableLinkService } from '@/modules/Cards/CardTable/Service/Instance/cardTableLinkService';
 import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
+import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
 import CardTableLinkDialog from '@/modules/Cards/CardTable/Component/Board/CardTableLinkDialog.vue';
 
-const props = defineProps<{
-  detail: CardTableDetail;
-  zone: CardTableZone;
-  card: CardInstanceView;
-  currentUserId: number | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    detail: CardTableDetail;
+    zone: CardTableZone;
+    card: CardInstanceView;
+    currentUserId: number | null;
+    showCreate?: boolean;
+  }>(),
+  { showCreate: true },
+);
 
 const emit = defineEmits<{ updated: [detail: CardTableDetail] }>();
 const mutation = useCardTableMutation(
   (detail) => emit('updated', detail),
   undefined,
   () => props.detail.table.version,
+  () => props.detail,
 );
 const dialogOpen = ref(false);
 const dialogKind = ref<CardLinkKind>('attach');
+const switching = inject(CARD_TABLE_SWITCHING_KEY, null);
+const isSwitching = computed(() => switching?.value === true);
+
+watch(isSwitching, (value) => {
+  if (value) dialogOpen.value = false;
+});
 const links = computed(() => cardTableLinkService.getVisibleLinksForCard(props.detail, props.card.id));
 const canLink = computed(
   () =>
@@ -80,7 +92,7 @@ async function unlink(link: CardLinkView): Promise<void> {
         Открепить
       </v-btn>
     </div>
-    <div v-if="canLink" class="d-flex flex-wrap ga-1">
+    <div v-if="props.showCreate && canLink" class="d-flex flex-wrap ga-1">
       <v-btn size="x-small" variant="text" @click="openDialog('attach')">Прикрепить к…</v-btn>
       <v-btn size="x-small" variant="text" @click="openDialog('embed')">Вложить под…</v-btn>
     </div>
@@ -91,6 +103,7 @@ async function unlink(link: CardLinkView): Promise<void> {
       </template>
     </v-alert>
     <CardTableLinkDialog
+      v-if="props.showCreate"
       v-model="dialogOpen"
       :detail="props.detail"
       :card="props.card"

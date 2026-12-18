@@ -3,4 +3,5 @@ export interface CardTableDrawTopRequest {
   deckZoneId: number;
   handZoneId: number;
   expectedVersion: number;
+  seatId?: number | null;
 }

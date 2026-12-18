@@ -35,7 +35,7 @@ final class RuleSetManifestValidatorTest extends TestCase
             static fn ($type): string => $type->getCode(),
             $dki->getTypes(),
         ));
-        self::assertCount(12, $dki->getTokenTypes());
+        self::assertCount(13, $dki->getTokenTypes());
         self::assertSame(
             RuleSetManifestSchema::ROOT_KEYS,
             array_keys($dki->toArray()),
@@ -328,6 +328,16 @@ final class RuleSetManifestValidatorTest extends TestCase
             }],
             'table ownerOnly zone' => [static function (array $data): array {
                 $data['modes'][0]['zones'][3]['ownerOnly'] = true;
+
+                return $data;
+            }],
+            'publicFace on private zone' => [static function (array $data): array {
+                $data['modes'][0]['zones'][0]['publicFace'] = true;
+
+                return $data;
+            }],
+            'publicFace not bool' => [static function (array $data): array {
+                $data['modes'][0]['zones'][0]['publicFace'] = 'yes';
 
                 return $data;
             }],

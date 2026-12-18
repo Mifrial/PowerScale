@@ -6,6 +6,7 @@ namespace Mifrial\Cards\CardTable\Table;
 
 use Mifrial\Cards\CardTable\Enum\TableStatus;
 use Mifrial\Core\SmartTable\Dto\FieldSettings;
+use Mifrial\Core\SmartTable\Field\BoolField;
 use Mifrial\Core\SmartTable\Field\DateTimeField;
 use Mifrial\Core\SmartTable\Field\IdField;
 use Mifrial\Core\SmartTable\Field\IntField;
@@ -59,6 +60,7 @@ final class CardTableTable extends SmartTableDefinition
             new IntField('turn_seat_id', $optional, 1, null),
             new IntField('round', FieldSettings::fromOptions(['required' => true, 'default' => 0]), 0, null),
             new StringField('phase', FieldSettings::fromOptions(['required' => true, 'default' => '']), 64),
+            new BoolField('hot_seat', FieldSettings::fromOptions(['required' => true, 'default' => false])),
             new DateTimeField('created_at', $now),
             new DateTimeField('updated_at', $now),
         ];

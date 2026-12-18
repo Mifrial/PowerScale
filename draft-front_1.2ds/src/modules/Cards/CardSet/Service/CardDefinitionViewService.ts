@@ -1,4 +1,5 @@
 import type { CardFieldType } from '@/modules/Cards/Card/Enum/CardFieldType';
+import type { CardLayoutSlot } from '@/modules/Cards/Card/Enum/CardLayoutSlot';
 import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
 import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
 import { getTypeSchemaService } from '@/modules/Cards/Card/init';
@@ -49,6 +50,51 @@ export class CardDefinitionViewService {
     }
 
     return model;
+  }
+
+  /**
+   * Поля указанного слота модели.
+   *
+   * @param model Модель предпросмотра.
+   * @param slot Слот раскладки.
+   */
+  getSlotFields(model: CardPreviewModel, slot: CardLayoutSlot): CardPreviewField[] {
+    return model.slots.find((entry) => entry.slot === slot)?.fields ?? [];
+  }
+
+  /**
+   * Есть ли у поля значение, которое стоит выводить.
+   *
+   * @param field Поле предпросмотра.
+   */
+  isDisplayField(field: CardPreviewField): boolean {
+    if (field.type === 'bool') return field.booleanValue === true;
+    if (field.type === 'tags') return field.tags.length > 0;
+    if (field.type === 'text') {
+      const trimmed = field.text.trim();
+
+      return trimmed !== '' && trimmed !== '—' && trimmed !== '-';
+    }
+    if (field.type === 'image') return field.fileId !== null || field.summary !== null;
+
+    return true;
+  }
+
+  /**
+   * Короткий текст поля для строки/статблока.
+   *
+   * @param field Поле предпросмотра.
+   */
+  formatInlineField(field: CardPreviewField): string {
+    if (field.type === 'tags') return field.tags.join(', ');
+    if (field.type === 'bool') return field.booleanValue === true ? field.title : '';
+    if (field.type === 'text') {
+      const trimmed = field.text.trim();
+
+      return trimmed === '—' || trimmed === '-' ? '' : trimmed;
+    }
+
+    return field.text;
   }
 
   private toPreviewField(

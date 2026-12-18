@@ -31,10 +31,11 @@ interface ICardTables
      *
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableSnapshot Снимок.
      */
-    public function getSnapshot(RequestActor $actor, int $tableId): CardTableSnapshot;
+    public function getSnapshot(RequestActor $actor, int $tableId, ?int $seatId = null): CardTableSnapshot;
 
     /**
      * Создаёт стол.

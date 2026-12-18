@@ -174,7 +174,7 @@ export class CardTableSetupService {
     const modeCode = detail.table.mode;
     const seat = detail.seats.find((entry) => entry.id === seatId);
     if (!seat) return { ready: false, reasons: ['Стул не найден'] };
-    if (seat.userId === null) reasons.push('Стул не занят');
+    if (!isSeatOccupied(detail, seat)) reasons.push('Стул не занят');
     if (this.needsDeck(manifest, modeCode)) {
       if (this.deckSourceCount(manifest, modeCode) !== 1) reasons.push('Манифест режима не задаёт колоду');
       if (seat.deckId === null) reasons.push('Не выбрана дека');
@@ -194,8 +194,8 @@ export class CardTableSetupService {
 
     if (detail.table.status !== 'preparing') reasons.push('Стол уже не в подготовке');
     if (detail.seats.length < 2 || detail.seats.length > 6) reasons.push('Нужно от 2 до 6 стульев');
-    employmentCheck(detail.seats, reasons);
-    if (detail.seats.filter((seat) => seat.userId !== null).length < 2) {
+    employmentCheck(detail.seats, reasons, detail.table.hotSeat);
+    if (detail.seats.filter((seat) => isSeatOccupied(detail, seat)).length < 2) {
       reasons.push('Нужно минимум два занятых стула');
     }
 
@@ -203,7 +203,7 @@ export class CardTableSetupService {
     if (this.needsDeck(manifest, detail.table.mode)) {
       if (this.deckSourceCount(manifest, detail.table.mode) !== 1) reasons.push('Манифест режима не задаёт колоду');
       detail.seats
-        .filter((seat) => seat.userId !== null)
+        .filter((seat) => isSeatOccupied(detail, seat))
         .forEach((seat) => {
           if (seat.deckId === null) reasons.push(`Стул ${seat.position}: не выбрана дека`);
         });
@@ -212,7 +212,7 @@ export class CardTableSetupService {
     this.checkManualZones(manifest, detail.table.mode, 'table', this.buildTableChoices(detail), reasons);
     const mySeatId = detail.mySeatId ?? detail.seats.find((seat) => seat.userId === userId)?.id ?? null;
     detail.seats
-      .filter((seat) => seat.userId !== null)
+      .filter((seat) => isSeatOccupied(detail, seat))
       .forEach((seat) => {
         const seatReasons = this.isSeatReady(detail, seat.id, mySeatId).reasons;
         seatReasons.forEach((reason) => reasons.push(`Стул ${seat.position}: ${reason}`));
@@ -221,16 +221,23 @@ export class CardTableSetupService {
     return { ready: reasons.length === 0, reasons };
   }
 
-  buildSeatCreate(reservedUserIds: (number | null)[]): CardTableSeatCreate[] {
+  buildSeatCreate(reservedUserIds: (number | null)[], hotSeat = false): CardTableSeatCreate[] {
+    if (hotSeat) return reservedUserIds.map(() => ({}));
+
     return reservedUserIds.map((reservedUserId, index) => ({
       reservedUserId: index === 0 ? null : reservedUserId,
     }));
   }
 }
 
-function employmentCheck(seats: CardTableSeat[], reasons: string[]): void {
+function isSeatOccupied(detail: CardTableDetail, seat: CardTableSeat): boolean {
+  return detail.table.hotSeat || seat.userId !== null;
+}
+
+function employmentCheck(seats: CardTableSeat[], reasons: string[], hotSeat = false): void {
   const hostSeat = seats.find((seat) => seat.position === 1);
   if (!hostSeat || !hostSeat.isHost) reasons.push('Хост должен занимать стул 1');
+  if (hotSeat) return;
   if (seats.some((seat) => seat.reservedUserId !== null && seat.userId !== seat.reservedUserId)) {
     reasons.push('Не все резервированные стулья заняты');
   }

@@ -80,6 +80,13 @@ final class ManifestTypeValidator
         $code = ManifestPayload::requireCode($map, 'code', $label);
         $title = ManifestPayload::requireString($map, 'title', $label, RuleSetManifestSchema::MAX_TITLE_LENGTH);
         $active = ManifestPayload::optionalBool($map, 'active', true, $label);
+        $icon = null;
+        if (array_key_exists('icon', $map) && $map['icon'] !== null) {
+            $icon = ManifestPayload::requireString($map, 'icon', $label, 64);
+            if (preg_match(RuleSetManifestSchema::FIELD_ICON_PATTERN, $icon) !== 1) {
+                throw new RuleSetManifestInvalidException($label . '.icon has invalid format');
+            }
+        }
         $fields = $this->fieldValidator->validateFields($map['fields'], $label . '.fields');
         $layout = $this->layoutValidator->validateLayout(
             $map['layout'],
@@ -87,7 +94,7 @@ final class ManifestTypeValidator
             $label . '.layout',
         );
 
-        return new ManifestType($code, $title, $active, $fields, $layout);
+        return new ManifestType($code, $title, $active, $fields, $layout, $icon);
     }
 
     /**

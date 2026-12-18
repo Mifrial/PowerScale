@@ -58,6 +58,7 @@ final class CardTableBulk implements ICardTableBulk
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -65,6 +66,7 @@ final class CardTableBulk implements ICardTableBulk
         RequestActor $actor,
         int $tableId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -139,6 +141,7 @@ final class CardTableBulk implements ICardTableBulk
                     'keys' => $keys,
                 ];
             },
+            $seatId,
         );
     }
 
@@ -150,6 +153,7 @@ final class CardTableBulk implements ICardTableBulk
      * @param int $handZoneId Рука.
      * @param int $graveyardZoneId Кладбище.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -159,6 +163,7 @@ final class CardTableBulk implements ICardTableBulk
         int $handZoneId,
         int $graveyardZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -231,6 +236,7 @@ final class CardTableBulk implements ICardTableBulk
                     'keys' => $keys,
                 ];
             },
+            $seatId,
         );
     }
 

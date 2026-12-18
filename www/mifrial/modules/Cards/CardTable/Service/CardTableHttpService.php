@@ -36,6 +36,7 @@ use Mifrial\Cards\CardTable\Dto\CardTableQuery;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableCommands;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTables;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableSeats;
+use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 
 /**
@@ -94,7 +95,7 @@ final class CardTableHttpService
      */
     public function get(GetCardTableInput $input): array
     {
-        return $this->responder->get($this->userAccess->requireActor(), $input->id);
+        return $this->responder->get($this->userAccess->requireActor(), $input->id, $input->seatId);
     }
 
     /**
@@ -112,6 +113,7 @@ final class CardTableHttpService
             'mode' => $input->mode,
             'name' => $input->name,
             'seats' => $input->seats,
+            'hotSeat' => $input->hotSeat,
         ]);
         $tableId = $this->tables->createTable($actor, $new);
 
@@ -128,9 +130,10 @@ final class CardTableHttpService
     public function update(UpdateCardTableInput $input): array
     {
         $actor = $this->userAccess->requireActor();
+        $this->validateActiveSeat($actor, $input->id, $input->seatId);
         $meta = $this->tables->updateTable($actor, $input->id, $input->name, $input->expectedVersion);
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -188,6 +191,7 @@ final class CardTableHttpService
     public function addSeat(AddCardTableSeatInput $input): array
     {
         $actor = $this->userAccess->requireActor();
+        $this->validateActiveSeat($actor, $input->id, $input->seatId);
         $meta = $this->seats->addSeat(
             $actor,
             $input->id,
@@ -196,7 +200,7 @@ final class CardTableHttpService
             $input->expectedVersion,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -209,9 +213,13 @@ final class CardTableHttpService
     public function removeSeat(RemoveCardTableSeatInput $input): array
     {
         $actor = $this->userAccess->requireActor();
+        $activeSeatId = $input->activeSeatId !== null && $input->activeSeatId !== $input->seatId
+            ? $input->activeSeatId
+            : null;
+        $this->validateActiveSeat($actor, $input->id, $activeSeatId);
         $meta = $this->seats->removeSeat($actor, $input->id, $input->seatId, $input->expectedVersion);
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $activeSeatId);
     }
 
     /**
@@ -247,7 +255,7 @@ final class CardTableHttpService
         $actor = $this->userAccess->requireActor();
         $meta = $this->seats->setSeatDeck($actor, $input->id, $input->seatId, $input->deckId, $input->expectedVersion);
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -262,7 +270,7 @@ final class CardTableHttpService
         $actor = $this->userAccess->requireActor();
         $meta = $this->seats->setSeatSetup($actor, $input->id, $input->seatId, $input->zones, $input->expectedVersion);
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -275,9 +283,10 @@ final class CardTableHttpService
     public function setTableSetup(SetCardTableTableSetupInput $input): array
     {
         $actor = $this->userAccess->requireActor();
+        $this->validateActiveSeat($actor, $input->id, $input->seatId);
         $meta = $this->seats->setTableSetup($actor, $input->id, $input->zones, $input->expectedVersion);
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -290,9 +299,10 @@ final class CardTableHttpService
     public function start(StartCardTableInput $input): array
     {
         $actor = $this->userAccess->requireActor();
+        $this->validateActiveSeat($actor, $input->id, $input->seatId);
         $meta = $this->tables->startTable($actor, $input->id, $input->expectedVersion);
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -305,9 +315,10 @@ final class CardTableHttpService
     public function finish(FinishCardTableInput $input): array
     {
         $actor = $this->userAccess->requireActor();
+        $this->validateActiveSeat($actor, $input->id, $input->seatId);
         $meta = $this->tables->finishTable($actor, $input->id, $input->expectedVersion);
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -320,9 +331,15 @@ final class CardTableHttpService
     public function shuffleDeck(ShuffleInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->commands->shuffleDeck($actor, $input->id, $input->zoneId, $input->expectedVersion);
+        $meta = $this->commands->shuffleDeck(
+            $actor,
+            $input->id,
+            $input->zoneId,
+            $input->expectedVersion,
+            $input->seatId,
+        );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -342,9 +359,11 @@ final class CardTableHttpService
             $input->targetZoneId,
             $input->targetPosition,
             $input->expectedVersion,
+            $input->seatId,
+            $input->faceUp,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -363,9 +382,10 @@ final class CardTableHttpService
             $input->deckZoneId,
             $input->handZoneId,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -384,9 +404,10 @@ final class CardTableHttpService
             $input->cardId,
             $input->rotated,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -399,9 +420,16 @@ final class CardTableHttpService
     public function flipCard(FlipCardTableCardInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->commands->flipCard($actor, $input->id, $input->cardId, $input->faceUp, $input->expectedVersion);
+        $meta = $this->commands->flipCard(
+            $actor,
+            $input->id,
+            $input->cardId,
+            $input->faceUp,
+            $input->expectedVersion,
+            $input->seatId,
+        );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -420,9 +448,10 @@ final class CardTableHttpService
             $input->cardId,
             $input->targetZoneId,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -441,9 +470,10 @@ final class CardTableHttpService
             $input->deckZoneId,
             $input->targetZoneId,
             $input->expectedVersion,
+            $input->seatId,
         );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
 
     /**
@@ -456,8 +486,35 @@ final class CardTableHttpService
     public function setTurn(SetCardTableTurnInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->commands->setTurn($actor, $input->id, $input->targetSeatId, $input->expectedVersion);
+        $meta = $this->commands->setTurn(
+            $actor,
+            $input->id,
+            $input->targetSeatId,
+            $input->expectedVersion,
+            $input->seatId,
+        );
 
-        return $this->responder->afterCommand($actor, $meta);
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
+    }
+
+    /**
+     * Проверяет явно выбранный активный стул до мутации.
+     *
+     * @param RequestActor $actor Актор.
+     * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
+     *
+     * @return void
+     */
+    private function validateActiveSeat(
+        RequestActor $actor,
+        int $tableId,
+        ?int $seatId,
+    ): void {
+        if ($seatId === null) {
+            return;
+        }
+
+        $this->tables->getSnapshot($actor, $tableId, $seatId);
     }
 }

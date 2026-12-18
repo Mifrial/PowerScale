@@ -60,14 +60,15 @@ final class CardTableDeliverySync
     {
         $actor = $this->userAccess->requireActor();
         $query = CardTableSyncQuery::fromRequest($httpRequest);
-        $opened = $this->delivery->open($actor, $query->getTableId());
+        $seatId = $query->getSeatId();
+        $opened = $this->delivery->open($actor, $query->getTableId(), $seatId);
         $deadline = $this->clock->now()
             + self::MAX_LIFETIME_SECONDS
             + random_int(0, self::LIFETIME_JITTER_SECONDS);
         $sseEmitter->start();
         try {
             $cursor = $this->writeInitial($sseEmitter, $actor, $query, $opened);
-            $this->loop($sseEmitter, $actor, $query->getTableId(), $cursor, $deadline);
+            $this->loop($sseEmitter, $actor, $query->getTableId(), $seatId, $cursor, $deadline);
         } catch (CardNotFoundException | CardTableDeniedException) {
             return;
         }
@@ -94,6 +95,7 @@ final class CardTableDeliverySync
     ): int {
         $tableId = $query->getTableId();
         $lastCursor = $query->getLastCursor();
+        $seatId = $query->getSeatId();
         if ($lastCursor === null || $lastCursor > $opened['cursor']) {
             $this->writeFrame($sseEmitter, $tableId, [
                 'cursor' => $opened['cursor'],
@@ -104,7 +106,7 @@ final class CardTableDeliverySync
             return $opened['cursor'];
         }
 
-        $frame = $this->delivery->tail($actor, $tableId, $lastCursor);
+        $frame = $this->delivery->tail($actor, $tableId, $lastCursor, $seatId);
         if ($frame === null) {
             return $lastCursor;
         }
@@ -120,6 +122,7 @@ final class CardTableDeliverySync
      * @param SseEmitter $sseEmitter Поток.
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      * @param int $cursor Исходный курсор.
      * @param int $deadline Unix-секунды потолка.
      *
@@ -132,6 +135,7 @@ final class CardTableDeliverySync
         SseEmitter $sseEmitter,
         RequestActor $actor,
         int $tableId,
+        ?int $seatId,
         int $cursor,
         int $deadline,
     ): void {
@@ -139,8 +143,17 @@ final class CardTableDeliverySync
         $tick = 0;
         while (!$this->clock->isAborted() && $this->clock->now() < $deadline) {
             $tick++;
-            $frame = $this->delivery->tail($actor, $tableId, $cursor);
-            $cursor = $this->writeTick($sseEmitter, $actor, $tableId, $cursor, $frame, $tick, $quiet);
+            $frame = $this->delivery->tail($actor, $tableId, $cursor, $seatId);
+            $cursor = $this->writeTick(
+                $sseEmitter,
+                $actor,
+                $tableId,
+                $seatId,
+                $cursor,
+                $frame,
+                $tick,
+                $quiet,
+            );
             $this->clock->sleep(self::TICK_SECONDS);
         }
     }
@@ -151,6 +164,7 @@ final class CardTableDeliverySync
      * @param SseEmitter $sseEmitter Поток.
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      * @param int $cursor Текущий курсор.
      * @param array{cursor: int, version: int, keys: array<int, array{type: string, id: int}>}|null $frame Кадр.
      * @param int $tick Номер тика.
@@ -165,6 +179,7 @@ final class CardTableDeliverySync
         SseEmitter $sseEmitter,
         RequestActor $actor,
         int $tableId,
+        ?int $seatId,
         int $cursor,
         ?array $frame,
         int $tick,
@@ -178,7 +193,7 @@ final class CardTableDeliverySync
         }
 
         if ($tick % self::ACCESS_CHECK_TICKS === 0) {
-            $this->delivery->assertStreamAccess($actor, $tableId);
+            $this->delivery->assertStreamAccess($actor, $tableId, $seatId);
         }
 
         $quiet++;

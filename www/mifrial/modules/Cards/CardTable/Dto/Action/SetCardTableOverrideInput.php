@@ -20,6 +20,7 @@ final class SetCardTableOverrideInput implements IActionInput
      * @param mixed $value Значение.
      * @param string $until Подпись срока.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -30,6 +31,7 @@ final class SetCardTableOverrideInput implements IActionInput
         public readonly mixed $value,
         public readonly string $until,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

@@ -17,6 +17,7 @@ final class ShuffleCardTableDeckInput implements IActionInput
      * @param int $id Стол.
      * @param int $zoneId Зона колоды.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class ShuffleCardTableDeckInput implements IActionInput
         public readonly int $id,
         public readonly int $zoneId,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

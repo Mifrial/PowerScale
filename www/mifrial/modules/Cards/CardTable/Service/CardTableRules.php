@@ -18,11 +18,13 @@ use Mifrial\Cards\CardTable\Constant\CardTableLimits;
 use Mifrial\Cards\CardTable\Dto\CardInstanceRecord;
 use Mifrial\Cards\CardTable\Dto\CardTableRecord;
 use Mifrial\Cards\CardTable\Dto\CardTableSeatRecord;
+use Mifrial\Cards\CardTable\Dto\CardTableSeatResolution;
 use Mifrial\Cards\CardTable\Dto\CardZoneRecord;
 use Mifrial\Cards\CardTable\Dto\TableSetupZoneInput;
 use Mifrial\Cards\CardTable\Enum\TableStatus;
 use Mifrial\Cards\CardTable\Exception\CardTableConflictException;
 use Mifrial\Cards\CardTable\Exception\CardTableDeniedException;
+use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Value\JsonObject;
 use Mifrial\Core\User\Interface\Service\IUserAccounts;
 
@@ -36,12 +38,14 @@ final class CardTableRules
      *
      * @param IRuleSetManifests $manifests Манифесты.
      * @param IUserAccounts $userAccounts Учётные записи.
+     * @param CardTableSeatResolver $seatResolver Резолвер стульев.
      *
      * @return void
      */
     public function __construct(
         private readonly IRuleSetManifests $manifests,
         private readonly IUserAccounts $userAccounts,
+        private readonly CardTableSeatResolver $seatResolver = new CardTableSeatResolver(),
     ) {
     }
 
@@ -158,10 +162,11 @@ final class CardTableRules
      *
      * @param mixed $raw Сырой список.
      * @param int $hostId Хост.
+     * @param bool $hotSeat Хот-сит режим (резервы запрещены).
      *
      * @return array<int, array{reservedUserId: int|null}> Стулья.
      */
-    public function parseSeats(mixed $raw, int $hostId): array
+    public function parseSeats(mixed $raw, int $hostId, bool $hotSeat = false): array
     {
         $list = $this->requireList($raw, 'seats');
         if (count($list) < CardTableLimits::MIN_SEATS || count($list) > CardTableLimits::MAX_SEATS) {
@@ -171,11 +176,19 @@ final class CardTableRules
         $seats = [];
         $reservedIds = [];
         foreach ($list as $index => $element) {
-            $reserved = $this->parseSeatReservation($element, $index, $hostId, $reservedIds);
+            $reserved = $this->parseSeatReservation($element, $index, $hostId, $reservedIds, $hotSeat);
+            if ($hotSeat && $reserved !== null) {
+                throw new CardInvalidException('Hot-seat table does not support reservations', null, [
+                    'field' => 'seats.' . $index . '.reservedUserId',
+                ]);
+            }
+
             $seats[] = ['reservedUserId' => $reserved];
         }
 
-        $this->assertReservedUsersUsable($seats, $hostId, []);
+        if (!$hotSeat) {
+            $this->assertReservedUsersUsable($seats, $hostId, []);
+        }
 
         return $seats;
     }
@@ -226,25 +239,72 @@ final class CardTableRules
      */
     public function getRelation(CardTableRecord $table, array $seats, int $userId): string
     {
-        if ($table->getHostId() === $userId) {
-            return 'host';
-        }
+        return $this->seatResolver->getRelation($table, $seats, $userId);
+    }
 
-        if ($this->getSeatByUser($seats, $userId) !== null) {
-            return 'seat';
-        }
+    /**
+     * Резолвит активный стул актора.
+     *
+     * @param CardTableRecord $table Стол.
+     * @param array<int, CardTableSeatRecord> $seats Стулья.
+     * @param RequestActor $actor Актор.
+     * @param int|null $requestedSeatId Запрошенный стул.
+     *
+     * @return CardTableSeatResolution Результат.
+     */
+    public function resolveActiveSeat(
+        CardTableRecord $table,
+        array $seats,
+        RequestActor $actor,
+        ?int $requestedSeatId = null,
+    ): CardTableSeatResolution {
+        return $this->seatResolver->resolve($table, $seats, $actor, $requestedSeatId);
+    }
 
-        if ($table->getStatus() !== TableStatus::PREPARING) {
-            return 'none';
-        }
+    /**
+     * Требует стул, контролируемый актором.
+     *
+     * @param CardTableRecord $table Стол.
+     * @param array<int, CardTableSeatRecord> $seats Стулья.
+     * @param RequestActor $actor Актор.
+     * @param int $seatId Целевой стул.
+     *
+     * @return CardTableSeatRecord Стул.
+     */
+    public function assertControlledSeat(
+        CardTableRecord $table,
+        array $seats,
+        RequestActor $actor,
+        int $seatId,
+    ): CardTableSeatRecord {
+        return $this->seatResolver->assertControlledSeat($table, $seats, $actor, $seatId);
+    }
 
-        foreach ($seats as $seat) {
-            if ($seat->getReservedUserId() === $userId) {
-                return 'reserved';
-            }
-        }
+    /**
+     * Занят ли стул по доменным правилам стола.
+     *
+     * @param CardTableRecord $table Стол.
+     * @param CardTableSeatRecord $seat Стул.
+     *
+     * @return bool Признак.
+     */
+    public function isSeatOccupied(CardTableRecord $table, CardTableSeatRecord $seat): bool
+    {
+        return $this->seatResolver->isSeatOccupied($table, $seat);
+    }
 
-        return $this->hasOpenSeat($seats) ? 'open' : 'none';
+    /**
+     * Контролирует ли актор стул.
+     *
+     * @param CardTableRecord $table Стол.
+     * @param CardTableSeatRecord $seat Стул.
+     * @param int $actorId Учётка.
+     *
+     * @return bool Признак.
+     */
+    public function isSeatControlled(CardTableRecord $table, CardTableSeatRecord $seat, int $actorId): bool
+    {
+        return $this->seatResolver->isSeatControlled($table, $seat, $actorId);
     }
 
     /**
@@ -288,19 +348,14 @@ final class CardTableRules
     /**
      * Есть ли свободный незарезервированный стул.
      *
+     * @param CardTableRecord $table Стол.
      * @param array<int, CardTableSeatRecord> $seats Стулья.
      *
      * @return bool Признак.
      */
-    public function hasOpenSeat(array $seats): bool
+    public function hasOpenSeat(CardTableRecord $table, array $seats): bool
     {
-        foreach ($seats as $seat) {
-            if ($seat->getUserId() === null && $seat->getReservedUserId() === null) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->seatResolver->hasOpenSeat($table, $seats);
     }
 
     /**
@@ -490,11 +545,17 @@ final class CardTableRules
      * @param int $index Индекс.
      * @param int $hostId Хост.
      * @param array<int, true> $reservedIds Уже встреченные резервы.
+     * @param bool $hotSeat Хот-сит режим.
      *
      * @return int|null Резерв.
      */
-    private function parseSeatReservation(mixed $element, int $index, int $hostId, array &$reservedIds): ?int
-    {
+    private function parseSeatReservation(
+        mixed $element,
+        int $index,
+        int $hostId,
+        array &$reservedIds,
+        bool $hotSeat,
+    ): ?int {
         $map = $this->objectMap($element, $index, 'seats');
         if (array_diff(array_keys($map), ['reservedUserId']) !== []) {
             throw new CardInvalidException('Card seat has unknown keys', null, ['field' => 'seats']);
@@ -509,6 +570,10 @@ final class CardTableRules
             throw new CardInvalidException('Reserved user is invalid', null, [
                 'field' => 'seats.' . $index . '.reservedUserId',
             ]);
+        }
+
+        if ($hotSeat) {
+            return $reserved;
         }
 
         if ($index === 0) {

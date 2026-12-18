@@ -33,7 +33,7 @@ function confirm(): void {
 
 <template>
   <v-dialog :model-value="props.modelValue" max-width="420" @update:model-value="emit('update:modelValue', $event)">
-    <v-card>
+    <v-card class="turn-picker-dialog">
       <v-card-title>Передать ход</v-card-title>
       <v-card-text>
         <v-select v-model="selected" :items="items" label="Стул" density="comfortable" />
@@ -46,3 +46,13 @@ function confirm(): void {
     </v-card>
   </v-dialog>
 </template>
+
+<style scoped>
+.turn-picker-dialog {
+  --v-theme-primary: 143, 211, 182;
+  --v-theme-surface: 29, 37, 34;
+  --v-theme-on-surface: 231, 236, 232;
+  background: linear-gradient(180deg, #27302c, #1d2522);
+  color: #e7ece8;
+}
+</style>

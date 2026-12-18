@@ -72,8 +72,8 @@ final class DkiManifest
                     'source' => 'seatDeck',
                     'shuffle' => true,
                 ]),
-                self::zone('graveyard', 'Кладбище', 'seat', 'graveyard', 'public', true, ['source' => 'none']),
-                self::zone('exile', 'Изгнание', 'seat', 'exile', 'public', true, ['source' => 'none']),
+                self::zone('graveyard', 'Кладбище', 'seat', 'graveyard', 'public', true, ['source' => 'none'], true),
+                self::zone('exile', 'Изгнание', 'seat', 'exile', 'public', true, ['source' => 'none'], true),
                 self::zone('battlefield', 'Поляна', 'seat', 'battlefield', 'public', true, ['source' => 'none']),
                 self::zone('talents1', 'Таланты I тира', 'seat', 'storage', 'private', true, ['source' => 'none']),
                 self::zone('talents2', 'Таланты II тира', 'seat', 'storage', 'private', true, ['source' => 'none']),
@@ -190,8 +190,8 @@ final class DkiManifest
     private static function publicSeatZones(): array
     {
         return [
-            self::zone('graveyard', 'Кладбище', 'seat', 'graveyard', 'public', true, ['source' => 'none']),
-            self::zone('exile', 'Изгнание', 'seat', 'exile', 'public', true, ['source' => 'none']),
+            self::zone('graveyard', 'Кладбище', 'seat', 'graveyard', 'public', true, ['source' => 'none'], true),
+            self::zone('exile', 'Изгнание', 'seat', 'exile', 'public', true, ['source' => 'none'], true),
             self::zone('hero', 'Герой', 'seat', 'storage', 'public', true, [
                 'source' => 'manual',
                 'min' => 1,
@@ -216,6 +216,7 @@ final class DkiManifest
      * @param string $visibility Видимость.
      * @param bool $ownerOnly Только владелец.
      * @param array<string, mixed> $starting Старт.
+     * @param bool $publicFace Карты видны всем.
      *
      * @return array<string, mixed> Зона.
      */
@@ -227,6 +228,7 @@ final class DkiManifest
         string $visibility,
         bool $ownerOnly,
         array $starting,
+        bool $publicFace = false,
     ): array {
         return [
             'code' => $code,
@@ -235,6 +237,7 @@ final class DkiManifest
             'kind' => $kind,
             'visibility' => $visibility,
             'ownerOnly' => $ownerOnly,
+            'publicFace' => $publicFace,
             'starting' => $starting,
         ];
     }
@@ -267,10 +270,11 @@ final class DkiManifest
         return [
             'code' => 'hero',
             'title' => 'Герой',
+            'icon' => 'mdi-shield-crown-outline',
             'fields' => [
                 [
                     'code' => 'hp',
-                    'title' => 'Здоровье',
+                    'title' => 'HP',
                     'type' => 'number',
                     'required' => true,
                     'icon' => 'mdi-heart-outline',
@@ -323,6 +327,7 @@ final class DkiManifest
         return [
             'code' => 'creature',
             'title' => 'Существо',
+            'icon' => 'mdi-skull-outline',
             'fields' => [
                 [
                     'code' => 'mana_cost',
@@ -378,6 +383,7 @@ final class DkiManifest
         return [
             'code' => 'wall',
             'title' => 'Стена',
+            'icon' => 'mdi-wall',
             'fields' => [
                 [
                     'code' => 'mana_cost',
@@ -432,6 +438,7 @@ final class DkiManifest
         return [
             'code' => 'enchantment',
             'title' => 'Чары',
+            'icon' => 'mdi-magic-staff',
             'fields' => self::simpleTypeFields(),
             'layout' => self::simpleTypeLayout(),
         ];
@@ -447,6 +454,7 @@ final class DkiManifest
         return [
             'code' => 'spell',
             'title' => 'Волшебство',
+            'icon' => 'mdi-auto-fix',
             'fields' => self::simpleTypeFields(),
             'layout' => self::simpleTypeLayout(),
         ];
@@ -462,6 +470,7 @@ final class DkiManifest
         return [
             'code' => 'talent',
             'title' => 'Талант',
+            'icon' => 'mdi-star-circle-outline',
             'fields' => [
                 [
                     'code' => 'tier',
@@ -495,6 +504,7 @@ final class DkiManifest
         return [
             'code' => 'artifact',
             'title' => 'Артефакт',
+            'icon' => 'mdi-diamond-stone',
             'fields' => self::simpleTypeFields(),
             'layout' => self::simpleTypeLayout(),
         ];
@@ -537,14 +547,14 @@ final class DkiManifest
     }
 
     /**
-     * Двенадцать типов жетонов/счётчиков DKI.
+     * Типы жетонов/счётчиков DKI.
      *
      * @return array<int, array<string, string>> Типы жетонов.
      */
     private static function tokenTypes(): array
     {
         return [
-            ['code' => 'hp', 'title' => 'Здоровье',],
+            ['code' => 'hp', 'title' => 'HP',],
             ['code' => 'mana', 'title' => 'Мана',],
             ['code' => 'leadership', 'title' => 'Лидерство',],
             ['code' => 'attack', 'title' => 'Атака',],
@@ -554,6 +564,7 @@ final class DkiManifest
             ['code' => 'bond', 'title' => 'Жетон Уз',],
             ['code' => 'flesh', 'title' => 'Плоть',],
             ['code' => 'bone', 'title' => 'Кость',],
+            ['code' => '+0/+1', 'title' => 'Жетон +0/+1',],
             ['code' => '+1/+1', 'title' => 'Жетон +1/+1',],
             ['code' => 'shield', 'title' => 'Щит',],
         ];

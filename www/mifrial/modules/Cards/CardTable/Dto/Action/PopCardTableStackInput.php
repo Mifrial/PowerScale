@@ -18,6 +18,7 @@ final class PopCardTableStackInput implements IActionInput
      * @param int $stackZoneId Зона стека.
      * @param int $targetZoneId Целевая зона.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class PopCardTableStackInput implements IActionInput
         public readonly int $stackZoneId,
         public readonly int $targetZoneId,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

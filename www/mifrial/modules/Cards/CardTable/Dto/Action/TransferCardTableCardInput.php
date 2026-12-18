@@ -18,6 +18,7 @@ final class TransferCardTableCardInput implements IActionInput
      * @param int $cardId Карта.
      * @param int $targetZoneId Целевая зона.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class TransferCardTableCardInput implements IActionInput
         public readonly int $cardId,
         public readonly int $targetZoneId,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

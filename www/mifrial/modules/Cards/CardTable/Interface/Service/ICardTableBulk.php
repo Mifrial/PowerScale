@@ -18,6 +18,7 @@ interface ICardTableBulk
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -25,6 +26,7 @@ interface ICardTableBulk
         RequestActor $actor,
         int $tableId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -35,6 +37,7 @@ interface ICardTableBulk
      * @param int $handZoneId Рука.
      * @param int $graveyardZoneId Кладбище.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -44,5 +47,6 @@ interface ICardTableBulk
         int $handZoneId,
         int $graveyardZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 }

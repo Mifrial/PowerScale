@@ -327,6 +327,43 @@ describe('mockCardTableApi: жизненный цикл и проекции', ()
     await expect(mockCardTableApi.getTable(1)).rejects.toMatchObject({ code: 'CARD_NOT_FOUND' });
   });
 
+  it('розыгрыш на поле: по умолчанию лицом вверх, faceUp=false закрывает карту', async () => {
+    const template = cardTableStore
+      .getZones()
+      .find((zone) => zone.tableId === 1 && zone.seatId === 1 && zone.code === 'graveyard')!;
+    const battlefieldId = cardTableStore.nextZoneId();
+    cardTableStore.replaceZones([
+      ...cardTableStore.getZones(),
+      { ...template, id: battlefieldId, code: 'battlefield', position: 9 },
+    ]);
+    const detail = await mockCardTableApi.getTable(1);
+    const hand = detail.zones.find((zone) => zone.seatId === 1 && zone.kind === 'hand')!;
+    const field = detail.zones.find((zone) => zone.id === battlefieldId)!;
+    const [first, second] = hand.cards;
+
+    const playedOpen = await mockCardTableApi.moveCard({
+      id: 1,
+      cardId: first!.id,
+      targetZoneId: field.id,
+      targetPosition: field.cards.length,
+      expectedVersion: detail.table.version,
+    });
+    const openCard = playedOpen.zones.flatMap((zone) => zone.cards).find((card) => card.id === first!.id)!;
+    expect(openCard.faceUp).toBe(true);
+
+    const fieldAfter = playedOpen.zones.find((zone) => zone.id === field.id)!;
+    const playedHidden = await mockCardTableApi.moveCard({
+      id: 1,
+      cardId: second!.id,
+      targetZoneId: field.id,
+      targetPosition: fieldAfter.cards.length,
+      expectedVersion: playedOpen.table.version,
+      faceUp: false,
+    });
+    const hiddenCard = playedHidden.zones.flatMap((zone) => zone.cards).find((card) => card.id === second!.id)!;
+    expect(hiddenCard.faceUp).toBe(false);
+  });
+
   it('вторая система duel работает без DKI-ветвлений: создание, setup, старт', async () => {
     const created = await mockCardTableApi.createTable({
       ruleset: 'duel',

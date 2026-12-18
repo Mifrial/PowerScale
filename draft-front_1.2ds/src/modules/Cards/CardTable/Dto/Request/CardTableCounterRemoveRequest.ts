@@ -6,4 +6,5 @@ export interface CardTableCounterRemoveRequest {
   targetId?: number | null;
   type: string;
   expectedVersion: number;
+  seatId?: number | null;
 }

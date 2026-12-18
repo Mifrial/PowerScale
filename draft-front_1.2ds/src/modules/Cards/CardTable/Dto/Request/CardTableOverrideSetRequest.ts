@@ -7,4 +7,5 @@ export interface CardTableOverrideSetRequest {
   value: OverrideValue;
   until: string;
   expectedVersion: number;
+  seatId?: number | null;
 }

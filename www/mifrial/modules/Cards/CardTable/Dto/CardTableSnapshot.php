@@ -26,6 +26,7 @@ final class CardTableSnapshot
      * @param array<int, CardCounterRecord> $counterRecords Счётчики.
      * @param array<int, CardOverrideRecord> $overrideRecords Оверрайды.
      * @param array<int, CardLinkRecord> $linkRecords Связи.
+     * @param int|null $activeSeatId Активный стул актора.
      *
      * @return void
      */
@@ -40,6 +41,7 @@ final class CardTableSnapshot
         private readonly array $counterRecords = [],
         private readonly array $overrideRecords = [],
         private readonly array $linkRecords = [],
+        private readonly ?int $activeSeatId = null,
     ) {
     }
 
@@ -141,5 +143,15 @@ final class CardTableSnapshot
     public function getLinkRecords(): array
     {
         return $this->linkRecords;
+    }
+
+    /**
+     * Активный стул актора.
+     *
+     * @return int|null Id стула.
+     */
+    public function getActiveSeatId(): ?int
+    {
+        return $this->activeSeatId;
     }
 }

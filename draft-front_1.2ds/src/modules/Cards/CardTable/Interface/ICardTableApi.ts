@@ -43,7 +43,7 @@ import type { CardTableQuery } from '@/modules/Cards/CardTable/Dto/CardTableQuer
 
 export interface ICardTableApi {
   findTables(query?: CardTableQuery, signal?: AbortSignal): Promise<CardTablePage>;
-  getTable(id: number, signal?: AbortSignal): Promise<CardTableDetail>;
+  getTable(id: number, seatId?: number | null, signal?: AbortSignal): Promise<CardTableDetail>;
   createTable(request: CardTableCreateRequest, signal?: AbortSignal): Promise<CardTableDetail>;
   updateTable(request: CardTableUpdateRequest, signal?: AbortSignal): Promise<CardTableDetail>;
   deleteTable(request: CardTableDeleteRequest, signal?: AbortSignal): Promise<void>;

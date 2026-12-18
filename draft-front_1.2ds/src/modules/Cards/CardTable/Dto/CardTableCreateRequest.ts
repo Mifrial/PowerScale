@@ -4,5 +4,6 @@ export interface CardTableCreateRequest {
   ruleset: string;
   mode: string;
   name: string;
+  hotSeat?: boolean;
   seats: CardTableSeatCreate[];
 }

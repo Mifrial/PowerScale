@@ -26,6 +26,7 @@ final class CardTableSummary
      * @param string $relation Роль.
      * @param int $createdAt Создан.
      * @param int $updatedAt Изменён.
+     * @param bool $hotSeat Хот-сит режим.
      *
      * @return void
      */
@@ -44,6 +45,7 @@ final class CardTableSummary
         private readonly string $relation,
         private readonly int $createdAt,
         private readonly int $updatedAt,
+        private readonly bool $hotSeat = false,
     ) {
     }
 
@@ -59,6 +61,7 @@ final class CardTableSummary
             'hostId' => $this->hostId,
             'ruleset' => $this->ruleset,
             'mode' => $this->mode,
+            'hotSeat' => $this->hotSeat,
             'name' => $this->name,
             'status' => $this->status,
             'version' => $this->version,
@@ -70,6 +73,16 @@ final class CardTableSummary
             'createdAt' => $this->createdAt,
             'updatedAt' => $this->updatedAt,
         ];
+    }
+
+    /**
+     * Хот-сит режим.
+     *
+     * @return bool Признак.
+     */
+    public function isHotSeat(): bool
+    {
+        return $this->hotSeat;
     }
 
     /**

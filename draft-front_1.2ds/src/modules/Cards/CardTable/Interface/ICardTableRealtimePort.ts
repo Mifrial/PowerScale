@@ -5,6 +5,7 @@ import type { CardTableSyncFrame } from '@/modules/Cards/CardTable/Dto/Sync/Card
 export interface ICardTableRealtimePort {
   subscribe(
     tableId: number,
+    seatId: number | null,
     listener: (frame: CardTableSyncFrame) => void,
     onError?: (error: ActionFailure) => void,
     onOpen?: () => void,

@@ -17,6 +17,7 @@ final class RemoveCardTableSeatInput implements IActionInput
      * @param int $id Стол.
      * @param int $seatId Стул.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $activeSeatId Активный стул для проекции ответа.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class RemoveCardTableSeatInput implements IActionInput
         public readonly int $id,
         public readonly int $seatId,
         public readonly int $expectedVersion,
+        public readonly ?int $activeSeatId = null,
     ) {
     }
 }

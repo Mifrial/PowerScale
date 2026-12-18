@@ -18,6 +18,7 @@ final class PushCardTableStackInput implements IActionInput
      * @param int $cardId Карта.
      * @param int $stackZoneId Зона стека.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class PushCardTableStackInput implements IActionInput
         public readonly int $cardId,
         public readonly int $stackZoneId,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

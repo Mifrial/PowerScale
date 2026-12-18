@@ -104,22 +104,67 @@ function zoneIsActive(zone: ManifestZone): boolean {
   return zone.active !== false;
 }
 
-function hasOpenSeat(seats: CardTableSeatRecord[]): boolean {
+function isSeatOccupied(table: CardTableInfo, seat: CardTableSeatRecord): boolean {
+  return table.hotSeat || seat.userId !== null;
+}
+
+function hasOpenSeat(table: CardTableInfo, seats: CardTableSeatRecord[]): boolean {
+  if (table.hotSeat) return false;
+
   return seats.some((seat) => seat.userId === null && seat.reservedUserId === null);
 }
 
 function getRelation(table: CardTableInfo, seats: CardTableSeatRecord[], userId: number): CardTableRelation | 'none' {
   if (table.hostId === userId) return 'host';
+  if (table.hotSeat) return 'none';
   if (seats.some((seat) => seat.userId === userId)) return 'seat';
   if (table.status !== 'preparing') return 'none';
   if (seats.some((seat) => seat.reservedUserId === userId)) return 'reserved';
-  if (hasOpenSeat(seats)) return 'open';
+  if (hasOpenSeat(table, seats)) return 'open';
 
   return 'none';
 }
 
 function seatOfUser(seats: CardTableSeatRecord[], userId: number): CardTableSeatRecord | null {
   return seats.find((seat) => seat.userId === userId) ?? null;
+}
+
+function resolveActiveSeat(
+  table: CardTableInfo,
+  seats: CardTableSeatRecord[],
+  requestedSeatId: number | null = null,
+): { relation: CardTableRelation; seat: CardTableSeatRecord | null } {
+  const relation = getRelation(table, seats, MOCK_USER_ID);
+  if (relation === 'none') throw notFound();
+  if (table.hotSeat) {
+    if (requestedSeatId === null) {
+      const seat = seats.find((entry) => entry.position === 1) ?? null;
+      if (!seat) throw notFound('Стул не найден');
+
+      return { relation, seat };
+    }
+    const seat = seats.find((entry) => entry.id === requestedSeatId) ?? null;
+    if (!seat) throw notFound('Стул не найден');
+
+    return { relation, seat };
+  }
+  const ownSeat = seatOfUser(seats, MOCK_USER_ID);
+  if (requestedSeatId === null) return { relation, seat: ownSeat };
+  const seat = seats.find((entry) => entry.id === requestedSeatId) ?? null;
+  if (!seat) throw notFound('Стул не найден');
+  if (!ownSeat || ownSeat.id !== seat.id) throw denied('seatId');
+
+  return { relation, seat: ownSeat };
+}
+
+function assertControlledSeat(table: CardTableInfo, seats: CardTableSeatRecord[], seatId: number): CardTableSeatRecord {
+  if (getRelation(table, seats, MOCK_USER_ID) === 'none') throw notFound();
+  const seat = seats.find((entry) => entry.id === seatId) ?? null;
+  if (!seat) throw notFound('Стул не найден');
+  if (table.hotSeat) return seat;
+  if (seat.userId !== MOCK_USER_ID) throw denied('seatId');
+
+  return seat;
 }
 
 function requireManifest(table: CardTableInfo, activeOnly: boolean): { record: RuleSetRecord; mode: ManifestMode } {
@@ -174,7 +219,7 @@ function applyPositions(list: CardInstance[]): void {
   });
 }
 
-function parseSeats(raw: unknown, hostId: number): { reservedUserId: number | null }[] {
+function parseSeats(raw: unknown, hostId: number, hotSeat = false): { reservedUserId: number | null }[] {
   if (!Array.isArray(raw)) throw invalid('seats', 'Список стульев должен быть массивом');
   if (raw.length < MIN_SEATS || raw.length > MAX_SEATS) throw invalid('seats', 'Нужно от 2 до 6 стульев');
   const seen = new Set<number>();
@@ -195,6 +240,7 @@ function parseSeats(raw: unknown, hostId: number): { reservedUserId: number | nu
       throw invalid(`seats.${index}.reservedUserId`, 'Некорректный резерв');
     }
 
+    if (hotSeat) throw invalid(`seats.${index}.reservedUserId`, 'Хот-сит не поддерживает резервы');
     if (index === 0) throw invalid('seats', 'Стул хоста нельзя резервировать');
     if (reserved === hostId || seen.has(reserved)) {
       throw invalid(`seats.${index}.reservedUserId`, 'Резерв повторяется или совпадает с хостом');
@@ -316,7 +362,7 @@ function validateStoredSetup(
       if (choice.scopeKey !== 'table' || choice.seatId !== null) throw invalid(field, 'Некорректная область сетапа');
     } else {
       const seat = choice.seatId === null ? null : seatMap.get(choice.seatId);
-      if (!seat || seat.userId === null || choice.scopeKey !== `seat:${seat.id}`) {
+      if (!seat || !isSeatOccupied(table, seat) || choice.scopeKey !== `seat:${seat.id}`) {
         throw invalid(field, 'Сетап ссылается на неактивный стул');
       }
     }
@@ -344,7 +390,7 @@ function validateStoredSetup(
     checkZone(zone, 'table', `table|${zone.code}`);
   });
   seats.forEach((seat) => {
-    if (seat.userId === null) return;
+    if (!isSeatOccupied(table, seat)) return;
     mode.zones.forEach((zone) => {
       if (!isManualZone(zone, 'seat')) return;
       checkZone(zone, 'seat', `seat:${seat.id}|${zone.code}`);
@@ -542,12 +588,13 @@ async function buildZones(table: CardTableInfo, mySeatId: number | null): Promis
     const kind = manifestZone?.kind ?? 'storage';
     const visibility = manifestZone?.visibility ?? 'private';
     const cards = instancesOfZone(zone.id);
+    const publicFace = (manifestZone?.publicFace ?? false) || kind === 'graveyard' || kind === 'exile';
     const privateZone =
       zone.seatId !== null && zone.seatId !== mySeatId && (kind === 'hand' || visibility === 'private');
     const views: CardInstanceView[] = [];
     if (!privateZone) {
       for (const card of cards) {
-        const hidden = !card.faceUp && (mySeatId === null || card.controllerSeatId !== mySeatId);
+        const hidden = !publicFace && !card.faceUp && (mySeatId === null || card.controllerSeatId !== mySeatId);
         const definition = hidden || card.definitionId === null ? null : await viewForDefinition(card.definitionId);
         views.push({
           ...card,
@@ -571,6 +618,7 @@ async function buildZones(table: CardTableInfo, mySeatId: number | null): Promis
       visibility,
       ownerOnly: manifestZone?.ownerOnly ?? true,
       active: manifestZone ? manifestZone.active !== false : false,
+      publicFace,
       position: zone.position,
       count: cards.length,
       hidden: privateZone,
@@ -582,16 +630,15 @@ async function buildZones(table: CardTableInfo, mySeatId: number | null): Promis
   return result;
 }
 
-async function buildDetail(tableId: number): Promise<CardTableDetail> {
+async function buildDetail(tableId: number, requestedSeatId: number | null = null): Promise<CardTableDetail> {
   const table = requireTable(tableId);
   const seats = seatsOf(tableId);
-  const relation = getRelation(table, seats, MOCK_USER_ID);
-  if (relation === 'none') throw notFound();
+  const resolution = resolveActiveSeat(table, seats, requestedSeatId);
+  const relation = resolution.relation;
   const participant = relation === 'host' || relation === 'seat';
   if (participant) ensureMockTableChat(table, seats);
   const { record } = requireManifest(table, false);
-  const mySeat = seatOfUser(seats, MOCK_USER_ID);
-  const mySeatId = participant ? (mySeat?.id ?? null) : null;
+  const mySeatId = participant && resolution.seat ? resolution.seat.id : null;
   const preparing = table.status === 'preparing';
   const open = relation === 'open';
   const visibleChatId = participant ? table.chatId : null;
@@ -603,10 +650,10 @@ async function buildDetail(tableId: number): Promise<CardTableDetail> {
   const seatViews: CardTableSeat[] = seats.map((seat) => ({
     id: seat.id,
     position: seat.position,
-    userId: seat.userId,
-    reservedUserId: seat.reservedUserId,
+    userId: table.hotSeat ? table.hostId : seat.userId,
+    reservedUserId: table.hotSeat ? null : seat.reservedUserId,
     deckId: seat.deckId,
-    isHost: seat.userId === table.hostId,
+    isHost: table.hotSeat ? seat.position === 1 : seat.userId === table.hostId,
     handCount: preparing ? 0 : (handCounts.get(seat.id) ?? 0),
     counters: preparing ? [] : counterList(tableId, 'seat', seat.id),
   }));
@@ -633,19 +680,26 @@ async function buildDetail(tableId: number): Promise<CardTableDetail> {
 function summaryFor(table: CardTableInfo, seats: CardTableSeatRecord[]): CardTableSummary | null {
   const relation = getRelation(table, seats, MOCK_USER_ID);
   if (relation === 'none') return null;
-  const mySeat = relation === 'host' || relation === 'seat' ? seatOfUser(seats, MOCK_USER_ID) : null;
+  const mySeat = table.hotSeat
+    ? relation === 'host'
+      ? (seats.find((seat) => seat.position === 1) ?? null)
+      : null
+    : relation === 'host' || relation === 'seat'
+      ? seatOfUser(seats, MOCK_USER_ID)
+      : null;
 
   return {
     id: table.id,
     hostId: table.hostId,
     ruleset: table.ruleset,
     mode: table.mode,
+    hotSeat: table.hotSeat,
     name: table.name,
     status: table.status,
     version: table.version,
     seatCount: seats.length,
-    occupiedSeatCount: seats.filter((seat) => seat.userId !== null).length,
-    freeSeatCount: seats.filter((seat) => seat.userId === null && seat.reservedUserId === null).length,
+    occupiedSeatCount: seats.filter((seat) => isSeatOccupied(table, seat)).length,
+    freeSeatCount: seats.filter((seat) => !isSeatOccupied(table, seat) && seat.reservedUserId === null).length,
     mySeatId: mySeat?.id ?? null,
     relation,
     createdAt: table.createdAt,
@@ -736,7 +790,7 @@ function assertTargetHand(
   }
 
   const targetSeat = seats.find((entry) => entry.id === targetSeatId);
-  if (!targetSeat || targetSeat.userId === null) throw invalid('targetZoneId', 'Целевой стул не занят');
+  if (!targetSeat || !isSeatOccupied(table, targetSeat)) throw invalid('targetZoneId', 'Целевой стул не занят');
 
   return targetSeatId;
 }
@@ -794,11 +848,18 @@ function validateStart(
   if (seats.length < MIN_SEATS || seats.length > MAX_SEATS) throw invalid('seats', 'Нужно от 2 до 6 стульев');
   const hostSeat = seats.find((seat) => seat.position === 1);
   if (!hostSeat || hostSeat.userId !== table.hostId) throw invalid('seats', 'Хост должен занимать стул 1');
-  if (seats.some((seat) => seat.reservedUserId !== null && seat.userId !== seat.reservedUserId)) {
+  if (table.hotSeat) {
+    if (seats.some((seat) => seat.reservedUserId !== null)) {
+      throw invalid('reserved', 'Хот-сит не поддерживает резервы');
+    }
+    if (seats.some((seat) => seat.position !== 1 && seat.userId !== null)) {
+      throw invalid('seats', 'Некорректный стул хот-сит-стола');
+    }
+  } else if (seats.some((seat) => seat.reservedUserId !== null && seat.userId !== seat.reservedUserId)) {
     throw invalid('reserved', 'Не все резервированные стулья заняты');
   }
 
-  if (seats.filter((seat) => seat.userId !== null).length < 2) {
+  if (seats.filter((seat) => isSeatOccupied(table, seat)).length < 2) {
     throw invalid('seats', 'Нужно минимум два занятых стула');
   }
 
@@ -808,7 +869,7 @@ function validateStart(
   }
   if (plan.hasSource || mode.deck) {
     seats.forEach((seat) => {
-      if (seat.userId === null) return;
+      if (!isSeatOccupied(table, seat)) return;
       if (seat.deckId === null) throw invalid('deckId', 'Нужна дека стула');
       validateDeck(table, seat.deckId);
     });
@@ -818,7 +879,7 @@ function validateStart(
   if (plan.hasSource) {
     const drawTotal = plan.drawZones.reduce((sum, zone) => sum + (zone.starting.count ?? 0), 0);
     seats.forEach((seat) => {
-      if (seat.userId === null || seat.deckId === null) return;
+      if (!isSeatOccupied(table, seat) || seat.deckId === null) return;
       const ids = deckDefinitionIdsForZone(seat.deckId, mode, plan.deckZone?.code ?? null);
       if (ids.length < drawTotal) throw invalid('deck', 'В колоде недостаточно карт');
     });
@@ -831,7 +892,7 @@ function materializeStart(
   mode: ManifestMode,
   seats: CardTableSeatRecord[],
 ): void {
-  const occupied = seats.filter((seat) => seat.userId !== null);
+  const occupied = seats.filter((seat) => isSeatOccupied(table, seat));
   const zoneRecords: CardTableZoneRecord[] = [];
   const zoneIds = new Map<string, number>();
   const manifestZones = new Map<string, ManifestZone>();
@@ -985,6 +1046,7 @@ function materializeStart(
 function requireCommandContext(
   tableId: number,
   expectedVersion: number,
+  requestedSeatId: number | null = null,
 ): {
   table: CardTableInfo;
   seats: CardTableSeatRecord[];
@@ -995,12 +1057,12 @@ function requireCommandContext(
   const table = requireTable(tableId);
   const seats = seatsOf(tableId);
   if (getRelation(table, seats, MOCK_USER_ID) === 'none') throw notFound();
+  const resolution = resolveActiveSeat(table, seats, requestedSeatId);
+  if (!resolution.seat) throw denied();
   if (table.status !== 'running') throw invalid('status', 'Статус стола не допускает команду');
-  const seat = seatOfUser(seats, MOCK_USER_ID);
-  if (!seat) throw denied();
   assertVersion(table, expectedVersion);
 
-  return { table, seats, seat, tableId, expectedVersion };
+  return { table, seats, seat: resolution.seat, tableId, expectedVersion };
 }
 
 function pushSetupRows(tableId: number, seatId: number | null, scopeKey: string, zones: TableSetupZoneChoice[]): void {
@@ -1035,8 +1097,11 @@ export const mockCardTableBase = {
   findMode,
   findZone,
   zoneIsActive,
+  isSeatOccupied,
   hasOpenSeat,
   getRelation,
+  resolveActiveSeat,
+  assertControlledSeat,
   seatOfUser,
   requireManifest,
   assertVersion,

@@ -3,4 +3,5 @@ export interface CardTableRotateCardRequest {
   cardId: number;
   rotated: boolean;
   expectedVersion: number;
+  seatId?: number | null;
 }

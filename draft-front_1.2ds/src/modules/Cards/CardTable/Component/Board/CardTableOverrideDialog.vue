@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 import type { OverrideValue } from '@/modules/Cards/CardSet/Dto/OverrideValue';
 import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
@@ -9,6 +9,7 @@ import { useCardTableMutation } from '@/modules/Cards/CardTable/Composables/useC
 import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
 import { cardTableOverrideService } from '@/modules/Cards/CardTable/Service/Instance/cardTableOverrideService';
 import { CARD_TABLE_LIMITS } from '@/modules/Cards/CardTable/Constant/CardTableLimits';
+import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -27,7 +28,13 @@ const mutation = useCardTableMutation(
   (detail) => emit('updated', detail),
   undefined,
   () => props.detail.table.version,
+  () => props.detail,
 );
+const switching = inject(CARD_TABLE_SWITCHING_KEY, null);
+const isSwitching = computed(() => switching?.value === true);
+watch(isSwitching, (value) => {
+  if (value) emit('update:modelValue', false);
+});
 const selectedField = ref('');
 const valueText = ref('');
 const boolValue = ref(false);
@@ -155,7 +162,7 @@ watch(selectedField, () => fillFromExisting());
 
 <template>
   <v-dialog :model-value="props.modelValue" max-width="520" @update:model-value="emit('update:modelValue', $event)">
-    <v-card>
+    <v-card class="override-dialog">
       <v-card-title>Оверрайды карты</v-card-title>
       <v-card-text class="d-flex flex-column ga-3">
         <div v-if="props.card.overrides.length > 0" class="d-flex flex-column ga-1">
@@ -222,3 +229,13 @@ watch(selectedField, () => fillFromExisting());
     </v-card>
   </v-dialog>
 </template>
+
+<style scoped>
+.override-dialog {
+  --v-theme-primary: 143, 211, 182;
+  --v-theme-surface: 29, 37, 34;
+  --v-theme-on-surface: 231, 236, 232;
+  background: linear-gradient(180deg, #27302c, #1d2522);
+  color: #e7ece8;
+}
+</style>

@@ -18,6 +18,7 @@ final class RotateCardTableCardInput implements IActionInput
      * @param int $cardId Карта.
      * @param bool $rotated Поворот.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class RotateCardTableCardInput implements IActionInput
         public readonly int $cardId,
         public readonly bool $rotated,
         public readonly int $expectedVersion,
+        public readonly ?int $seatId = null,
     ) {
     }
 }

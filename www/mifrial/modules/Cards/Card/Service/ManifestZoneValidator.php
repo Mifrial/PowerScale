@@ -93,11 +93,22 @@ final class ManifestZoneValidator
         );
         $ownerOnly = ManifestPayload::requireBool($map, 'ownerOnly', $label);
         $active = ManifestPayload::optionalBool($map, 'active', true, $label);
+        $publicFace = ManifestPayload::optionalBool($map, 'publicFace', false, $label);
         $starting = $this->starting($map, $label);
-        $this->assertScopeConstraints($scope, $visibility, $ownerOnly, $label);
+        $this->assertScopeConstraints($scope, $visibility, $ownerOnly, $publicFace, $label);
         $this->assertStartingConstraints($scope, $kind, $starting, $label);
 
-        return new ManifestZone($code, $title, $scope, $kind, $visibility, $ownerOnly, $active, $starting);
+        return new ManifestZone(
+            $code,
+            $title,
+            $scope,
+            $kind,
+            $visibility,
+            $ownerOnly,
+            $active,
+            $publicFace,
+            $starting,
+        );
     }
 
     /**
@@ -120,25 +131,31 @@ final class ManifestZoneValidator
     }
 
     /**
-     * Проверяет ограничения scope/visibility/ownerOnly.
+     * Проверяет ограничения scope/visibility/ownerOnly/publicFace.
      *
      * @param ZoneScope $scope Область.
      * @param ZoneVisibility $visibility Видимость.
      * @param bool $ownerOnly Только владелец.
+     * @param bool $publicFace Карты видны всем.
      * @param string $label Путь.
      *
      * @return void
      *
-     * @throws RuleSetManifestInvalidException Если табличная зона приватна.
+     * @throws RuleSetManifestInvalidException Если табличная зона приватна или publicFace без public.
      */
     private function assertScopeConstraints(
         ZoneScope $scope,
         ZoneVisibility $visibility,
         bool $ownerOnly,
+        bool $publicFace,
         string $label,
     ): void {
         if ($scope === ZoneScope::TABLE && ($visibility === ZoneVisibility::PRIVATE || $ownerOnly)) {
             throw new RuleSetManifestInvalidException($label . ' table zone cannot be private or ownerOnly');
+        }
+
+        if ($publicFace && $visibility !== ZoneVisibility::PUBLIC) {
+            throw new RuleSetManifestInvalidException($label . ' publicFace requires public visibility');
         }
     }
 

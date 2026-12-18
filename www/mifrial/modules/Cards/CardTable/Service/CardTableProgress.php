@@ -39,6 +39,7 @@ final class CardTableProgress implements ICardTableProgress
      * @param int $tableId Стол.
      * @param mixed $round Номер.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -47,6 +48,7 @@ final class CardTableProgress implements ICardTableProgress
         int $tableId,
         mixed $round,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -79,6 +81,7 @@ final class CardTableProgress implements ICardTableProgress
                     'keys' => [['type' => 'table', 'id' => $table->getId()]],
                 ];
             },
+            $seatId,
         );
     }
 
@@ -89,6 +92,7 @@ final class CardTableProgress implements ICardTableProgress
      * @param int $tableId Стол.
      * @param string $phase Подпись.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -97,6 +101,7 @@ final class CardTableProgress implements ICardTableProgress
         int $tableId,
         string $phase,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -129,6 +134,7 @@ final class CardTableProgress implements ICardTableProgress
                     'keys' => [['type' => 'table', 'id' => $table->getId()]],
                 ];
             },
+            $seatId,
         );
     }
 

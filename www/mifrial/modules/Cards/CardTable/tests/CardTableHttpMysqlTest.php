@@ -105,7 +105,7 @@ final class CardTableHttpMysqlTest extends CardTableHttpTestCase
             array_keys($detail),
         );
         self::assertSame(
-            ['id', 'hostId', 'ruleset', 'mode', 'name', 'status', 'version', 'chatId', 'turnSeatId', 'round', 'phase', 'createdAt', 'updatedAt', 'counters'],
+            ['id', 'hostId', 'ruleset', 'mode', 'hotSeat', 'name', 'status', 'version', 'chatId', 'turnSeatId', 'round', 'phase', 'createdAt', 'updatedAt', 'counters'],
             array_keys($detail['table']),
         );
         self::assertSame('Стол Аллады', $detail['table']['name']);

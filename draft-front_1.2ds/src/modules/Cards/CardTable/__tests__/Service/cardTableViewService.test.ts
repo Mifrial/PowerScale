@@ -6,6 +6,7 @@ import { resetMockCardSetApi } from '@/modules/Cards/CardSet/Mock/mockCardSetApi
 import { resetMockCardDeckApi } from '@/modules/Cards/CardDeck/Mock/mockCardDeckApi';
 import { mockCardTableApi, resetMockCardTableApi } from '@/modules/Cards/CardTable/Mock/mockCardTableApi';
 import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
+import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
 
 beforeEach(() => {
   resetMockCardTableApi();
@@ -119,5 +120,81 @@ describe('CardTableViewService', () => {
     expect(cardTableViewService.canEditCounter(finished, 'table', 1, 1)).toBe(false);
     expect(cardTableViewService.canSetRound(finished, 1)).toBe(false);
     expect(cardTableViewService.canUntapMine(finished, 1)).toBe(false);
+  });
+
+  describe('CardTableViewService: hotSeat и canFinish', () => {
+    it('getMySeat и права идут от detail.mySeatId активного стула, а не от userId', async () => {
+      const created = await mockCardTableApi.createTable({
+        ruleset: 'dki',
+        mode: 'commander',
+        name: 'Хот-сит',
+        hotSeat: true,
+        seats: [{}, {}, {}],
+      });
+      const seat1 = created.seats[0]!;
+      const seat2 = created.seats[1]!;
+      const detail = await mockCardTableApi.getTable(created.table.id, seat2.id);
+      expect(detail.mySeatId).toBe(seat2.id);
+      expect(detail.seats.every((seat) => seat.userId === 1)).toBe(true);
+      expect(detail.seats.filter((seat) => seat.isHost).map((seat) => seat.id)).toEqual([seat1.id]);
+      expect(cardTableViewService.getMySeat(detail, 1)?.id).toBe(seat2.id);
+      expect(cardTableViewService.getMySeatId(detail, 1)).toBe(seat2.id);
+      expect(cardTableViewService.canEditSeat(detail, seat1.id, 1)).toBe(true);
+      expect(cardTableViewService.canEditSeat(detail, seat2.id, 1)).toBe(true);
+      expect(cardTableViewService.canEditSeat(detail, seat2.id, 2)).toBe(false);
+      expect(cardTableViewService.canEditSeat(detail, seat2.id, null)).toBe(false);
+      expect(cardTablePresentationService.getSeatUserLabel(seat1, true)).toBe('Стул 1');
+      expect(cardTableViewService.canJoinSeat(detail, seat2, 1)).toBe(false);
+      expect(cardTableViewService.canJoinSeat(detail, { ...seat2, userId: null }, 1)).toBe(false);
+      expect(cardTablePresentationService.getHotSeatLabel()).toBe('Хот-сит');
+    });
+
+    it('canEditSeat в обычном столе только для своего стула, canFinish — running-хост', async () => {
+      const open = await mockCardTableApi.getTable(2);
+      expect(cardTableViewService.canEditSeat(open, open.seats[0]!.id, 1)).toBe(false);
+      const created = await mockCardTableApi.createTable({
+        ruleset: 'dki',
+        mode: 'commander',
+        name: 'Обычный',
+        seats: [{}, { reservedUserId: 2 }],
+      });
+      expect(cardTableViewService.canEditSeat(created, created.seats[0]!.id, 1)).toBe(true);
+      expect(cardTableViewService.canEditSeat(created, created.seats[1]!.id, 1)).toBe(false);
+      expect(cardTableViewService.canEditSeat(created, created.seats[0]!.id, 2)).toBe(false);
+
+      const running = await mockCardTableApi.getTable(1);
+      expect(cardTableViewService.canFinish(running, 1)).toBe(true);
+      expect(cardTableViewService.canFinish(running, 2)).toBe(false);
+      expect(cardTableViewService.isHostActor(running, 1)).toBe(true);
+      const finished = await mockCardTableApi.finishTable({ id: 1, expectedVersion: running.table.version });
+      expect(cardTableViewService.canFinish(finished, 1)).toBe(false);
+
+      const hotPreparing = await mockCardTableApi.createTable({
+        ruleset: 'dki',
+        mode: 'commander',
+        name: 'Хот-сит',
+        hotSeat: true,
+        seats: [{}, {}, {}],
+      });
+      const hotRunning = { ...hotPreparing, table: { ...hotPreparing.table, status: 'running' as const } };
+      expect(cardTableViewService.canFinish(hotPreparing, 1)).toBe(false);
+      expect(cardTableViewService.canFinish(hotRunning, 1)).toBe(true);
+      expect(cardTableViewService.canFinish(hotRunning, 2)).toBe(false);
+    });
+
+    it('цели передачи и хода исключают активный стул и включают остальные стулья hotSeat', async () => {
+      const created = await mockCardTableApi.createTable({
+        ruleset: 'dki',
+        mode: 'commander',
+        name: 'Хот-сит',
+        hotSeat: true,
+        seats: [{}, {}, {}],
+      });
+      const detail = await mockCardTableApi.getTable(created.table.id, created.seats[1]!.id);
+      const turnTargets = cardTableViewService.getTurnTargets(detail, 1).map((seat) => seat.id);
+      expect(turnTargets).toContain(created.seats[0]!.id);
+      expect(turnTargets).toContain(created.seats[2]!.id);
+      expect(turnTargets).not.toContain(created.seats[1]!.id);
+    });
   });
 });

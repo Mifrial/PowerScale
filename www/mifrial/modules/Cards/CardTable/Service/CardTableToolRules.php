@@ -315,7 +315,7 @@ final class CardTableToolRules
         ?ManifestZone $manifestZone,
         ?bool $faceUpOverride = null,
     ): bool {
-        if (!($faceUpOverride ?? $card->isFaceUp())) {
+        if (!($faceUpOverride ?? $card->isFaceUp()) && !($manifestZone?->hasPublicFace() ?? false)) {
             return false;
         }
 

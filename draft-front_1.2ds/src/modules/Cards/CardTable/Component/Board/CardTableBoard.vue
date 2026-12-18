@@ -1,22 +1,25 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
-import type { CardTableZone } from '@/modules/Cards/CardTable/Dto/CardTableZone';
-import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
-import type { CardTableSeat } from '@/modules/Cards/CardTable/Dto/CardTableSeat';
-import { getCardTableApi } from '@/modules/Cards/CardTable/init';
-import { useCardTableMutation } from '@/modules/Cards/CardTable/Composables/useCardTableMutation';
-import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
-import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
-import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
-import CardTableZoneView from '@/modules/Cards/CardTable/Component/Board/CardTableZone.vue';
-import CardTableStackZone from '@/modules/Cards/CardTable/Component/Board/CardTableStackZone.vue';
+import { useCardTableBoard } from '@/modules/Cards/CardTable/Composables/useCardTableBoard';
+import { CARD_TABLE_REFRESH_KEY } from '@/modules/Cards/CardTable/Constant/CardTableRefreshKey';
+import { CARD_TABLE_BOARD } from '@/modules/Cards/CardTable/Constant/CardTableBoard';
+import { CARD_TABLE_COUNTER_CLICK_KEY } from '@/modules/Cards/CardTable/Constant/CardTableCounterClickKey';
+import { CARD_TABLE_HAND_PREVIEW_KEY } from '@/modules/Cards/CardTable/Constant/CardTableHandPreviewKey';
+import { isArrowDrag } from '@/modules/Cards/CardTable/Utils/Dom/isArrowDrag';
+import NoticeSnackbar from '@/modules/Core/UI/Component/NoticeSnackbar.vue';
+import CardTableActionBar from '@/modules/Cards/CardTable/Component/Board/CardTableActionBar.vue';
+import CardTablePlaySurface from '@/modules/Cards/CardTable/Component/Board/CardTablePlaySurface.vue';
+import CardTableCardPreviewDialog from '@/modules/Cards/CardTable/Component/Board/CardTableCardPreviewDialog.vue';
+import CardTableZoneViewerDialog from '@/modules/Cards/CardTable/Component/Board/CardTableZoneViewerDialog.vue';
+import CardTableMoveCardDialog from '@/modules/Cards/CardTable/Component/Board/CardTableMoveCardDialog.vue';
+import CardTableCounterDialog from '@/modules/Cards/CardTable/Component/Board/CardTableCounterDialog.vue';
 import CardTableTransferDialog from '@/modules/Cards/CardTable/Component/Board/CardTableTransferDialog.vue';
-import CardTableTurnPicker from '@/modules/Cards/CardTable/Component/Board/CardTableTurnPicker.vue';
-import CardTableProgressBar from '@/modules/Cards/CardTable/Component/Board/CardTableProgressBar.vue';
-import CardTableSeatCountersPanel from '@/modules/Cards/CardTable/Component/Board/CardTableSeatCountersPanel.vue';
-import CardTableCounterEditor from '@/modules/Cards/CardTable/Component/Board/CardTableCounterEditor.vue';
 import CardTableTokenDialog from '@/modules/Cards/CardTable/Component/Board/CardTableTokenDialog.vue';
+import CardTableOverrideDialog from '@/modules/Cards/CardTable/Component/Board/CardTableOverrideDialog.vue';
+import CardTableLinkDialog from '@/modules/Cards/CardTable/Component/Board/CardTableLinkDialog.vue';
+import CardTableStackZone from '@/modules/Cards/CardTable/Component/Board/CardTableStackZone.vue';
+import CardTableArrowLayer from '@/modules/Cards/CardTable/Component/Board/CardTableArrowLayer.vue';
 
 const props = defineProps<{
   detail: CardTableDetail;
@@ -24,327 +27,382 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ updated: [detail: CardTableDetail] }>();
-const mutation = useCardTableMutation(
-  (detail) => emit('updated', detail),
-  undefined,
-  () => props.detail.table.version,
-);
-const dialogOpen = ref(false);
-const dialogTitle = ref('');
-const dialogTargets = ref<{ seat: CardTableSeat; zone: CardTableZone }[]>([]);
-const dialogMode = ref<'transfer' | 'deal'>('transfer');
-const activeCardId = ref(0);
-const activeDeckZoneId = ref(0);
-const turnOpen = ref(false);
-const resetOpen = ref(false);
-const resetGraveyardId = ref<number | null>(null);
-const tokenOpen = ref(false);
+const refresh = inject(CARD_TABLE_REFRESH_KEY, null);
 
-const tableZones = computed(() => cardTableViewService.getTableZones(props.detail));
-const seatZones = computed(() => cardTableViewService.getSeatZones(props.detail));
-const mySeatId = computed(() => cardTableViewService.getMySeatId(props.detail, props.currentUserId));
-const isCurrentTurn = computed(() => cardTableViewService.isCurrentTurn(props.detail, props.currentUserId));
-const turnTargets = computed(() => cardTableViewService.getTurnTargets(props.detail, props.currentUserId));
-const finished = computed(() => props.detail.table.status === 'finished');
-const canUntapMine = computed(() => cardTableViewService.canUntapMine(props.detail, props.currentUserId));
-const ownHandZone = computed(
-  () => cardTableViewService.getOwnZonesByKind(props.detail, props.currentUserId, 'hand')[0] ?? null,
+const {
+  layout,
+  mutation,
+  isSwitching,
+  previewOpen,
+  previewCard,
+  previewZone,
+  openPreview,
+  hoverPreview,
+  leavePreview,
+  closePreview,
+  viewerZoneId,
+  closeViewer,
+  moveOpen,
+  moveCard,
+  moveZone,
+  moveTargets,
+  moveTitle,
+  selectMoveTarget,
+  closeMove,
+  transferOpen,
+  transferTitle,
+  transferTargets,
+  onTransferTarget,
+  tokenOpen,
+  tokenSourceId,
+  openToken,
+  closeToken,
+  overrideOpen,
+  overrideCard,
+  overrideZone,
+  closeOverride,
+  linkOpen,
+  linkCard,
+  linkZone,
+  linkKind,
+  closeLinks,
+  counterOpen,
+  counterTargetType,
+  counterTargetId,
+  counterCounters,
+  counterTitle,
+  counterInitialType,
+  counterInitialCount,
+  closeCounter,
+  onCounter,
+  resetOpen,
+  resetGraveyardId,
+  ownGraveyards,
+  openReset,
+  confirmReset,
+  saveRound,
+  untapMine,
+  onCardAction,
+  onZoneAction,
+  onDrop,
+  popFromStack,
+  stackToGraveyard,
+  arrows,
+  arrowSourceId,
+  addArrow,
+  completeArrow,
+  cancelArrow,
+  removeArrow,
+} = useCardTableBoard(
+  () => props.detail,
+  () => props.currentUserId,
+  (next) => emit('updated', next),
 );
-const ownGraveyards = computed(() =>
-  cardTableViewService.getOwnZonesByKind(props.detail, props.currentUserId, 'graveyard'),
-);
-const canResetHand = computed(
-  () =>
-    ownHandZone.value !== null &&
-    ownGraveyards.value.some((zone) =>
-      ownHandZone.value
-        ? cardTableViewService.canResetHand(props.detail, ownHandZone.value, zone, props.currentUserId)
-        : false,
-    ),
-);
-const canCreateToken = computed(() => cardTableViewService.canUseSeatedTools(props.detail, props.currentUserId));
-const canEditTableCounter = computed(() =>
-  cardTableViewService.canEditCounter(props.detail, 'table', props.detail.table.id, props.currentUserId),
-);
+
+provide(CARD_TABLE_COUNTER_CLICK_KEY, onCounter);
+provide(CARD_TABLE_HAND_PREVIEW_KEY, {
+  hover: hoverPreview,
+  leave: leavePreview,
+  dragStart: closePreview,
+});
+
+const surfaceRef = ref<HTMLElement | null>(null);
+const handTop = ref<number | null>(null);
+let surfaceObserver: ResizeObserver | null = null;
+
+function measureHandTop(): void {
+  const hand = surfaceRef.value?.querySelector('[data-card-table-hand]');
+  const top = hand ? Math.round(hand.getBoundingClientRect().top) : 0;
+  handTop.value = top > 0 ? top : null;
+}
+
+watch(previewOpen, (open) => {
+  if (open) void nextTick(measureHandTop);
+});
+
+onMounted(() => {
+  measureHandTop();
+  window.addEventListener('resize', measureHandTop);
+  if (typeof ResizeObserver !== 'undefined' && surfaceRef.value) {
+    surfaceObserver = new ResizeObserver(measureHandTop);
+    surfaceObserver.observe(surfaceRef.value);
+  }
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', measureHandTop);
+  surfaceObserver?.disconnect();
+  surfaceObserver = null;
+});
+
+const surfaceKey = computed(() => (isSwitching.value ? 'switching' : `seat-${props.detail.mySeatId ?? 'none'}`));
+const stackOpen = ref(false);
+const stackCardCount = computed(() => layout.value.table.stackZones.reduce((total, zone) => total + zone.count, 0));
+const readOnlyNoticeOpen = ref(false);
 
 watch(
-  ownGraveyards,
-  (zones) => {
-    if (!zones.some((zone) => zone.id === resetGraveyardId.value)) {
-      resetGraveyardId.value = zones[0]?.id ?? null;
-    }
+  () => layout.value.isReadOnly,
+  (value) => {
+    readOnlyNoticeOpen.value = value;
   },
   { immediate: true },
 );
 
-function findCard(cardId: number): CardInstanceView | null {
-  for (const zone of props.detail.zones) {
-    const card = zone.cards.find((entry) => entry.id === cardId);
-    if (card) return card;
-  }
-
-  return null;
+function onConflictRefresh(): void {
+  mutation.clearError();
+  void refresh?.();
 }
 
-function onDrop(cardId: number, targetZoneId: number, dropIndex: number): void {
-  const card = findCard(cardId);
-  const targetZone = props.detail.zones.find((zone) => zone.id === targetZoneId);
-  if (!card || !targetZone) return;
-  if (targetZone.kind === 'stack') {
-    if (card.zoneId === targetZone.id) return;
-    const request = cardTableCommandService.buildPushToStackRequest(props.detail, card.id, targetZone.id);
-    void mutation.run(props.detail.table.id, () => getCardTableApi().pushToStack(request));
+function onErrorNotice(value: boolean): void {
+  if (!value) mutation.clearError();
+}
+
+function onBoardDragOver(event: DragEvent): void {
+  if (!isArrowDrag(event)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'link';
+}
+
+function onBoardDrop(event: DragEvent): void {
+  if (!isArrowDrag(event)) return;
+  event.preventDefault();
+  const fromCardId = Number(event.dataTransfer?.getData(CARD_TABLE_BOARD.cardArrowMime) ?? '');
+  if (!Number.isInteger(fromCardId) || fromCardId <= 0) return;
+  const pointed =
+    typeof document.elementFromPoint === 'function' ? document.elementFromPoint(event.clientX, event.clientY) : null;
+  const source = pointed ?? (event.target instanceof Element ? event.target : null);
+  const cardElement = source?.closest('[data-card-id]');
+  if (!(cardElement instanceof HTMLElement)) return;
+  const toCardId = Number(cardElement.dataset.cardId);
+  if (!Number.isInteger(toCardId) || toCardId <= 0) return;
+  addArrow(fromCardId, toCardId);
+}
+
+function onBoardClickCapture(event: MouseEvent): void {
+  if (arrowSourceId.value === null) return;
+  const cardElement = event.target instanceof Element ? event.target.closest('[data-card-id]') : null;
+  if (!(cardElement instanceof HTMLElement)) return;
+  const cardId = Number(cardElement.dataset.cardId);
+  if (!Number.isInteger(cardId) || cardId <= 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (cardId === arrowSourceId.value) {
+    cancelArrow();
 
     return;
   }
-
-  const request = cardTableCommandService.buildMoveRequest(props.detail, card, targetZone, dropIndex);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().moveCard(request));
+  completeArrow(cardId);
 }
 
-function onShuffle(zone: CardTableZone): void {
-  const request = cardTableCommandService.buildShuffleRequest(props.detail, zone.id);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().shuffleDeck(request));
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && arrowSourceId.value !== null) cancelArrow();
 }
 
-function onDraw(zone: CardTableZone): void {
-  const hand = cardTableCommandService.getOwnHandZone(props.detail, mySeatId.value);
-  if (!hand) {
-    mutation.error.value = 'У стула нет руки';
-    mutation.conflict.value = false;
+onMounted(() => window.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
-    return;
-  }
-
-  const request = cardTableCommandService.buildDrawRequest(props.detail, zone.id, hand.id);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().drawTop(request));
-}
-
-function onRotate(card: CardInstanceView): void {
-  const request = cardTableCommandService.buildRotateRequest(props.detail, card.id, !card.rotated);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().rotateCard(request));
-}
-
-function onFlip(card: CardInstanceView): void {
-  const request = cardTableCommandService.buildFlipRequest(props.detail, card.id, !card.faceUp);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().flipCard(request));
-}
-
-function openTargetDialog(mode: 'transfer' | 'deal', title: string): void {
-  if (mySeatId.value === null) return;
-  dialogTargets.value = cardTableCommandService.getTargetHands(props.detail, mySeatId.value);
-  if (dialogTargets.value.length === 0) {
-    mutation.error.value = 'Нет занятых стулов для передачи';
-    mutation.conflict.value = false;
-
-    return;
-  }
-
-  dialogTitle.value = title;
-  dialogMode.value = mode;
-  dialogOpen.value = true;
-}
-
-function onTransfer(card: CardInstanceView): void {
-  activeCardId.value = card.id;
-  openTargetDialog('transfer', 'Передать карту из руки');
-}
-
-function onDeal(zone: CardTableZone): void {
-  activeDeckZoneId.value = zone.id;
-  openTargetDialog('deal', 'Раздать карту из общей колоды');
-}
-
-function onTargetSelected(zoneId: number): void {
-  if (dialogMode.value === 'transfer') {
-    const request = cardTableCommandService.buildTransferRequest(props.detail, activeCardId.value, zoneId);
-    void mutation.run(props.detail.table.id, () => getCardTableApi().transferCard(request));
-  } else {
-    const request = cardTableCommandService.buildDealRequest(props.detail, activeDeckZoneId.value, zoneId);
-    void mutation.run(props.detail.table.id, () => getCardTableApi().dealFromSharedDeck(request));
-  }
-}
-
-function onTurnSelected(seatId: number): void {
-  const request = cardTableCommandService.buildTurnRequest(props.detail, seatId);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().setTurn(request));
-}
-
-function onPushToStack(cardId: number, stackZoneId: number): void {
-  const request = cardTableCommandService.buildPushToStackRequest(props.detail, cardId, stackZoneId);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().pushToStack(request));
-}
-
-function onPopFromStack(stackZoneId: number, targetZoneId: number): void {
-  const request = cardTableCommandService.buildPopFromStackRequest(props.detail, stackZoneId, targetZoneId);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().popFromStack(request));
-}
-
-function onStackToGraveyard(stackZoneId: number, graveyardZoneId: number): void {
-  const request = cardTableCommandService.buildStackToGraveyardRequest(props.detail, stackZoneId, graveyardZoneId);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().stackToGraveyard(request));
-}
-
-function untapMine(): void {
-  const request = cardTableCommandService.buildUntapMineRequest(props.detail);
-  void mutation.run(props.detail.table.id, () => getCardTableApi().untapMine(request));
-}
-
-function confirmResetHand(): void {
-  if (!ownHandZone.value || resetGraveyardId.value === null) return;
-  const request = cardTableCommandService.buildResetHandRequest(
-    props.detail,
-    ownHandZone.value.id,
-    resetGraveyardId.value,
-  );
-  resetOpen.value = false;
-  void mutation.run(props.detail.table.id, () => getCardTableApi().resetHand(request));
-}
-
-function onUpdated(next: CardTableDetail): void {
-  emit('updated', next);
+function onTokenDialog(value: boolean): void {
+  if (!value) closeToken();
 }
 </script>
 
 <template>
-  <div class="pa-3 d-flex flex-column ga-4">
-    <v-alert v-if="mutation.error.value" type="error">
-      {{ mutation.error.value }}
-      <template #append>
+  <div class="card-table-board" @dragover="onBoardDragOver" @drop="onBoardDrop" @click.capture="onBoardClickCapture">
+    <NoticeSnackbar
+      v-if="mutation.error.value !== null"
+      :model-value="true"
+      :text="mutation.error.value"
+      color="error"
+      :timeout="mutation.canRetry.value ? -1 : 6000"
+      @update:model-value="onErrorNotice"
+    >
+      <template #actions>
         <v-btn
           v-if="mutation.canRetry.value"
           size="small"
-          variant="tonal"
+          variant="text"
           :disabled="mutation.busy.value"
           @click="mutation.retry"
         >
           Повторить
         </v-btn>
+        <v-btn v-else-if="mutation.conflict.value" size="small" variant="text" @click="onConflictRefresh">
+          Обновить
+        </v-btn>
       </template>
-    </v-alert>
-    <v-alert v-if="mutation.conflict.value" type="warning" density="compact">
-      Версия стола изменилась, состояние перечитано.
-    </v-alert>
-    <v-alert v-if="finished" type="info" variant="tonal" density="compact">
-      Стол завершён. Доступен только просмотр.
-    </v-alert>
-
-    <CardTableProgressBar :detail="props.detail" :current-user-id="props.currentUserId" @updated="onUpdated" />
-
-    <div v-if="!finished" class="d-flex flex-wrap align-center ga-2">
-      <v-btn v-if="canCreateToken" size="small" color="primary" variant="tonal" @click="tokenOpen = true">
-        Создать фишку
-      </v-btn>
-      <v-btn v-if="canUntapMine" size="small" variant="tonal" :disabled="mutation.busy.value" @click="untapMine">
-        Развернуть мои
-      </v-btn>
-      <v-btn v-if="canResetHand" size="small" variant="tonal" :disabled="mutation.busy.value" @click="resetOpen = true">
-        Сбросить руку
-      </v-btn>
-      <v-spacer />
-      <template v-if="isCurrentTurn && turnTargets.length > 0">
-        <v-chip size="small" color="primary">Ваш ход</v-chip>
-        <v-btn size="small" variant="tonal" @click="turnOpen = true">Передать ход</v-btn>
-      </template>
-    </div>
-
-    <div v-if="props.detail.table.counters.length > 0 || canEditTableCounter" class="table-counters">
-      <div class="text-subtitle-2 mb-1">Счётчики стола</div>
-      <CardTableCounterEditor
-        :detail="props.detail"
-        target-type="table"
-        :target-id="props.detail.table.id"
-        :counters="props.detail.table.counters"
-        :current-user-id="props.currentUserId"
-        @updated="onUpdated"
-      />
-    </div>
-
-    <div class="d-flex align-center ga-2">
-      <span class="text-subtitle-2">Общие зоны</span>
-    </div>
-    <div class="board-zones">
-      <template v-for="zone in tableZones" :key="zone.id">
-        <CardTableStackZone
-          v-if="zone.kind === 'stack'"
-          :detail="props.detail"
-          :zone="zone"
-          :current-user-id="props.currentUserId"
-          @push="onPushToStack"
-          @pop="onPopFromStack"
-          @stack-to-graveyard="onStackToGraveyard"
-          @rotate="onRotate"
-          @flip="onFlip"
-          @transfer="onTransfer"
-          @updated="onUpdated"
-        />
-        <CardTableZoneView
-          v-else
-          :detail="props.detail"
-          :zone="zone"
-          :current-user-id="props.currentUserId"
-          @drop="onDrop"
-          @shuffle="onShuffle"
-          @draw="onDraw"
-          @deal="onDeal"
-          @rotate="onRotate"
-          @flip="onFlip"
-          @transfer="onTransfer"
-          @updated="onUpdated"
-        />
-      </template>
-      <span v-if="tableZones.length === 0" class="text-caption text-medium-emphasis">Общих зон нет</span>
-    </div>
-
-    <div v-for="group in seatZones" :key="group.seat.id" class="seat-board">
-      <div class="d-flex align-center ga-2 mb-1">
-        <span class="text-subtitle-2">{{ cardTablePresentationService.getSeatUserLabel(group.seat) }}</span>
-        <v-chip size="x-small" variant="tonal">{{ cardTablePresentationService.getHandCountLabel(group.seat) }}</v-chip>
-        <v-chip v-if="detail.table.turnSeatId === group.seat.id" size="x-small" color="primary" variant="tonal">
-          Ход
-        </v-chip>
-      </div>
-      <CardTableSeatCountersPanel
-        :detail="props.detail"
-        :seat="group.seat"
-        :current-user-id="props.currentUserId"
-        @updated="onUpdated"
-      />
-      <div class="board-zones mt-2">
-        <CardTableZoneView
-          v-for="zone in group.zones"
-          :key="zone.id"
-          :detail="props.detail"
-          :zone="zone"
-          :current-user-id="props.currentUserId"
-          @drop="onDrop"
-          @shuffle="onShuffle"
-          @draw="onDraw"
-          @deal="onDeal"
-          @rotate="onRotate"
-          @flip="onFlip"
-          @transfer="onTransfer"
-          @updated="onUpdated"
-        />
-        <span v-if="group.zones.length === 0" class="text-caption text-medium-emphasis">Зон нет</span>
-      </div>
-    </div>
-
-    <CardTableTransferDialog
-      v-model="dialogOpen"
-      :title="dialogTitle"
-      :targets="dialogTargets"
-      @select="onTargetSelected"
+    </NoticeSnackbar>
+    <NoticeSnackbar
+      v-if="mutation.conflict.value"
+      :model-value="true"
+      text="Версия стола изменилась, состояние перечитано."
+      color="warning"
+      :timeout="5000"
+      @update:model-value="mutation.conflict.value = $event"
     />
-    <CardTableTurnPicker v-model="turnOpen" :targets="turnTargets" @select="onTurnSelected" />
-    <CardTableTokenDialog
-      v-model="tokenOpen"
+    <NoticeSnackbar
+      v-if="readOnlyNoticeOpen"
+      v-model="readOnlyNoticeOpen"
+      text="Стол завершён — только просмотр."
+      color="info"
+      :timeout="6000"
+    />
+
+    <CardTableActionBar
+      v-if="!isSwitching"
       :detail="props.detail"
       :current-user-id="props.currentUserId"
-      @updated="onUpdated"
+      :readonly="layout.isReadOnly"
+      :busy="mutation.busy.value"
+      :stack-available="layout.table.stackZones.length > 0"
+      :stack-count="stackCardCount"
+      :stack-open="stackOpen"
+      @save-round="saveRound"
+      @create-token="openToken()"
+      @untap-mine="untapMine"
+      @reset-hand="openReset"
+      @toggle-stack="stackOpen = !stackOpen"
+      @updated="emit('updated', $event)"
     />
+
+    <div class="card-table-board__body">
+      <aside v-if="stackOpen" class="card-table-board__drawer" aria-label="Стек стола">
+        <div class="card-table-board__drawer-head">
+          <span class="card-table-board__drawer-title">Стек</span>
+          <v-btn
+            icon="mdi-close"
+            size="x-small"
+            variant="text"
+            title="Закрыть стек"
+            aria-label="Закрыть стек"
+            @click="stackOpen = false"
+          />
+        </div>
+        <div class="card-table-board__drawer-body">
+          <CardTableStackZone
+            v-for="zone in layout.table.stackZones"
+            :key="zone.id"
+            :detail="props.detail"
+            :zone="zone"
+            :current-user-id="props.currentUserId"
+            :readonly="layout.isReadOnly"
+            @preview="openPreview"
+            @action="onCardAction"
+            @drop="onDrop"
+            @pop="popFromStack"
+            @stack-to-graveyard="stackToGraveyard"
+            @view="(zone) => onZoneAction('view', zone)"
+          />
+          <p v-if="layout.table.stackZones.length === 0" class="card-table-board__drawer-empty">Стек пуст</p>
+        </div>
+      </aside>
+      <div ref="surfaceRef" class="card-table-board__surface">
+        <CardTablePlaySurface
+          :key="surfaceKey"
+          :detail="props.detail"
+          :layout="layout"
+          :current-user-id="props.currentUserId"
+          :readonly="layout.isReadOnly"
+          @preview="openPreview"
+          @action="onCardAction"
+          @drop="onDrop"
+          @zone-action="onZoneAction"
+          @pop="popFromStack"
+          @stack-to-graveyard="stackToGraveyard"
+          @updated="emit('updated', $event)"
+        />
+      </div>
+    </div>
+
+    <CardTableArrowLayer :arrows="arrows" :pending-source-id="arrowSourceId" @remove="removeArrow" />
+    <div v-if="arrowSourceId !== null" class="card-table-board__arrow-hint">
+      <i class="mdi mdi-arrow-top-right" aria-hidden="true" />
+      <span>Выберите карту-цель для стрелки</span>
+      <v-btn size="x-small" variant="text" @click="cancelArrow">Отмена</v-btn>
+    </div>
+
+    <CardTableCardPreviewDialog
+      :model-value="previewOpen"
+      :detail="props.detail"
+      :card="previewCard"
+      :zone="previewZone"
+      :hand-top="handTop"
+      @update:model-value="closePreview"
+    />
+    <CardTableZoneViewerDialog
+      :model-value="viewerZoneId !== null"
+      :detail="props.detail"
+      :zone-id="viewerZoneId"
+      :current-user-id="props.currentUserId"
+      @update:model-value="closeViewer"
+      @preview="openPreview"
+      @action="onCardAction"
+      @zone-action="onZoneAction"
+    />
+    <CardTableMoveCardDialog
+      :model-value="moveOpen"
+      :detail="props.detail"
+      :card="moveCard"
+      :zone="moveZone"
+      :targets="moveTargets"
+      :title="moveTitle"
+      @update:model-value="closeMove"
+      @select="selectMoveTarget"
+    />
+    <CardTableTransferDialog
+      :model-value="transferOpen"
+      :title="transferTitle"
+      :targets="transferTargets"
+      :hot-seat="props.detail.table.hotSeat"
+      @update:model-value="transferOpen = $event"
+      @select="onTransferTarget"
+    />
+    <CardTableTokenDialog
+      v-if="tokenOpen"
+      :model-value="tokenOpen"
+      :detail="props.detail"
+      :current-user-id="props.currentUserId"
+      :initial-source-instance-id="tokenSourceId"
+      @update:model-value="onTokenDialog"
+      @updated="emit('updated', $event)"
+    />
+    <CardTableOverrideDialog
+      v-if="overrideOpen && overrideCard && overrideZone"
+      :model-value="overrideOpen"
+      :detail="props.detail"
+      :card="overrideCard"
+      :zone="overrideZone"
+      :current-user-id="props.currentUserId"
+      @update:model-value="closeOverride"
+      @updated="emit('updated', $event)"
+    />
+    <CardTableLinkDialog
+      v-if="linkOpen && linkCard && linkZone"
+      :model-value="linkOpen"
+      :detail="props.detail"
+      :card="linkCard"
+      :zone="linkZone"
+      :current-user-id="props.currentUserId"
+      :initial-kind="linkKind"
+      @update:model-value="closeLinks"
+      @updated="emit('updated', $event)"
+    />
+    <CardTableCounterDialog
+      v-if="counterOpen"
+      :model-value="counterOpen"
+      :detail="props.detail"
+      :target-type="counterTargetType"
+      :target-id="counterTargetId"
+      :counters="counterCounters"
+      :current-user-id="props.currentUserId"
+      :title="counterTitle"
+      :initial-type="counterInitialType"
+      :initial-count="counterInitialCount"
+      @update:model-value="closeCounter"
+      @updated="emit('updated', $event)"
+    />
+
     <v-dialog v-model="resetOpen" max-width="420">
-      <v-card>
+      <v-card class="board-dialog">
         <v-card-title>Сбросить руку в кладбище</v-card-title>
         <v-card-text>
           <v-select
@@ -359,7 +417,7 @@ function onUpdated(next: CardTableDetail): void {
         <v-card-actions>
           <v-spacer />
           <v-btn variant="text" @click="resetOpen = false">Отмена</v-btn>
-          <v-btn color="primary" :disabled="resetGraveyardId === null" @click="confirmResetHand">Сбросить</v-btn>
+          <v-btn color="primary" :disabled="resetGraveyardId === null" @click="confirmReset">Сбросить</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -367,14 +425,125 @@ function onUpdated(next: CardTableDetail): void {
 </template>
 
 <style scoped>
-.board-zones {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 10px;
+.card-table-board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  min-height: 0;
+  padding: 4px 6px 6px;
+  overflow: hidden;
+  color: #e7ece8;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(68, 96, 84, 0.35), transparent 60%),
+    radial-gradient(100% 80% at 50% 100%, rgba(20, 40, 32, 0.55), transparent 55%), #141a17;
 }
 
-.seat-board {
-  border-top: 1px solid rgba(128, 128, 128, 0.2);
-  padding-top: 10px;
+.card-table-board__body {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-height: 0;
+}
+
+.card-table-board__drawer {
+  display: flex;
+  flex: 0 0 300px;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  overscroll-behavior: contain;
+}
+
+.card-table-board__drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-table-board__drawer-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.card-table-board__drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.card-table-board__drawer-empty {
+  margin: 0;
+  padding: 8px;
+  color: rgba(231, 236, 232, 0.5);
+  font-size: 12px;
+}
+
+.card-table-board__surface {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.card-table-board__surface > * {
+  flex: 1 1 auto;
+}
+
+.card-table-board__arrow-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid rgba(255, 158, 128, 0.55);
+  border-radius: 999px;
+  background: rgba(20, 26, 23, 0.92);
+  color: #ffd7c9;
+  font-size: 12px;
+  font-weight: 600;
+  transform: translateX(-50%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+.board-dialog {
+  --v-theme-primary: 143, 211, 182;
+  --v-theme-surface: 29, 37, 34;
+  --v-theme-on-surface: 231, 236, 232;
+  background: linear-gradient(180deg, #27302c, #1d2522);
+  color: #e7ece8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-table-board :deep(*) {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .card-table-board__drawer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 12;
+    width: min(320px, 85vw);
+    flex-basis: auto;
+    background: #141a17;
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.4);
+  }
 }
 </style>

@@ -1,4 +1,4 @@
-import { createApp, nextTick, type App } from 'vue';
+import { createApp, defineComponent, h, nextTick, type App } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerFileApi } from '@/modules/Core/File/init';
 import { mockFileApi, resetMockFileApi } from '@/modules/Core/File/Mock/mockFileApi';
@@ -6,29 +6,8 @@ import { resetMockRulesets } from '@/modules/Cards/Card/Mock/rulesetStore';
 import { resetMockCardSetApi } from '@/modules/Cards/CardSet/Mock/mockCardSetApi';
 import { resetMockCardDeckApi } from '@/modules/Cards/CardDeck/Mock/mockCardDeckApi';
 import { mockCardTableApi, resetMockCardTableApi } from '@/modules/Cards/CardTable/Mock/mockCardTableApi';
-import CardTableBoard from '@/modules/Cards/CardTable/Component/Board/CardTableBoard.vue';
+import CardTableActionBar from '@/modules/Cards/CardTable/Component/Board/CardTableActionBar.vue';
 
-vi.mock('@/modules/Cards/CardTable/Component/Board/CardTableZone.vue', () => ({
-  default: { render: () => null },
-}));
-vi.mock('@/modules/Cards/CardTable/Component/Board/CardTableStackZone.vue', () => ({
-  default: { render: () => null },
-}));
-vi.mock('@/modules/Cards/CardTable/Component/Board/CardTableTransferDialog.vue', () => ({
-  default: { render: () => null },
-}));
-vi.mock('@/modules/Cards/CardTable/Component/Board/CardTableTurnPicker.vue', () => ({
-  default: { render: () => null },
-}));
-vi.mock('@/modules/Cards/CardTable/Component/Board/CardTableProgressBar.vue', () => ({
-  default: { render: () => null },
-}));
-vi.mock('@/modules/Cards/CardTable/Component/Board/CardTableSeatCountersPanel.vue', () => ({
-  default: { render: () => null },
-}));
-vi.mock('@/modules/Cards/CardTable/Component/Board/CardTableTokenDialog.vue', () => ({
-  default: { render: () => null },
-}));
 vi.mock('@/modules/Cards/CardTable/Component/Board/CardTableCounterEditor.vue', async () => {
   const { defineComponent, h: renderElement } = await import('vue');
 
@@ -57,19 +36,6 @@ vi.mock('@/modules/Cards/CardTable/Component/Board/CardTableCounterEditor.vue', 
 let root: HTMLElement | null = null;
 let app: App | null = null;
 
-const stubComponents = [
-  'v-alert',
-  'v-btn',
-  'v-chip',
-  'v-spacer',
-  'v-dialog',
-  'v-card',
-  'v-card-title',
-  'v-card-text',
-  'v-card-actions',
-  'v-select',
-];
-
 beforeEach(() => {
   resetMockCardTableApi();
   resetMockCardDeckApi();
@@ -86,19 +52,50 @@ afterEach(() => {
   root = null;
 });
 
-describe('CardTableBoard table counters', () => {
-  it('рендерит счётчики стола с target-type=table для занявшего стул', async () => {
+function mountActionBar(view: Awaited<ReturnType<typeof mockCardTableApi.getTable>>): void {
+  const mounted = createApp(CardTableActionBar, { detail: view, currentUserId: 1 });
+  app = mounted;
+  mounted.component(
+    'v-menu',
+    defineComponent({
+      setup(_, { slots }) {
+        return () => h('div', { class: 'menu-stub' }, [slots.activator?.({ props: {} }), slots.default?.()]);
+      },
+    }),
+  );
+  const passthrough = (tag: string) =>
+    defineComponent({
+      setup:
+        (_, { slots }) =>
+        () =>
+          h(tag, slots.default?.()),
+    });
+  [
+    'v-card',
+    'v-card-title',
+    'v-card-text',
+    'v-card-actions',
+    'v-list',
+    'v-list-item',
+    'v-chip',
+    'v-btn',
+    'v-spacer',
+  ].forEach((name) => mounted.component(name, passthrough(name)));
+  ['v-text-field', 'v-select', 'v-icon', 'router-link'].forEach((name) =>
+    mounted.component(name, { render: () => null }),
+  );
+  root = document.createElement('div');
+  mounted.mount(root);
+}
+
+describe('CardTableActionBar table counters', () => {
+  it('рендерит счётчики стола в поповере с target-type=table для занявшего стул', async () => {
     const detail = await mockCardTableApi.getTable(1);
-    const mounted = createApp(CardTableBoard, { detail, currentUserId: 1 });
-    app = mounted;
-    stubComponents.forEach((name) => mounted.component(name, { render: () => null }));
-    root = document.createElement('div');
-    mounted.mount(root);
+    mountActionBar(detail);
     await nextTick();
 
-    const section = root.querySelector('.table-counters');
-    expect(section).not.toBeNull();
-    const editor = section!.querySelector('.counter-editor-stub');
+    const editor = root!.querySelector('.counter-editor-stub');
+    expect(editor).not.toBeNull();
     expect(editor?.getAttribute('data-target')).toBe('table');
     expect(editor?.getAttribute('data-id')).toBe(String(detail.table.id));
     expect(JSON.parse(editor!.getAttribute('data-counters') ?? '[]')).toEqual(detail.table.counters);
@@ -111,13 +108,25 @@ describe('CardTableBoard table counters', () => {
       ...finished,
       table: { ...finished.table, counters: [] },
     };
-    const mounted = createApp(CardTableBoard, { detail: withoutCounters, currentUserId: 1 });
-    app = mounted;
-    stubComponents.forEach((name) => mounted.component(name, { render: () => null }));
-    root = document.createElement('div');
-    mounted.mount(root);
+    mountActionBar(withoutCounters);
     await nextTick();
 
-    expect(root.querySelector('.table-counters')).toBeNull();
+    expect(root!.querySelector('.counter-editor-stub')).toBeNull();
+  });
+
+  it('переносит панель действий в слот топбара, когда слот есть в документе', async () => {
+    const target = document.createElement('div');
+    target.id = 'card-table-topbar-actions';
+    document.body.appendChild(target);
+    try {
+      const detail = await mockCardTableApi.getTable(1);
+      mountActionBar(detail);
+      await nextTick();
+
+      expect(target.querySelector('.action-bar')).not.toBeNull();
+      expect(root!.querySelector('.action-bar')).toBeNull();
+    } finally {
+      target.remove();
+    }
   });
 });

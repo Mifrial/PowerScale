@@ -19,6 +19,7 @@ interface ICardTableCommands
      * @param int $tableId Стол.
      * @param int $zoneId Зона.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -27,6 +28,7 @@ interface ICardTableCommands
         int $tableId,
         int $zoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -38,6 +40,8 @@ interface ICardTableCommands
      * @param int $targetZoneId Целевая зона.
      * @param int $targetPosition Позиция.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
+     * @param bool|null $faceUp Лицом вверх после переноса (null — по правилам зоны).
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -48,6 +52,8 @@ interface ICardTableCommands
         int $targetZoneId,
         int $targetPosition,
         int $expectedVersion,
+        ?int $seatId = null,
+        ?bool $faceUp = null,
     ): CardTableCommandMeta;
 
     /**
@@ -58,6 +64,7 @@ interface ICardTableCommands
      * @param int $deckZoneId Колода.
      * @param int $handZoneId Рука.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -67,6 +74,7 @@ interface ICardTableCommands
         int $deckZoneId,
         int $handZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -77,6 +85,7 @@ interface ICardTableCommands
      * @param int $cardId Карта.
      * @param bool $rotated Повёрнута.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -86,6 +95,7 @@ interface ICardTableCommands
         int $cardId,
         bool $rotated,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -96,6 +106,7 @@ interface ICardTableCommands
      * @param int $cardId Карта.
      * @param bool $faceUp Лицом вверх.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -105,6 +116,7 @@ interface ICardTableCommands
         int $cardId,
         bool $faceUp,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -115,6 +127,7 @@ interface ICardTableCommands
      * @param int $cardId Карта.
      * @param int $targetZoneId Целевая рука.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -124,6 +137,7 @@ interface ICardTableCommands
         int $cardId,
         int $targetZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -134,6 +148,7 @@ interface ICardTableCommands
      * @param int $deckZoneId Общая колода.
      * @param int $targetZoneId Целевая рука.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -143,6 +158,7 @@ interface ICardTableCommands
         int $deckZoneId,
         int $targetZoneId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 
     /**
@@ -152,6 +168,7 @@ interface ICardTableCommands
      * @param int $tableId Стол.
      * @param int $targetSeatId Целевой стул.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -160,5 +177,6 @@ interface ICardTableCommands
         int $tableId,
         int $targetSeatId,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta;
 }

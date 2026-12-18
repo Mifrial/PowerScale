@@ -18,13 +18,14 @@ interface ICardTableDelivery
      *
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      *
      * @return array{cursor: int, version: int} Максимум и версия.
      *
      * @throws CardNotFoundException Если стол отсутствует или скрыт.
      * @throws CardTableDeniedException Если актор не участник.
      */
-    public function open(RequestActor $actor, int $tableId): array;
+    public function open(RequestActor $actor, int $tableId, ?int $seatId = null): array;
 
     /**
      * Хвост строк строго после курсора, спроецированный под актора.
@@ -32,24 +33,26 @@ interface ICardTableDelivery
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
      * @param int $lastCursor Курсор клиента.
+     * @param int|null $seatId Активный стул.
      *
      * @return array{cursor: int, version: int, keys: array<int, array{type: string, id: int}>}|null Кадр или null.
      *
      * @throws CardNotFoundException Если стол пропал или скрыт.
      * @throws CardTableDeniedException Если актор потерял роль участника.
      */
-    public function tail(RequestActor $actor, int $tableId, int $lastCursor): ?array;
+    public function tail(RequestActor $actor, int $tableId, int $lastCursor, ?int $seatId = null): ?array;
 
     /**
      * Узко проверяет существование стола и роль участника.
      *
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
+     * @param int|null $seatId Активный стул.
      *
      * @return void
      *
      * @throws CardNotFoundException Если стол отсутствует или скрыт.
      * @throws CardTableDeniedException Если роль не host|seat|reserved.
      */
-    public function assertStreamAccess(RequestActor $actor, int $tableId): void;
+    public function assertStreamAccess(RequestActor $actor, int $tableId, ?int $seatId = null): void;
 }

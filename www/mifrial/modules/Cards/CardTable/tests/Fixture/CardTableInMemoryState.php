@@ -45,6 +45,7 @@ final class CardTableInMemoryState
             'turn_seat_id' => 1,
             'round' => 0,
             'phase' => '',
+            'hot_seat' => false,
             'created_at' => DateTime::fromUnix(1),
             'updated_at' => DateTime::fromUnix(1),
         ]]);

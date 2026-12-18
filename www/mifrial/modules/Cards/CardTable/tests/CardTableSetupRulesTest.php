@@ -194,6 +194,85 @@ final class CardTableSetupRulesTest extends TestCase
     }
 
     /**
+     * Хот-сит 3 и 5 стульев: все заняты, деки у всех, одна дека независимо допустима,
+     * ручные зоны по каждому стулу, инварианты хранения.
+     *
+     * @return void
+     */
+    public function testHotSeatStartValidationAndDecksForThreeAndFiveSeats(): void
+    {
+        $manifest = $this->manifestRecord($this->modifiedManifest());
+        $rules = $this->setupRules($this->manifestStore($this->modifiedManifest()));
+        $table = $this->table(true);
+        $mode = $rules->requireActiveTableManifest($table)['mode'];
+
+        foreach ([3, 5] as $count) {
+            $seats = [];
+            for ($position = 1; $position <= $count; $position++) {
+                $seats[] = $this->seat(
+                    $position,
+                    $position,
+                    $position === 1 ? 1 : null,
+                    null,
+                    1,
+                );
+            }
+
+            $choices = [];
+            foreach ($seats as $index => $seat) {
+                $choices[] = $this->choice(100 + $index, $seat->getId(), 'hero', 1, 0);
+            }
+
+            // Одна и та же дека 1 на всех стульях допустима.
+            $rules->validateStart($table, $manifest, $mode, $seats, $choices);
+
+            // Разные деки (1 и 2).
+            $different = $seats;
+            $different[1] = $this->seat(2, 2, null, null, 2);
+            $rules->validateStart($table, $manifest, $mode, $different, $choices);
+
+            // Зоны и выборы по каждому стулу.
+            $withSeatZones = $choices;
+            $withSeatZones[] = $this->choice(200, 1, 'extra_manual', 1, 0);
+            $rules->validateStart($table, $manifest, $mode, $seats, $withSeatZones);
+
+            // Без деки любого стула — CARD_INVALID deckId.
+            $missing = $seats;
+            $missing[$count - 1] = $this->seat($count, $count, null, null, null);
+            $this->assertInvalidField(
+                fn () => $rules->validateStart($table, $manifest, $mode, $missing, $choices),
+                'deckId',
+            );
+
+            // Неактивная и чужая (duel) деки отвергаются.
+            foreach ([3, 4] as $badDeckId) {
+                $bad = $seats;
+                $bad[0] = $this->seat(1, 1, 1, null, $badDeckId);
+                $this->assertInvalidField(
+                    fn () => $rules->validateStart($table, $manifest, $mode, $bad, $choices),
+                    'deckId',
+                );
+            }
+
+            // Резерв в хот-сит-столе запрещён.
+            $reserved = $seats;
+            $reserved[1] = $this->seat(2, 2, null, 2, 1);
+            $this->assertInvalidField(
+                fn () => $rules->validateStart($table, $manifest, $mode, $reserved, $choices),
+                'reserved',
+            );
+
+            // Не-хост-стул не может хранить user_id.
+            $strayUser = $seats;
+            $strayUser[1] = $this->seat(2, 2, 2, null, 1);
+            $this->assertInvalidField(
+                fn () => $rules->validateStart($table, $manifest, $mode, $strayUser, $choices),
+                'seats',
+            );
+        }
+    }
+
+    /**
      * Верх колоды, вставка/переиндексация, перемешивание — мультимножество.
      *
      * @return void
@@ -422,9 +501,11 @@ final class CardTableSetupRulesTest extends TestCase
     /**
      * Стол.
      *
+     * @param bool $hotSeat Хот-сит режим.
+     *
      * @return CardTableRecord Запись.
      */
-    private function table(): CardTableRecord
+    private function table(bool $hotSeat = false): CardTableRecord
     {
         return CardTableRecord::fromNormalized([
             'id' => 1,
@@ -438,6 +519,7 @@ final class CardTableSetupRulesTest extends TestCase
             'turn_seat_id' => null,
             'round' => 0,
             'phase' => '',
+            'hot_seat' => $hotSeat,
             'created_at' => DateTime::fromUnix(1),
             'updated_at' => DateTime::fromUnix(1),
         ]);

@@ -7,4 +7,5 @@ export interface CardTableTokenCreateRequest {
   targetZoneId: number;
   overrides?: CardTableOverrideInput[];
   expectedVersion: number;
+  seatId?: number | null;
 }

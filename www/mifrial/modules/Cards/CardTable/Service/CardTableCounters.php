@@ -65,6 +65,7 @@ final class CardTableCounters implements ICardTableCounters
      * @param string $type Тип.
      * @param mixed $count Число.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -76,6 +77,7 @@ final class CardTableCounters implements ICardTableCounters
         string $type,
         mixed $count,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -130,6 +132,7 @@ final class CardTableCounters implements ICardTableCounters
                     'keys' => $target['keys'],
                 ];
             },
+            $seatId,
         );
     }
 
@@ -143,6 +146,7 @@ final class CardTableCounters implements ICardTableCounters
      * @param string $type Тип.
      * @param mixed $delta Дельта.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -154,6 +158,7 @@ final class CardTableCounters implements ICardTableCounters
         string $type,
         mixed $delta,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -220,6 +225,7 @@ final class CardTableCounters implements ICardTableCounters
                     'keys' => $target['keys'],
                 ];
             },
+            $seatId,
         );
     }
 
@@ -232,6 +238,7 @@ final class CardTableCounters implements ICardTableCounters
      * @param int|null $targetId Id цели.
      * @param string $type Тип.
      * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
      *
      * @return CardTableCommandMeta Метаданные.
      */
@@ -242,6 +249,7 @@ final class CardTableCounters implements ICardTableCounters
         ?int $targetId,
         string $type,
         int $expectedVersion,
+        ?int $seatId = null,
     ): CardTableCommandMeta {
         return $this->runner->run(
             $actor,
@@ -286,6 +294,7 @@ final class CardTableCounters implements ICardTableCounters
                     'keys' => $target['keys'],
                 ];
             },
+            $seatId,
         );
     }
 

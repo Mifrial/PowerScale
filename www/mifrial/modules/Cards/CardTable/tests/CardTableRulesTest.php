@@ -92,6 +92,34 @@ final class CardTableRulesTest extends TestCase
                 self::assertSame('CARD_INVALID', $exception->getErrorCode());
             }
         }
+
+        // Хот-сит: 2–6 стульев, пустые объекты, резервы запрещены.
+        self::assertSame(
+            [
+                ['reservedUserId' => null],
+                ['reservedUserId' => null],
+                ['reservedUserId' => null],
+            ],
+            $rules->parseSeats(
+                [new JsonObject([]), ['reservedUserId' => null], new JsonObject([])],
+                1,
+                true,
+            ),
+        );
+        foreach (
+            [
+                [new JsonObject([])],
+                [new JsonObject([]), ['reservedUserId' => 2]],
+                [new JsonObject([]), ['reservedUserId' => null], ['reservedUserId' => 2]],
+            ] as $raw
+        ) {
+            try {
+                $rules->parseSeats($raw, 1, true);
+                self::fail('Ожидался CARD_INVALID');
+            } catch (CardInvalidException $exception) {
+                self::assertSame('CARD_INVALID', $exception->getErrorCode());
+            }
+        }
     }
 
     /**
@@ -151,6 +179,17 @@ final class CardTableRulesTest extends TestCase
         self::assertSame('reserved', $rules->getRelation($table, $reserved, 5));
         self::assertSame('seat', $rules->getRelation($this->table('running'), [$seats[0], $this->seat(2, 2, 2, null)], 2));
         self::assertSame('none', $rules->getRelation($this->table('running'), [$seats[0], $this->seat(2, 2, null, null), $this->seat(3, 3, null, null)], 9));
+
+        $hotTable = $this->table('preparing', true);
+        $hotSeats = [
+            $this->seat(1, 1, 1, null),
+            $this->seat(2, 2, null, null),
+            $this->seat(3, 3, null, null),
+        ];
+        self::assertSame('host', $rules->getRelation($hotTable, $hotSeats, 1));
+        self::assertSame('none', $rules->getRelation($hotTable, $hotSeats, 2));
+        self::assertFalse($rules->hasOpenSeat($hotTable, $hotSeats));
+        self::assertTrue($rules->isSeatOccupied($hotTable, $hotSeats[1]));
 
         $zone = CardZoneRecord::fromNormalized([
             'id' => 1,
@@ -323,10 +362,11 @@ final class CardTableRulesTest extends TestCase
      * Стол.
      *
      * @param string $status Статус.
+     * @param bool $hotSeat Хот-сит режим.
      *
      * @return CardTableRecord Запись.
      */
-    private function table(string $status): CardTableRecord
+    private function table(string $status, bool $hotSeat = false): CardTableRecord
     {
         return CardTableRecord::fromNormalized([
             'id' => 1,
@@ -340,6 +380,7 @@ final class CardTableRulesTest extends TestCase
             'turn_seat_id' => null,
             'round' => 0,
             'phase' => '',
+            'hot_seat' => $hotSeat,
             'created_at' => DateTime::fromUnix(1),
             'updated_at' => DateTime::fromUnix(1),
         ]);

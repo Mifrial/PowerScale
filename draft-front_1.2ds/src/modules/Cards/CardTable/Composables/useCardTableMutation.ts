@@ -3,12 +3,15 @@ import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDet
 import { getCardTableApi } from '@/modules/Cards/CardTable/init';
 import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
 import { CARD_TABLE_REFRESH_KEY } from '@/modules/Cards/CardTable/Constant/CardTableRefreshKey';
+import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
 
 /** Общий обработчик async-мутаций стола с F17, конфликтом версий и повтором. */
 export function useCardTableMutation(
   onUpdated: (detail: CardTableDetail) => void,
   refresh?: () => Promise<CardTableDetail | null>,
   currentVersion?: () => number,
+  getDetail?: () => CardTableDetail | null,
+  isLocked?: () => boolean,
 ) {
   const busy = ref(false);
   const error = ref<string | null>(null);
@@ -17,7 +20,22 @@ export function useCardTableMutation(
   let lastTableId: number | null = null;
   const canRetry = computed(() => pendingAction.value !== null && !conflict.value);
   const injectedRefresh = getCurrentInstance() !== null ? inject(CARD_TABLE_REFRESH_KEY, null) : null;
+  const injectedSwitching = getCurrentInstance() !== null ? inject(CARD_TABLE_SWITCHING_KEY, null) : null;
   const refreshDetail = refresh ?? injectedRefresh ?? undefined;
+
+  function isSwitching(): boolean {
+    return injectedSwitching?.value === true || isLocked?.() === true;
+  }
+
+  function isForeignSeatResponse(context: CardTableDetail | null, loaded: CardTableDetail): boolean {
+    if (context === null || context.table.hotSeat !== true) return false;
+    if (loaded.table.hotSeat !== true) return true;
+    const expectedSeatId = context.mySeatId;
+    if (expectedSeatId === null) return false;
+    if (loaded.mySeatId === expectedSeatId) return false;
+
+    return loaded.seats.some((seat) => seat.id === expectedSeatId);
+  }
 
   if (currentVersion !== undefined) {
     watch(currentVersion, () => {
@@ -26,16 +44,24 @@ export function useCardTableMutation(
   }
 
   async function refreshAfterConflict(tableId: number): Promise<void> {
+    const context = getDetail?.() ?? null;
     try {
-      const loaded = refreshDetail !== undefined ? await refreshDetail() : await getCardTableApi().getTable(tableId);
-      if (loaded !== null) onUpdated(loaded);
+      let loaded: CardTableDetail | null;
+      if (refreshDetail !== undefined) {
+        loaded = await refreshDetail();
+      } else if (context?.table.hotSeat === true) {
+        loaded = await getCardTableApi().getTable(tableId, context.mySeatId);
+      } else {
+        loaded = await getCardTableApi().getTable(tableId);
+      }
+      if (loaded !== null && !isForeignSeatResponse(context, loaded)) onUpdated(loaded);
     } catch {
       // Ошибка перечитывания не должна скрывать исходный конфликт.
     }
   }
 
   async function run(tableId: number, action: () => Promise<CardTableDetail>): Promise<void> {
-    if (busy.value) return;
+    if (busy.value || isSwitching()) return;
     busy.value = true;
     error.value = null;
     conflict.value = false;
@@ -60,7 +86,7 @@ export function useCardTableMutation(
   }
 
   function retry(): void {
-    if (lastTableId !== null && pendingAction.value !== null && !conflict.value) {
+    if (lastTableId !== null && pendingAction.value !== null && !conflict.value && !isSwitching()) {
       const action = pendingAction.value;
       void run(lastTableId, action);
     }

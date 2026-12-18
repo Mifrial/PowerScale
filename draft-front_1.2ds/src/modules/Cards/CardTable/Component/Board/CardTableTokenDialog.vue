@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, inject, ref, shallowRef, watch } from 'vue';
 import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardTableOverrideInput } from '@/modules/Cards/CardTable/Dto/Request/CardTableOverrideInput';
@@ -7,7 +7,9 @@ import { getCardTableApi } from '@/modules/Cards/CardTable/init';
 import { useCardTableMutation } from '@/modules/Cards/CardTable/Composables/useCardTableMutation';
 import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
 import { cardTableTokenService } from '@/modules/Cards/CardTable/Service/Instance/cardTableTokenService';
+import { cardTableBoardService } from '@/modules/Cards/CardTable/Service/Instance/cardTableBoardService';
 import { cardTableLinkService } from '@/modules/Cards/CardTable/Service/Instance/cardTableLinkService';
+import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
 import CardTableCardPickerDialog from '@/modules/Cards/CardTable/Component/Prepare/CardTableCardPickerDialog.vue';
 import CardTableTokenOverridesEditor from '@/modules/Cards/CardTable/Component/Board/CardTableTokenOverridesEditor.vue';
 
@@ -27,6 +29,7 @@ const mutation = useCardTableMutation(
   (detail) => emit('updated', detail),
   undefined,
   () => props.detail.table.version,
+  () => props.detail,
 );
 const mode = ref<'definition' | 'copy'>('definition');
 const pickedDefinition = ref<CardDefinition | null>(null);
@@ -37,7 +40,14 @@ const pickerOpen = ref(false);
 const startOverrides = shallowRef<CardTableOverrideInput[]>([]);
 const startOverridesValid = ref(true);
 const editorKey = ref(0);
-const targetZones = computed(() => cardTableTokenService.getTargetZones(props.detail, props.currentUserId));
+const switching = inject(CARD_TABLE_SWITCHING_KEY, null);
+const isSwitching = computed(() => switching?.value === true);
+watch(isSwitching, (value) => {
+  if (!value) return;
+  pickerOpen.value = false;
+  emit('update:modelValue', false);
+});
+const targetZones = computed(() => cardTableBoardService.getTokenTargetZones(props.detail, props.currentUserId));
 const copySources = computed(() => cardTableTokenService.getCopySources(props.detail, props.currentUserId));
 const selectedDefinition = computed<CardDefinition | null>(() => {
   if (mode.value === 'definition') return pickedDefinition.value;
@@ -136,7 +146,7 @@ watch(mode, (next) => {
 
 <template>
   <v-dialog :model-value="props.modelValue" max-width="560" @update:model-value="emit('update:modelValue', $event)">
-    <v-card>
+    <v-card class="token-dialog">
       <v-card-title>Создать фишку или копию</v-card-title>
       <v-card-text class="d-flex flex-column ga-3">
         <v-select
@@ -206,7 +216,18 @@ watch(mode, (next) => {
       v-model="pickerOpen"
       :ruleset="props.detail.table.ruleset"
       :manifest="props.detail.manifest"
+      dark
       @picked="onPicked"
     />
   </v-dialog>
 </template>
+
+<style scoped>
+.token-dialog {
+  --v-theme-primary: 143, 211, 182;
+  --v-theme-surface: 29, 37, 34;
+  --v-theme-on-surface: 231, 236, 232;
+  background: linear-gradient(180deg, #27302c, #1d2522);
+  color: #e7ece8;
+}
+</style>

@@ -57,6 +57,7 @@ final class CardTableZoneResolver
             ZoneVisibility::PRIVATE,
             true,
             false,
+            false,
             new ManifestStarting(StartingSource::NONE),
         );
     }

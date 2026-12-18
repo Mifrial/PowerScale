@@ -43,6 +43,7 @@ const icon = computed(() => {
       <span class="text-body-2">{{ props.text }}</span>
     </div>
     <template #actions>
+      <slot name="actions" />
       <v-btn
         icon="mdi-close"
         variant="text"

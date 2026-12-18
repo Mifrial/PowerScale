@@ -1,0 +1,686 @@
+import { computed, inject, ref, watch } from 'vue';
+import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
+import type { CardTableZone } from '@/modules/Cards/CardTable/Dto/CardTableZone';
+import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
+import type { CardTableSeat } from '@/modules/Cards/CardTable/Dto/CardTableSeat';
+import type { Counter } from '@/modules/Cards/CardTable/Dto/Counter';
+import type { CardTableMoveTarget } from '@/modules/Cards/CardTable/Dto/Board/CardTableMoveTarget';
+import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
+import type { CardTableArrow } from '@/modules/Cards/CardTable/Dto/Board/CardTableArrow';
+import type { CardTableZoneActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneActionId';
+import type { CounterTargetType } from '@/modules/Cards/CardTable/Enum/CounterTargetType';
+import type { CardLinkKind } from '@/modules/Cards/CardTable/Enum/CardLinkKind';
+import { getCardTableApi } from '@/modules/Cards/CardTable/init';
+import { useCardTableMutation } from '@/modules/Cards/CardTable/Composables/useCardTableMutation';
+import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
+import { cardTableBoardService } from '@/modules/Cards/CardTable/Service/Instance/cardTableBoardService';
+import { cardTableCardTileService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCardTileService';
+import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
+import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
+import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
+
+/**
+ * Состояние и команды игровой доски: раскладка, диалоги, drag-and-drop, стек,
+ * счётчики хода/раунда и синхронизация открытых окон с detail.
+ */
+export function useCardTableBoard(
+  detail: () => CardTableDetail,
+  currentUserId: () => number | null,
+  onUpdated: (detail: CardTableDetail) => void,
+) {
+  const switching = inject(CARD_TABLE_SWITCHING_KEY, null);
+  const isSwitching = computed(() => switching?.value === true);
+  const mutation = useCardTableMutation(
+    onUpdated,
+    undefined,
+    () => detail().table.version,
+    () => detail(),
+    () => isSwitching.value,
+  );
+  const layout = computed(() => cardTableBoardService.getLayout(detail(), currentUserId()));
+
+  const previewCardId = ref<number | null>(null);
+  const previewZoneId = ref<number | null>(null);
+  const previewPinned = ref(true);
+  const viewerZoneId = ref<number | null>(null);
+  const moveOpen = ref(false);
+  const moveCardId = ref<number | null>(null);
+  const moveZoneId = ref<number | null>(null);
+  const moveMode = ref<'all' | 'stack' | 'playFaceDown'>('all');
+  const transferOpen = ref(false);
+  const transferMode = ref<'transfer' | 'deal'>('transfer');
+  const transferTitle = ref('');
+  const transferTargets = ref<{ seat: CardTableSeat; zone: CardTableZone }[]>([]);
+  const transferCardId = ref<number | null>(null);
+  const transferDeckZoneId = ref<number | null>(null);
+  const tokenOpen = ref(false);
+  const tokenSourceId = ref<number | null>(null);
+  const overrideOpen = ref(false);
+  const overrideCardId = ref<number | null>(null);
+  const overrideZoneId = ref<number | null>(null);
+  const linkOpen = ref(false);
+  const linkCardId = ref<number | null>(null);
+  const linkZoneId = ref<number | null>(null);
+  const linkKind = ref<CardLinkKind>('attach');
+  const counterOpen = ref(false);
+  const counterTargetType = ref<CounterTargetType>('card');
+  const counterTargetId = ref<number | null>(null);
+  const counterTitle = ref('');
+  const counterInitialType = ref<string | null>(null);
+  const counterInitialCount = ref<number | null>(null);
+  const resetOpen = ref(false);
+  const resetGraveyardId = ref<number | null>(null);
+  const arrows = ref<CardTableArrow[]>([]);
+  const arrowSourceId = ref<number | null>(null);
+  let nextArrowId = 1;
+
+  const previewCard = computed(() =>
+    previewCardId.value === null ? null : (findCardWithZone(detail(), previewCardId.value)?.card ?? null),
+  );
+  const previewZone = computed(() => (previewZoneId.value === null ? null : findZone(detail(), previewZoneId.value)));
+  const moveCard = computed(() =>
+    moveCardId.value === null ? null : (findCardWithZone(detail(), moveCardId.value)?.card ?? null),
+  );
+  const moveZone = computed(() => (moveZoneId.value === null ? null : findZone(detail(), moveZoneId.value)));
+  const moveTargets = computed<CardTableMoveTarget[]>(() => {
+    if (moveCard.value === null || moveZone.value === null) return [];
+    const targets = cardTableBoardService.getValidMoveTargets(
+      detail(),
+      moveCard.value,
+      moveZone.value,
+      currentUserId(),
+    );
+
+    return moveMode.value === 'stack'
+      ? targets.filter((target) => target.useStackPush)
+      : moveMode.value === 'playFaceDown'
+        ? targets.filter((target) => !target.useStackPush && target.zone.kind === 'battlefield')
+        : targets.filter((target) => !target.useStackPush);
+  });
+  const moveTitle = computed(() =>
+    moveMode.value === 'stack'
+      ? cardTablePresentationService.getStackPushDialogTitle()
+      : moveMode.value === 'playFaceDown'
+        ? 'Разыграть лицом вниз'
+        : cardTablePresentationService.getMoveDialogTitle(),
+  );
+  const overrideCard = computed(() =>
+    overrideCardId.value === null ? null : (findCardWithZone(detail(), overrideCardId.value)?.card ?? null),
+  );
+  const overrideZone = computed(() =>
+    overrideZoneId.value === null ? null : findZone(detail(), overrideZoneId.value),
+  );
+  const linkCard = computed(() =>
+    linkCardId.value === null ? null : (findCardWithZone(detail(), linkCardId.value)?.card ?? null),
+  );
+  const linkZone = computed(() => (linkZoneId.value === null ? null : findZone(detail(), linkZoneId.value)));
+  const counterCounters = computed<Counter[]>(() => {
+    const id = counterTargetId.value;
+    if (id === null) return [];
+    if (counterTargetType.value === 'card') return findCardWithZone(detail(), id)?.card.counters ?? [];
+    if (counterTargetType.value === 'zone') return findZone(detail(), id)?.counters ?? [];
+    if (counterTargetType.value === 'seat') {
+      return detail().seats.find((seat) => seat.id === id)?.counters ?? [];
+    }
+
+    return detail().table.counters;
+  });
+  const ownGraveyards = computed(() => cardTableViewService.getOwnZonesByKind(detail(), currentUserId(), 'graveyard'));
+
+  watch(
+    isSwitching,
+    (value) => {
+      if (value) closeAll();
+    },
+    { immediate: true },
+  );
+
+  watch(
+    ownGraveyards,
+    (zones) => {
+      if (!zones.some((zone) => zone.id === resetGraveyardId.value)) {
+        resetGraveyardId.value = zones[0]?.id ?? null;
+      }
+    },
+    { immediate: true },
+  );
+
+  watch(
+    () => detail().mySeatId,
+    (seatId, previous) => {
+      if (previous === undefined) return;
+      if (seatId !== previous) closeAll();
+    },
+  );
+
+  watch(detail, (next) => {
+    if (previewCardId.value !== null) {
+      const found = findCardWithZone(next, previewCardId.value);
+      if (found === null || !cardTableBoardService.isCardFaceVisible(found.zone, found.card)) closePreview();
+    }
+    if (viewerZoneId.value !== null && findZone(next, viewerZoneId.value) === null) viewerZoneId.value = null;
+    if (moveCardId.value !== null) {
+      const found = findCardWithZone(next, moveCardId.value);
+      if (found === null || found.zone.id !== moveZoneId.value) closeMove();
+    }
+    if (overrideCardId.value !== null) {
+      const found = findCardWithZone(next, overrideCardId.value);
+      if (found === null || found.zone.id !== overrideZoneId.value) closeOverride();
+    }
+    if (linkCardId.value !== null) {
+      const found = findCardWithZone(next, linkCardId.value);
+      if (found === null || found.zone.id !== linkZoneId.value) closeLinks();
+    }
+    if (counterTargetId.value !== null && counterCounters.value.length === 0 && !isCounterTargetPresent(next)) {
+      closeCounter();
+    }
+  });
+
+  function isCounterTargetPresent(next: CardTableDetail): boolean {
+    const id = counterTargetId.value;
+    if (id === null) return false;
+    if (counterTargetType.value === 'card') return findCardWithZone(next, id) !== null;
+    if (counterTargetType.value === 'zone') return findZone(next, id) !== null;
+    if (counterTargetType.value === 'seat') return next.seats.some((seat) => seat.id === id);
+
+    return true;
+  }
+
+  function setError(message: string): void {
+    mutation.error.value = message;
+    mutation.conflict.value = false;
+  }
+
+  function run(action: () => Promise<CardTableDetail>): void {
+    if (isSwitching.value) return;
+    if (detail().table.status !== 'running') return;
+    void mutation.run(detail().table.id, action);
+  }
+
+  function closeAll(): void {
+    closePreview();
+    viewerZoneId.value = null;
+    closeMove();
+    transferOpen.value = false;
+    tokenOpen.value = false;
+    closeOverride();
+    closeLinks();
+    closeCounter();
+    resetOpen.value = false;
+  }
+
+  function startArrow(card: CardInstanceView): void {
+    closePreview();
+    viewerZoneId.value = null;
+    arrowSourceId.value = card.id;
+  }
+
+  function addArrow(fromCardId: number, toCardId: number): void {
+    if (fromCardId === toCardId) return;
+    if (arrows.value.some((arrow) => arrow.fromCardId === fromCardId && arrow.toCardId === toCardId)) return;
+    arrows.value = [...arrows.value, { id: nextArrowId++, fromCardId, toCardId }];
+  }
+
+  function completeArrow(toCardId: number): void {
+    if (arrowSourceId.value === null) return;
+    addArrow(arrowSourceId.value, toCardId);
+  }
+
+  function cancelArrow(): void {
+    arrowSourceId.value = null;
+  }
+
+  function removeArrow(id: number): void {
+    arrows.value = arrows.value.filter((arrow) => arrow.id !== id);
+  }
+
+  function openPreview(card: CardInstanceView, zone: CardTableZone, pinned = true): void {
+    if (!cardTableBoardService.isCardFaceVisible(zone, card)) return;
+    previewCardId.value = card.id;
+    previewZoneId.value = zone.id;
+    previewPinned.value = pinned;
+  }
+
+  function hoverPreview(card: CardInstanceView, zone: CardTableZone): void {
+    openPreview(card, zone, false);
+  }
+
+  function leavePreview(card: CardInstanceView): void {
+    if (previewPinned.value || previewCardId.value !== card.id) return;
+    closePreview();
+  }
+
+  function closePreview(): void {
+    previewCardId.value = null;
+    previewZoneId.value = null;
+    previewPinned.value = true;
+  }
+
+  function openViewer(zone: CardTableZone): void {
+    viewerZoneId.value = zone.id;
+  }
+
+  function closeViewer(): void {
+    viewerZoneId.value = null;
+  }
+
+  function openMove(card: CardInstanceView, zone: CardTableZone, mode: 'all' | 'stack' | 'playFaceDown' = 'all'): void {
+    moveCardId.value = card.id;
+    moveZoneId.value = zone.id;
+    moveMode.value = mode;
+    moveOpen.value = true;
+  }
+
+  function closeMove(): void {
+    moveOpen.value = false;
+    moveCardId.value = null;
+    moveZoneId.value = null;
+  }
+
+  function selectMoveTarget(target: CardTableMoveTarget): void {
+    const card = moveCard.value;
+    if (card === null) return;
+    if (target.useStackPush) {
+      pushToStack(card.id, target.zone.id);
+    } else {
+      moveCardAt(card, target.zone, target.position, moveMode.value === 'playFaceDown' ? false : undefined);
+    }
+  }
+
+  function openTransfer(card: CardInstanceView): void {
+    const targets = cardTableCommandService.getTargetHands(
+      detail(),
+      cardTableViewService.getMySeatId(detail(), currentUserId()),
+    );
+    if (targets.length === 0) {
+      setError('Нет занятых стульев для передачи');
+
+      return;
+    }
+    transferMode.value = 'transfer';
+    transferTitle.value = 'Передать карту из руки';
+    transferTargets.value = targets;
+    transferCardId.value = card.id;
+    transferDeckZoneId.value = null;
+    transferOpen.value = true;
+  }
+
+  function openDeal(zone: CardTableZone): void {
+    const mySeatId = cardTableViewService.getMySeatId(detail(), currentUserId());
+    const targets = cardTableCommandService
+      .getTargetHands(detail(), mySeatId)
+      .filter((target) => cardTableViewService.canDealShared(detail(), zone, target.zone, currentUserId()));
+    if (targets.length === 0) {
+      setError('Нет рук, куда можно раздать');
+
+      return;
+    }
+    transferMode.value = 'deal';
+    transferTitle.value = 'Раздать карту из общей колоды';
+    transferTargets.value = targets;
+    transferCardId.value = null;
+    transferDeckZoneId.value = zone.id;
+    transferOpen.value = true;
+  }
+
+  function onTransferTarget(zoneId: number): void {
+    transferOpen.value = false;
+    if (transferMode.value === 'transfer' && transferCardId.value !== null) {
+      const request = cardTableCommandService.buildTransferRequest(detail(), transferCardId.value, zoneId);
+      run(() => getCardTableApi().transferCard(request));
+
+      return;
+    }
+    if (transferMode.value === 'deal' && transferDeckZoneId.value !== null) {
+      const request = cardTableCommandService.buildDealRequest(detail(), transferDeckZoneId.value, zoneId);
+      run(() => getCardTableApi().dealFromSharedDeck(request));
+    }
+  }
+
+  function openToken(sourceInstanceId: number | null = null): void {
+    tokenSourceId.value = sourceInstanceId;
+    tokenOpen.value = true;
+  }
+
+  function closeToken(): void {
+    tokenOpen.value = false;
+    tokenSourceId.value = null;
+  }
+
+  function openOverride(card: CardInstanceView, zone: CardTableZone): void {
+    overrideCardId.value = card.id;
+    overrideZoneId.value = zone.id;
+    overrideOpen.value = true;
+  }
+
+  function closeOverride(): void {
+    overrideOpen.value = false;
+    overrideCardId.value = null;
+    overrideZoneId.value = null;
+  }
+
+  function openLinks(card: CardInstanceView, zone: CardTableZone, kind: CardLinkKind = 'attach'): void {
+    linkCardId.value = card.id;
+    linkZoneId.value = zone.id;
+    linkKind.value = kind;
+    linkOpen.value = true;
+  }
+
+  function closeLinks(): void {
+    linkOpen.value = false;
+    linkCardId.value = null;
+    linkZoneId.value = null;
+  }
+
+  function openCounter(
+    targetType: CounterTargetType,
+    targetId: number | null,
+    title: string,
+    initialType: string | null = null,
+    initialCount: number | null = null,
+  ): void {
+    counterTargetType.value = targetType;
+    counterTargetId.value = targetId;
+    counterTitle.value = title;
+    counterInitialType.value = initialType;
+    counterInitialCount.value = initialCount;
+    counterOpen.value = true;
+  }
+
+  function closeCounter(): void {
+    counterOpen.value = false;
+    counterTargetId.value = null;
+    counterInitialType.value = null;
+    counterInitialCount.value = null;
+  }
+
+  function onCounter(card: CardInstanceView, _zone: CardTableZone, type: string): void {
+    const stored = card.counters.find((counter) => counter.type === type) ?? null;
+    const stat = cardTableCardTileService
+      .getTileModel(detail(), card)
+      .counterStats.find((field) => field.code === type);
+    const parsed = stat ? Number.parseInt(stat.text, 10) : Number.NaN;
+    const initialCount = stored?.count ?? (Number.isFinite(parsed) ? parsed : null);
+    openCounter('card', card.id, cardTablePresentationService.getCardCountersTitle(), type, initialCount);
+  }
+
+  function openReset(): void {
+    resetOpen.value = true;
+  }
+
+  function confirmReset(): void {
+    const hand = cardTableViewService.getOwnZonesByKind(detail(), currentUserId(), 'hand')[0] ?? null;
+    if (hand === null || resetGraveyardId.value === null) return;
+    const request = cardTableCommandService.buildResetHandRequest(detail(), hand.id, resetGraveyardId.value);
+    resetOpen.value = false;
+    run(() => getCardTableApi().resetHand(request));
+  }
+
+  function saveRound(round: number): void {
+    if (!Number.isInteger(round) || round < 0) {
+      setError('Некорректный раунд');
+
+      return;
+    }
+    const request = cardTableCommandService.buildSetRoundRequest(detail(), round);
+    run(() => getCardTableApi().setRound(request));
+  }
+
+  function savePhase(phase: string): void {
+    const request = cardTableCommandService.buildSetPhaseRequest(detail(), phase);
+    run(() => getCardTableApi().setPhase(request));
+  }
+
+  function untapMine(): void {
+    const request = cardTableCommandService.buildUntapMineRequest(detail());
+    run(() => getCardTableApi().untapMine(request));
+  }
+
+  function draw(zone: CardTableZone): void {
+    const hand = cardTableCommandService.getOwnHandZone(
+      detail(),
+      cardTableViewService.getMySeatId(detail(), currentUserId()),
+    );
+    if (hand === null) {
+      setError('У стула нет руки');
+
+      return;
+    }
+    if (!cardTableViewService.canDraw(detail(), zone, hand, currentUserId())) {
+      setError('Нельзя взять карту из этой колоды');
+
+      return;
+    }
+    const request = cardTableCommandService.buildDrawRequest(detail(), zone.id, hand.id);
+    run(() => getCardTableApi().drawTop(request));
+  }
+
+  function shuffle(zone: CardTableZone): void {
+    if (!cardTableViewService.canShuffle(detail(), zone, currentUserId())) {
+      setError('Нельзя перемешать эту зону');
+
+      return;
+    }
+    const request = cardTableCommandService.buildShuffleRequest(detail(), zone.id);
+    run(() => getCardTableApi().shuffleDeck(request));
+  }
+
+  function moveCardAt(card: CardInstanceView, target: CardTableZone, position: number, faceUp?: boolean): void {
+    const request = cardTableCommandService.buildMoveRequestAt(detail(), card, target, position, faceUp);
+    run(() => getCardTableApi().moveCard(request));
+  }
+
+  function pushToStack(cardId: number, stackZoneId: number): void {
+    const request = cardTableCommandService.buildPushToStackRequest(detail(), cardId, stackZoneId);
+    run(() => getCardTableApi().pushToStack(request));
+  }
+
+  function popFromStack(stackZoneId: number, targetZoneId: number): void {
+    const request = cardTableCommandService.buildPopFromStackRequest(detail(), stackZoneId, targetZoneId);
+    run(() => getCardTableApi().popFromStack(request));
+  }
+
+  function stackToGraveyard(stackZoneId: number, graveyardZoneId: number): void {
+    const request = cardTableCommandService.buildStackToGraveyardRequest(detail(), stackZoneId, graveyardZoneId);
+    run(() => getCardTableApi().stackToGraveyard(request));
+  }
+
+  function onDrop(cardId: number, targetZoneId: number, dropIndex: number): void {
+    if (isSwitching.value || detail().table.status !== 'running') return;
+    const found = findCardWithZone(detail(), cardId);
+    const target = findZone(detail(), targetZoneId);
+    if (found === null || target === null) return;
+    const { card, zone: source } = found;
+    if (target.kind === 'stack') {
+      if (source.id === target.id) return;
+      if (!cardTableViewService.canPushToStack(detail(), card, source, target, currentUserId())) {
+        setError('Нельзя положить карту в стек');
+
+        return;
+      }
+      pushToStack(card.id, target.id);
+
+      return;
+    }
+    if (!cardTableViewService.canUseZone(detail(), target, currentUserId()) || target.hidden) {
+      setError('Нельзя переместить карту в эту зону');
+
+      return;
+    }
+    if (!cardTableViewService.canMove(detail(), card, source, currentUserId())) {
+      setError('Нельзя переместить карту');
+
+      return;
+    }
+    const sameZone = source.id === target.id;
+    const orderedIds = cardTableBoardService.getZoneCards(target).map((entry) => entry.id);
+    const position = cardTableBoardService.resolveDropIndex(target, orderedIds, dropIndex, card.id, sameZone);
+    moveCardAt(card, target, position);
+  }
+
+  function onCardAction(id: CardTableCardActionId, card: CardInstanceView, zone: CardTableZone): void {
+    switch (id) {
+      case 'preview':
+        openPreview(card, zone);
+        break;
+      case 'move':
+        openMove(card, zone, 'all');
+        break;
+      case 'pushToStack':
+        openMove(card, zone, 'stack');
+        break;
+      case 'rotate': {
+        const request = cardTableCommandService.buildRotateRequest(detail(), card.id, !card.rotated);
+        run(() => getCardTableApi().rotateCard(request));
+        break;
+      }
+      case 'flip': {
+        const request = cardTableCommandService.buildFlipRequest(detail(), card.id, !card.faceUp);
+        run(() => getCardTableApi().flipCard(request));
+        break;
+      }
+      case 'playFaceDown':
+        openMove(card, zone, 'playFaceDown');
+        break;
+      case 'transfer':
+        openTransfer(card);
+        break;
+      case 'counters':
+        openCounter('card', card.id, cardTablePresentationService.getCardCountersTitle());
+        break;
+      case 'overrides':
+        openOverride(card, zone);
+        break;
+      case 'links':
+        openLinks(card, zone);
+        break;
+      case 'copyToken':
+        openToken(card.id);
+        break;
+      case 'convertToken': {
+        const request = cardTableCommandService.buildConvertTokenRequest(detail(), card.id);
+        run(() => getCardTableApi().convertToken(request));
+        break;
+      }
+      case 'deleteToken': {
+        const request = cardTableCommandService.buildDeleteTokenRequest(detail(), card.id);
+        run(() => getCardTableApi().deleteToken(request));
+        break;
+      }
+      case 'arrow':
+        startArrow(card);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function onZoneAction(id: CardTableZoneActionId, zone: CardTableZone): void {
+    switch (id) {
+      case 'view':
+        openViewer(zone);
+        break;
+      case 'draw':
+        draw(zone);
+        break;
+      case 'shuffle':
+        shuffle(zone);
+        break;
+      case 'deal':
+        openDeal(zone);
+        break;
+      case 'counters':
+        openCounter('zone', zone.id, cardTablePresentationService.getZoneCountersTitle());
+        break;
+      default:
+        break;
+    }
+  }
+
+  return {
+    layout,
+    mutation,
+    isSwitching,
+    previewOpen: computed(() => previewCard.value !== null && previewZone.value !== null),
+    previewCard,
+    previewZone,
+    openPreview,
+    hoverPreview,
+    leavePreview,
+    closePreview,
+    viewerZoneId,
+    openViewer,
+    closeViewer,
+    moveOpen,
+    moveCard,
+    moveZone,
+    moveTargets,
+    moveTitle,
+    selectMoveTarget,
+    closeMove,
+    transferOpen,
+    transferMode,
+    transferTitle,
+    transferTargets,
+    onTransferTarget,
+    tokenOpen,
+    tokenSourceId,
+    openToken,
+    closeToken,
+    overrideOpen,
+    overrideCard,
+    overrideZone,
+    closeOverride,
+    linkOpen,
+    linkCard,
+    linkZone,
+    linkKind,
+    closeLinks,
+    counterOpen,
+    counterTargetType,
+    counterTargetId,
+    counterCounters,
+    counterTitle,
+    counterInitialType,
+    counterInitialCount,
+    closeCounter,
+    onCounter,
+    resetOpen,
+    resetGraveyardId,
+    ownGraveyards,
+    openReset,
+    confirmReset,
+    saveRound,
+    savePhase,
+    untapMine,
+    onCardAction,
+    onZoneAction,
+    onDrop,
+    popFromStack,
+    stackToGraveyard,
+    arrows,
+    arrowSourceId,
+    startArrow,
+    addArrow,
+    completeArrow,
+    cancelArrow,
+    removeArrow,
+    closeAll,
+  };
+
+  function findCardWithZone(
+    source: CardTableDetail,
+    cardId: number,
+  ): { card: CardInstanceView; zone: CardTableZone } | null {
+    for (const zone of source.zones) {
+      const card = zone.cards.find((entry) => entry.id === cardId);
+      if (card) return { card, zone };
+    }
+
+    return null;
+  }
+
+  function findZone(source: CardTableDetail, zoneId: number): CardTableZone | null {
+    return source.zones.find((zone) => zone.id === zoneId) ?? null;
+  }
+}

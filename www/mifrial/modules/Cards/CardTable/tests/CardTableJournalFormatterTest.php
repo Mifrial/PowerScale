@@ -219,6 +219,7 @@ final class CardTableJournalFormatterTest extends TestCase
             'turn_seat_id' => 1,
             'round' => 1,
             'phase' => '',
+            'hot_seat' => false,
             'created_at' => DateTime::fromUnix(1),
             'updated_at' => DateTime::fromUnix(1),
         ]);

@@ -44,6 +44,10 @@ export class CardTableViewService {
   }
 
   getMySeat(detail: CardTableDetail, userId: number | null | undefined): CardTableSeat | null {
+    if (detail.table.hotSeat && detail.mySeatId !== null) {
+      const activeSeat = detail.seats.find((seat) => seat.id === detail.mySeatId);
+      if (activeSeat) return activeSeat;
+    }
     if (userId != null) return detail.seats.find((seat) => seat.userId === userId) ?? null;
     if (detail.mySeatId !== null) {
       return detail.seats.find((seat) => seat.id === detail.mySeatId) ?? null;
@@ -53,7 +57,9 @@ export class CardTableViewService {
   }
 
   getMySeatId(detail: CardTableDetail, userId: number | null | undefined): number | null {
-    return this.getMySeat(detail, userId)?.id ?? null;
+    if (detail.table.hotSeat && detail.mySeatId !== null) return detail.mySeatId;
+
+    return this.getMySeat(detail, userId)?.id ?? detail.mySeatId;
   }
 
   canManage(detail: CardTableDetail, userId: number | null | undefined): boolean {
@@ -66,11 +72,31 @@ export class CardTableViewService {
     return detail.access === 'seat' && detail.table.status === 'preparing' && seat?.userId === userId;
   }
 
+  canEditSeat(detail: CardTableDetail, seatId: number, userId: number | null | undefined): boolean {
+    if (detail.table.status !== 'preparing') return false;
+    const seat = detail.seats.find((entry) => entry.id === seatId);
+    if (!seat) return false;
+    if (detail.table.hotSeat) {
+      return detail.access === 'host' && userId != null && userId === detail.table.hostId;
+    }
+
+    return userId != null && seat.userId === userId;
+  }
+
+  isHostActor(detail: CardTableDetail, userId: number | null | undefined): boolean {
+    return detail.access === 'host' && userId != null && detail.table.hostId === userId;
+  }
+
+  canFinish(detail: CardTableDetail, userId: number | null | undefined): boolean {
+    return this.isHostActor(detail, userId) && detail.table.status === 'running';
+  }
+
   isOpenAccess(detail: CardTableDetail): boolean {
     return detail.access === 'open' && detail.table.status === 'preparing';
   }
 
   canJoinSeat(detail: CardTableDetail, seat: CardTableSeat, userId: number | null | undefined): boolean {
+    if (detail.table.hotSeat) return false;
     if (detail.table.status !== 'preparing') return false;
     if (userId == null) return false;
     if (detail.access === 'reserved') return seat.userId === null && seat.reservedUserId === userId;

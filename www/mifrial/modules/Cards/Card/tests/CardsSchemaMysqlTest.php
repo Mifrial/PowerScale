@@ -12,6 +12,7 @@ use Mifrial\Cards\CardDeck\Table\CardDeckEntryTable;
 use Mifrial\Cards\CardDeck\Table\CardDeckTable;
 use Mifrial\Cards\CardRules\Table\CardGuideSectionTable;
 use Mifrial\Cards\CardSet\Table\CardDefinitionTable;
+use Mifrial\Cards\CardTable\Repository\CardTableRepository;
 use Mifrial\Cards\CardTable\Table\CardCounterTable;
 use Mifrial\Cards\CardTable\Table\CardInstanceTable;
 use Mifrial\Cards\CardTable\Table\CardLinkTable;
@@ -32,6 +33,7 @@ use Mifrial\Core\SmartTable\Interface\Service\IDatabaseConnection;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\SmartTable\Service\Connection\IlluminateDatabaseConnection;
 use Mifrial\Core\SmartTable\Tests\Support\MysqlSchemaFixture;
+use Mifrial\Core\User\Table\UserTable;
 use PHPUnit\Framework\TestCase;
 
 final class CardsSchemaMysqlTest extends TestCase
@@ -186,6 +188,88 @@ final class CardsSchemaMysqlTest extends TestCase
         $rawRow = $gateway->open(CardGuideSectionTable::class)->records()->getById(2);
         self::assertNotNull($rawRow);
         self::assertTrue($rawRow['active']);
+    }
+
+    /**
+     * Старая card_table без hot_seat получает колонку TINYINT(1) NOT NULL DEFAULT 0;
+     * старая и raw-строка читаются как обычные столы.
+     *
+     * @return void
+     */
+    public function testCardTableMigrationAddsHotSeatDefaultForOldRow(): void
+    {
+        $gateway = $this->gateway();
+        $raw = $this->connection()->illuminateConnection();
+        CardsMysqlTables::drop($gateway);
+        $userOpened = $gateway->open(UserTable::class);
+        $userOpened->schema()->createTable();
+        $legacyHostId = $userOpened->records()->add(['login' => 'legacy-owner', 'name' => 'Legacy Owner']);
+        $raw->getSchemaBuilder()->create('card_table', static function (Blueprint $table): void {
+            $table->integer('id', true, false);
+            $table->integer('host_id');
+            $table->string('ruleset', 64);
+            $table->string('mode', 64);
+            $table->string('name');
+            $table->string('status', 32)->default('preparing');
+            $table->integer('chat_id')->nullable();
+            $table->integer('version')->default(1);
+            $table->integer('turn_seat_id')->nullable();
+            $table->integer('round')->default(0);
+            $table->string('phase', 64)->default('');
+            $table->integer('created_at');
+            $table->integer('updated_at');
+        });
+        $raw->table('card_table')->insert([
+            'host_id' => $legacyHostId,
+            'ruleset' => 'dki',
+            'mode' => 'commander',
+            'name' => 'Старый стол',
+            'status' => 'preparing',
+            'chat_id' => null,
+            'version' => 1,
+            'turn_seat_id' => null,
+            'round' => 0,
+            'phase' => '',
+            'created_at' => 1,
+            'updated_at' => 1,
+        ]);
+
+        CardsMysqlTables::install($gateway);
+        CardsMysqlTables::install($gateway);
+
+        $columns = [];
+        foreach ($raw->select(
+            'select column_name as name, is_nullable as nullable, column_default as default_value,'
+            . ' column_type as column_type from information_schema.columns'
+            . ' where table_schema = database() and table_name = ?',
+            ['card_table'],
+        ) as $row) {
+            $columns[(string) $row->name] = (array) $row;
+        }
+        self::assertArrayHasKey('hot_seat', $columns);
+        self::assertSame('NO', $columns['hot_seat']['nullable']);
+        self::assertSame('0', $columns['hot_seat']['default_value']);
+        self::assertStringStartsWith('tinyint', strtolower((string) $columns['hot_seat']['column_type']));
+
+        $opened = $gateway->open(CardTableTable::class);
+        $repository = new CardTableRepository($opened->records(), $opened->conditionalRecords());
+        self::assertFalse($repository->getById(1)->isHotSeat());
+
+        $raw->table('card_table')->insert([
+            'host_id' => $legacyHostId,
+            'ruleset' => 'dki',
+            'mode' => 'commander',
+            'name' => 'Raw стол',
+            'status' => 'preparing',
+            'chat_id' => null,
+            'version' => 1,
+            'turn_seat_id' => null,
+            'round' => 0,
+            'phase' => '',
+            'created_at' => 1,
+            'updated_at' => 1,
+        ]);
+        self::assertFalse($repository->getById(2)->isHotSeat());
     }
 
     /**

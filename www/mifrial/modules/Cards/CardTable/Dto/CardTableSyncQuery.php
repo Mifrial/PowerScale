@@ -8,23 +8,25 @@ use Mifrial\Core\Kernel\Exception\ActionException;
 use Mifrial\Core\Kernel\Interface\Http\IHttpRequest;
 
 /**
- * Строгий query SSE-потока стола: только tableId и необязательный lastCursor.
+ * Строгий query SSE-потока стола: tableId, необязательные lastCursor и seatId.
  */
 final class CardTableSyncQuery
 {
-    private const ALLOWED = ['tableId', 'lastCursor'];
+    private const ALLOWED = ['tableId', 'lastCursor', 'seatId'];
 
     /**
      * Создаёт разобранный query.
      *
      * @param int $tableId Стол.
      * @param int|null $lastCursor Курсор или null для hello.
+     * @param int|null $seatId Активный стул или null.
      *
      * @return void
      */
     private function __construct(
         private readonly int $tableId,
         private readonly ?int $lastCursor,
+        private readonly ?int $seatId,
     ) {
     }
 
@@ -51,7 +53,7 @@ final class CardTableSyncQuery
             throw new ActionException('INVALID_PARAMS', 'tableId is invalid');
         }
 
-        return new self((int) $tableIdRaw, self::readCursor($query));
+        return new self((int) $tableIdRaw, self::readCursor($query), self::readSeatId($query));
     }
 
     /**
@@ -75,6 +77,16 @@ final class CardTableSyncQuery
     }
 
     /**
+     * Активный стул или null.
+     *
+     * @return int|null Id стула.
+     */
+    public function getSeatId(): ?int
+    {
+        return $this->seatId;
+    }
+
+    /**
      * Читает lastCursor: отсутствие — null, иначе 0 или положительное без ведущих нулей.
      *
      * @param array<string, mixed> $query Карта query.
@@ -92,6 +104,29 @@ final class CardTableSyncQuery
         $raw = $query['lastCursor'];
         if (!is_string($raw) || preg_match('/^(0|[1-9][0-9]*)$/D', $raw) !== 1) {
             throw new ActionException('INVALID_PARAMS', 'lastCursor is invalid');
+        }
+
+        return (int) $raw;
+    }
+
+    /**
+     * Читает seatId: отсутствие — null, иначе положительное целое без ведущих нулей.
+     *
+     * @param array<string, mixed> $query Карта query.
+     *
+     * @return int|null Id стула.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private static function readSeatId(array $query): ?int
+    {
+        if (!array_key_exists('seatId', $query)) {
+            return null;
+        }
+
+        $raw = $query['seatId'];
+        if (!is_string($raw) || preg_match('/^[1-9][0-9]*$/D', $raw) !== 1) {
+            throw new ActionException('INVALID_PARAMS', 'seatId is invalid');
         }
 
         return (int) $raw;

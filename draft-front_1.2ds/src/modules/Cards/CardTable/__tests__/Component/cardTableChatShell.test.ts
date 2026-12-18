@@ -10,6 +10,7 @@ const userState = vi.hoisted(() => ({ isGuest: false, currentUser: { id: 1 } as 
 
 vi.mock('@/modules/Core/User/init', async () => {
   const { computed } = await import('vue');
+  const users = [{ id: 1, name: 'Иван', surname: 'Петров', login: 'ivan' }];
 
   return {
     useCurrentUser: () => ({
@@ -17,8 +18,11 @@ vi.mock('@/modules/Core/User/init', async () => {
       isGuest: computed(() => userState.isGuest),
       userId: computed(() => userState.currentUser?.id ?? null),
     }),
-    displayName: (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' '),
+    displayName: (name?: string, surname?: string, login?: string) =>
+      [name, surname].filter(Boolean).join(' ') || login || '',
     useUserCatalog: () => ({
+      users: computed(() => users),
+      ensureUsers: vi.fn(async () => {}),
       findPage: vi.fn(async () => ({ items: [], total: 0 })),
       findByLogin: () => undefined,
       resolveByLogin: vi.fn(async () => null),
@@ -96,6 +100,7 @@ function detail(access: CardTableRelation, chatId: number | null, status: TableS
       hostId: 1,
       ruleset: 'dki',
       mode: 'commander',
+      hotSeat: false,
       name: 'Стол',
       status,
       version: 1,
@@ -117,10 +122,11 @@ function detail(access: CardTableRelation, chatId: number | null, status: TableS
   };
 }
 
-function mountShell(view: CardTableDetail): { refreshCalls: () => number } {
+function mountShell(view: CardTableDetail, extraProps: Record<string, unknown> = {}): { refreshCalls: () => number } {
   let refreshCount = 0;
   const mounted = createApp(CardTableShell, {
     detail: view,
+    ...extraProps,
     onRefresh: () => {
       refreshCount++;
     },
@@ -229,5 +235,126 @@ describe('CardTableShell: кнопка и панель журнала', () => {
     await nextTick();
     expect(root!.querySelector('.chat-panel-stub')?.getAttribute('data-chat-id')).toBe('9');
     expect(root!.querySelector('.chat-panel-stub')?.getAttribute('data-readonly')).toBe('true');
+  });
+
+  it('running: шапка без служебных чипов, ход подписан именем игрока', async () => {
+    const view = detail('host', null, 'running');
+    view.table.hotSeat = true;
+    view.table.turnSeatId = 7;
+    view.mySeatId = 7;
+    view.seats = [
+      {
+        id: 7,
+        position: 1,
+        userId: 1,
+        reservedUserId: null,
+        deckId: null,
+        isHost: true,
+        handCount: 4,
+        counters: [],
+      },
+      {
+        id: 8,
+        position: 2,
+        userId: 2,
+        reservedUserId: null,
+        deckId: null,
+        isHost: false,
+        handCount: 3,
+        counters: [],
+      },
+    ];
+    mountShell(view);
+    await nextTick();
+
+    const text = root!.textContent ?? '';
+    expect(text).toContain('Ход: Иван Петров (Стул 1)');
+    expect(text).toContain('Передать ход…');
+    expect(text).not.toContain('Синхронизация активна');
+    expect(text).not.toContain('Хот-сит');
+    expect(text).not.toContain('Вы: Стул');
+    expect(text).not.toContain('версия');
+  });
+
+  it('чип синхронизации показывается только при потере связи', async () => {
+    mountShell(detail('host', null, 'running'), { syncHealth: { status: 'ok', lastError: null } });
+    await nextTick();
+    expect(root!.textContent).not.toContain('Нет соединения');
+    expect(root!.textContent).not.toContain('Синхронизация активна');
+
+    app?.unmount();
+    root?.remove();
+    app = null;
+    root = null;
+    mountShell(detail('host', null, 'running'), { syncHealth: { status: 'offline', lastError: 'Обрыв' } });
+    await nextTick();
+    expect(root!.textContent).toContain('Нет соединения');
+  });
+
+  describe('CardTableShell: завершение стола', () => {
+    it('хост видит кнопку «Завершить стол» в running; для seat она скрыта', async () => {
+      mountShell(detail('host', null, 'running'));
+      await nextTick();
+      expect(root!.querySelector('[aria-label="Завершить стол"]')).not.toBeNull();
+
+      app?.unmount();
+      root?.remove();
+      root = null;
+      app = null;
+      mountShell(detail('seat', null, 'running'));
+      await nextTick();
+      expect(root!.querySelector('[aria-label="Завершить стол"]')).toBeNull();
+    });
+
+    it('кнопка завершения открывает подтверждение', async () => {
+      mountShell(detail('host', null, 'running'));
+      await nextTick();
+
+      expect(root!.textContent).not.toContain('Завершить стол?');
+      root!.querySelector<HTMLElement>('[aria-label="Завершить стол"]')!.dispatchEvent(new Event('click'));
+      await nextTick();
+      expect(root!.textContent).toContain('Завершить стол?');
+    });
+  });
+
+  describe('CardTableShell: полноэкранный режим', () => {
+    afterEach(() => {
+      document.documentElement.classList.remove('card-table-session-active');
+      Reflect.deleteProperty(document.documentElement, 'requestFullscreen');
+    });
+
+    it('running вешает html-класс блокировки прокрутки, unmount его снимает', async () => {
+      mountShell(detail('host', null, 'running'));
+      await nextTick();
+      expect(document.documentElement.classList.contains('card-table-session-active')).toBe(true);
+
+      app?.unmount();
+      root?.remove();
+      app = null;
+      root = null;
+      expect(document.documentElement.classList.contains('card-table-session-active')).toBe(false);
+    });
+
+    it('preparing не трогает html-класс', async () => {
+      mountShell(detail('host', null, 'preparing'));
+      await nextTick();
+      expect(document.documentElement.classList.contains('card-table-session-active')).toBe(false);
+    });
+
+    it('кнопка «На весь экран» запрашивает fullscreen и переключает подпись', async () => {
+      const request = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(document.documentElement, 'requestFullscreen', {
+        configurable: true,
+        value: request,
+      });
+      mountShell(detail('host', null, 'running'));
+      await nextTick();
+      const button = root!.querySelector('[title="На весь экран"]');
+      expect(button).not.toBeNull();
+      button!.dispatchEvent(new Event('click'));
+      await nextTick();
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(root!.querySelector('[title="Выйти из полноэкранного режима"]')).not.toBeNull();
+    });
   });
 });

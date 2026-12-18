@@ -7,6 +7,9 @@ import { CARD_TABLE_LIMITS } from '@/modules/Cards/CardTable/Constant/CardTableL
 import type { CardTableZone } from '@/modules/Cards/CardTable/Dto/CardTableZone';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardLinkKind } from '@/modules/Cards/CardTable/Enum/CardLinkKind';
+import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
+import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
+import type { CardTableZoneActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneActionId';
 import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
 
 /** Человекочитаемые подписи стола, стула, деки и статуса. */
@@ -35,12 +38,17 @@ export class CardTablePresentationService {
     return CARD_TABLE_LIMITS.relationLabels[relation];
   }
 
-  getSeatUserLabel(seat: CardTableSeat): string {
+  getSeatUserLabel(seat: CardTableSeat, hotSeat = false): string {
+    if (hotSeat) return `Стул ${seat.position}`;
     if (seat.isHost) return 'Хост';
     if (seat.userId !== null) return `Игрок #${seat.userId}`;
     if (seat.reservedUserId !== null) return `Резерв #${seat.reservedUserId}`;
 
     return 'Свободный стул';
+  }
+
+  getHotSeatLabel(): string {
+    return 'Хот-сит';
   }
 
   getDeckLabel(
@@ -69,10 +77,6 @@ export class CardTablePresentationService {
     return `Раунд ${round}`;
   }
 
-  getPhaseLabel(phase: string): string {
-    return phase.trim() === '' ? 'Фаза не задана' : phase;
-  }
-
   getTurnSeatLabel(detail: CardTableDetail): string {
     if (detail.table.turnSeatId === null) return 'Ход не назначен';
     const seat = detail.seats.find((entry) => entry.id === detail.table.turnSeatId);
@@ -94,5 +98,131 @@ export class CardTablePresentationService {
 
   getHandCountLabel(seat: CardTableSeat): string {
     return `Карт в руке: ${seat.handCount}`;
+  }
+
+  getHandCountByNumberLabel(count: number): string {
+    return `Карт в руке: ${count}`;
+  }
+
+  getActiveSeatLabel(seat: CardTableSeat | null, hotSeat: boolean): string {
+    if (seat === null) return 'Наблюдатель';
+    if (hotSeat) return `Вы: Стул ${seat.position}`;
+
+    return `Ваш стул: ${seat.position}`;
+  }
+
+  getTurnBoardLabel(detail: CardTableDetail, getUserName?: (seat: CardTableSeat) => string | null): string {
+    if (detail.table.turnSeatId === null) return 'Ход не назначен';
+    const seat = detail.seats.find((entry) => entry.id === detail.table.turnSeatId);
+    if (!seat) return 'Ход не назначен';
+    const name = getUserName?.(seat) ?? null;
+
+    return name ? `Ход: ${name} (Стул ${seat.position})` : `Ход: Стул ${seat.position}`;
+  }
+
+  getCardActionLabel(id: CardTableCardActionId, card?: Pick<CardInstanceView, 'rotated' | 'faceUp'>): string {
+    switch (id) {
+      case 'preview':
+        return 'Просмотреть карту';
+      case 'move':
+        return 'Переместить…';
+      case 'rotate':
+        return card?.rotated ? 'Развернуть' : 'Повернуть';
+      case 'flip':
+        return card?.faceUp ? 'Лицом вниз' : 'Лицом вверх';
+      case 'playFaceDown':
+        return 'Разыграть лицом вниз…';
+      case 'transfer':
+        return 'Передать…';
+      case 'pushToStack':
+        return 'На верх стека…';
+      case 'popFromStack':
+        return 'Снять верх в…';
+      case 'stackToGraveyard':
+        return 'В кладбище';
+      case 'counters':
+        return 'Счётчики…';
+      case 'overrides':
+        return 'Оверрайды…';
+      case 'links':
+        return 'Связи…';
+      case 'copyToken':
+        return 'Создать копию (фишку)';
+      case 'convertToken':
+        return 'Превратить в карту';
+      case 'deleteToken':
+        return 'Удалить фишку';
+      case 'arrow':
+        return 'Стрелка';
+    }
+  }
+
+  getZoneActionLabel(id: CardTableZoneActionId): string {
+    switch (id) {
+      case 'view':
+        return 'Просмотреть зону';
+      case 'draw':
+        return 'Взять карту';
+      case 'shuffle':
+        return 'Перемешать';
+      case 'deal':
+        return 'Раздать…';
+      case 'counters':
+        return 'Счётчики зоны…';
+    }
+  }
+
+  getHandEmptyLabel(): string {
+    return 'В руке нет карт — возьмите карту из колоды';
+  }
+
+  getStackEmptyLabel(): string {
+    return 'Стек пуст';
+  }
+
+  getZoneEmptyLabel(zone: CardTableZone): string {
+    return `${this.getZoneTitle(zone)}: пусто`;
+  }
+
+  getBattlefieldEmptyLabel(zone: CardTableZone): string {
+    return `${this.getZoneTitle(zone)} пуста — перетащите сюда карту из руки или выберите «Переместить…»`;
+  }
+
+  getMoveDialogTitle(): string {
+    return 'Переместить карту';
+  }
+
+  getStackPushDialogTitle(): string {
+    return 'На верх стека';
+  }
+
+  getCardCountersTitle(): string {
+    return 'Счётчики карты';
+  }
+
+  getZoneCountersTitle(): string {
+    return 'Счётчики зоны';
+  }
+
+  getHelpTitle(): string {
+    return 'Как играть за столом';
+  }
+
+  getDeckViewerNote(): string {
+    return 'Порядок колоды не раскрывается: показаны рубашки и количество.';
+  }
+
+  getHelpNotes(): string[] {
+    return [
+      'Клик по видимой карте открывает просмотр. «⋯» — действия карты, перетаскивание или «Переместить…».',
+      'Колода: основная кнопка берёт карту, меню — перемешать и раздать. Остальные стопки открывают просмотр зоны.',
+      'Стек: верхняя карта крупнее, снятие верха и сброс в кладбище — в меню стека.',
+      'Скрытые зоны и рубашки показывают только количество карт.',
+      'Раунд, фаза, счётчики и инструменты — в поповерах панели действий над доской.',
+    ];
+  }
+
+  getRulesHref(ruleset: string): string {
+    return `/cards/rules?ruleset=${encodeURIComponent(ruleset)}`;
   }
 }

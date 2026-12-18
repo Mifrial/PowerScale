@@ -27,6 +27,7 @@ final class CardTableRecord
      * @param int|null $turnSeatId Стул хода.
      * @param int $round Раунд.
      * @param string $phase Фаза.
+     * @param bool $hotSeat Хот-сит режим.
      * @param DateTime $createdAt Создан.
      * @param DateTime $updatedAt Изменён.
      *
@@ -44,6 +45,7 @@ final class CardTableRecord
         private readonly ?int $turnSeatId,
         private readonly int $round,
         private readonly string $phase,
+        private readonly bool $hotSeat,
         private readonly DateTime $createdAt,
         private readonly DateTime $updatedAt,
     ) {
@@ -72,6 +74,7 @@ final class CardTableRecord
         $turnSeatId = $fields['turn_seat_id'] ?? null;
         $round = $fields['round'] ?? null;
         $phase = $fields['phase'] ?? null;
+        $hotSeat = $fields['hot_seat'] ?? null;
         $createdAt = $fields['created_at'] ?? null;
         $updatedAt = $fields['updated_at'] ?? null;
         if (
@@ -79,7 +82,8 @@ final class CardTableRecord
             || !is_string($name) || !$status instanceof TableStatus
             || ($chatId !== null && !is_int($chatId)) || !is_int($version)
             || ($turnSeatId !== null && !is_int($turnSeatId)) || !is_int($round)
-            || !is_string($phase) || !$createdAt instanceof DateTime || !$updatedAt instanceof DateTime
+            || !is_string($phase) || !is_bool($hotSeat)
+            || !$createdAt instanceof DateTime || !$updatedAt instanceof DateTime
         ) {
             throw new CardInvalidException('Card table row is invalid');
         }
@@ -96,6 +100,7 @@ final class CardTableRecord
             $turnSeatId,
             $round,
             $phase,
+            $hotSeat,
             $createdAt,
             $updatedAt,
         );
@@ -209,6 +214,16 @@ final class CardTableRecord
     public function getPhase(): string
     {
         return $this->phase;
+    }
+
+    /**
+     * Хот-сит режим.
+     *
+     * @return bool Признак.
+     */
+    public function isHotSeat(): bool
+    {
+        return $this->hotSeat;
     }
 
     /**

@@ -3,4 +3,5 @@ export interface CardTableOverrideRemoveRequest {
   cardId: number;
   field: string;
   expectedVersion: number;
+  seatId?: number | null;
 }

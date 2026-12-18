@@ -140,13 +140,13 @@ function wouldCreateCycle(tableId: number, parentId: number, childId: number): b
   return false;
 }
 
-function counterDetail(tableId: number): Promise<CardTableDetail> {
-  return buildDetail(tableId);
+function counterDetail(tableId: number, seatId: number): Promise<CardTableDetail> {
+  return buildDetail(tableId, seatId);
 }
 
 export const mockCardTableTools = {
   async setCounter(request: CardTableCounterSetRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const targetType = parseTargetType(request.targetType);
     const targetId = resolveCounterId(targetType, request.targetId, context.table.id);
     const count = mockCardTableValidation.normalizeCount(request.count);
@@ -164,11 +164,11 @@ export const mockCardTableTools = {
 
     bump(context.table);
 
-    return counterDetail(context.table.id);
+    return counterDetail(context.table.id, context.seat.id);
   },
 
   async adjustCounter(request: CardTableCounterAdjustRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const targetType = parseTargetType(request.targetType);
     const targetId = resolveCounterId(targetType, request.targetId, context.table.id);
     const delta = mockCardTableValidation.normalizeDelta(request.delta);
@@ -192,11 +192,11 @@ export const mockCardTableTools = {
 
     bump(context.table);
 
-    return counterDetail(context.table.id);
+    return counterDetail(context.table.id, context.seat.id);
   },
 
   async removeCounter(request: CardTableCounterRemoveRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const targetType = parseTargetType(request.targetType);
     const targetId = resolveCounterId(targetType, request.targetId, context.table.id);
     const type = mockCardTableValidation.normalizeCounterTypeCode(request.type);
@@ -208,11 +208,11 @@ export const mockCardTableTools = {
 
     bump(context.table);
 
-    return counterDetail(context.table.id);
+    return counterDetail(context.table.id, context.seat.id);
   },
 
   async setOverride(request: CardTableOverrideSetRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const card = instanceOfId(context.table.id, request.cardId);
     const zoneContext = requireCardZoneContext(context.table, card.zoneId);
     if (!canActOnCard(card, zoneContext.manifestZone, zoneContext.zone, context.seat)) throw denied('cardId');
@@ -246,11 +246,11 @@ export const mockCardTableTools = {
 
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async removeOverride(request: CardTableOverrideRemoveRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const card = instanceOfId(context.table.id, request.cardId);
     const zoneContext = requireCardZoneContext(context.table, card.zoneId);
     if (!canActOnCard(card, zoneContext.manifestZone, zoneContext.zone, context.seat)) throw denied('cardId');
@@ -262,11 +262,11 @@ export const mockCardTableTools = {
 
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async linkCard(request: CardTableLinkRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const kind = parseLinkKind(request.kind);
     const parent = instanceOfId(context.table.id, request.parentInstanceId);
     const parentContext = requireCardZoneContext(context.table, parent.zoneId);
@@ -323,11 +323,11 @@ export const mockCardTableTools = {
     ]);
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 
   async unlinkCard(request: CardTableUnlinkRequest): Promise<CardTableDetail> {
-    const context = requireCommandContext(request.id, request.expectedVersion);
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     const link = cardTableStore
       .getLinks()
       .find((entry) => entry.tableId === context.table.id && entry.id === request.linkId);
@@ -346,6 +346,6 @@ export const mockCardTableTools = {
     cardTableStore.replaceLinks(cardTableStore.getLinks().filter((entry) => entry !== link));
     bump(context.table);
 
-    return buildDetail(context.table.id);
+    return buildDetail(context.table.id, context.seat.id);
   },
 };

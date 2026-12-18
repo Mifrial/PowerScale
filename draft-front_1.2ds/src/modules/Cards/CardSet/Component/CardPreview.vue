@@ -53,6 +53,12 @@ const primaryPreviewUrl = computed(() => {
 const hasImage = computed(() => primaryFileId.value !== null || primarySummary.value !== null);
 const headerRightFields = computed(() => fieldsForSlot('headerRight'));
 const typeLineFields = computed(() => fieldsForSlot('typeLine'));
+const typeIcons = computed(() =>
+  props.manifest.types
+    .filter((type) => model.value.types.includes(type.code))
+    .map((type) => type.icon ?? '')
+    .filter((icon) => icon !== ''),
+);
 const bodyFields = computed(() => fieldsForSlot('body'));
 const cornerFields = computed(() => fieldsForSlot('corner'));
 const footerFields = computed(() => fieldsForSlot('footer'));
@@ -107,34 +113,13 @@ function previewUrlFor(fileId: number | null, summary: CardFileSummary | null): 
 }
 
 function fieldsForSlot(slot: CardLayoutSlot): CardPreviewField[] {
-  const fields = model.value.slots.find((entry) => entry.slot === slot)?.fields ?? [];
-
-  return fields.filter(isDisplayValue);
-}
-
-function isDisplayValue(field: CardPreviewField): boolean {
-  if (field.type === 'bool') return field.booleanValue === true;
-  if (field.type === 'tags') return field.tags.length > 0;
-  if (field.type === 'text') {
-    const trimmed = field.text.trim();
-
-    return trimmed !== '' && trimmed !== '—' && trimmed !== '-';
-  }
-  if (field.type === 'image') return field.fileId !== null || field.summary !== null;
-
-  return true;
+  return cardDefinitionViewService
+    .getSlotFields(model.value, slot)
+    .filter((field) => cardDefinitionViewService.isDisplayField(field));
 }
 
 function formatInlineField(field: CardPreviewField): string {
-  if (field.type === 'tags') return field.tags.join(', ');
-  if (field.type === 'bool') return field.booleanValue === true ? field.title : '';
-  if (field.type === 'text') {
-    const trimmed = field.text.trim();
-
-    return trimmed === '—' || trimmed === '-' ? '' : trimmed;
-  }
-
-  return field.text;
+  return cardDefinitionViewService.formatInlineField(field);
 }
 
 function showsBodyLabel(field: CardPreviewField): boolean {
@@ -300,7 +285,15 @@ onBeforeUnmount(() => {
         </div>
 
         <header class="card-preview__header">
-          <div class="card-preview__title" :title="model.name">{{ model.name }}</div>
+          <div class="card-preview__title" :title="model.name">
+            <i
+              v-for="icon in typeIcons"
+              :key="icon"
+              class="mdi card-preview__type-icon"
+              :class="icon"
+              aria-hidden="true"
+            />{{ model.name }}
+          </div>
           <div v-if="headerRightFields.length > 0" class="card-preview__header-right">
             <span
               v-for="field in headerRightFields"
@@ -509,6 +502,13 @@ onBeforeUnmount(() => {
   font-weight: 700;
   max-height: 2.3em;
   overflow-wrap: anywhere;
+}
+
+.card-preview__type-icon {
+  margin-right: 0.4cqw;
+  color: rgba(244, 232, 206, 0.85);
+  font-size: 1.05em;
+  vertical-align: -0.1em;
 }
 
 .card-preview__header-right {

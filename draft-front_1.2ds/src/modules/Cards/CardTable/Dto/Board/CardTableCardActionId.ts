@@ -1,0 +1,17 @@
+export type CardTableCardActionId =
+  | 'preview'
+  | 'move'
+  | 'rotate'
+  | 'flip'
+  | 'playFaceDown'
+  | 'transfer'
+  | 'pushToStack'
+  | 'popFromStack'
+  | 'stackToGraveyard'
+  | 'counters'
+  | 'overrides'
+  | 'links'
+  | 'copyToken'
+  | 'convertToken'
+  | 'deleteToken'
+  | 'arrow';
