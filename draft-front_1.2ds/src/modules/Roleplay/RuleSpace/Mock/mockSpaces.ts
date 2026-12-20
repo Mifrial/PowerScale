@@ -109,6 +109,9 @@ const spaces: Space[] = [
     active: true,
     createdAt: 1769936400,
     rulesCount: generatedRuleCount(12),
+    osPointsLimit: 12,
+    orPointsLimit: 25,
+    moneyLimit: 10000,
   },
   {
     id: 3,
@@ -164,7 +167,7 @@ export async function createSpace(data: SpaceCreateData, _signal?: AbortSignal):
 
   const space: Space = {
     id: nextId++,
-    code: slugify(data.name),
+    code: data.code?.trim() || slugify(data.name),
     name: data.name,
     description: data.description,
     revision: 0,
@@ -197,6 +200,9 @@ export async function updateSpace(id: number, data: SpaceUpdateData, _signal?: A
   if (data.name !== undefined) space.name = data.name;
   if (data.description !== undefined) space.description = data.description;
   if (data.publishedRead !== undefined) space.publishedRead = data.publishedRead;
+  if (data.osPointsLimit !== undefined) space.osPointsLimit = data.osPointsLimit;
+  if (data.orPointsLimit !== undefined) space.orPointsLimit = data.orPointsLimit;
+  if (data.moneyLimit !== undefined) space.moneyLimit = data.moneyLimit;
 
   return { ...space };
 }

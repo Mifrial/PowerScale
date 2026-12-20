@@ -7,6 +7,7 @@ import { accessService, useCurrentUser } from '@/modules/Core/User/init';
 import type { Space } from '@/modules/Roleplay/RuleSpace/Dto/Space';
 import type { PublishedRead } from '@/modules/Roleplay/RuleSpace/Enum/PublishedRead';
 import { PUBLISHED_READ_OPTIONS } from '@/modules/Roleplay/RuleSpace/Constant/publishedReadOptions';
+import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 
 const router = useRouter();
 const store = useSpaceStore();
@@ -17,6 +18,9 @@ const space = ref<Space | null>(null);
 const name = ref('');
 const description = ref('');
 const publishedRead = ref<PublishedRead>('owner');
+const osPointsLimit = ref<number | null>(null);
+const orPointsLimit = ref<number | null>(null);
+const moneyLimit = ref<number | null>(null);
 const saving = ref(false);
 const showDeactivateDialog = ref(false);
 const deactivating = ref(false);
@@ -36,6 +40,9 @@ onMounted(() => {
     name.value = space.value.name;
     description.value = space.value.description;
     publishedRead.value = space.value.publishedRead;
+    osPointsLimit.value = space.value.osPointsLimit ?? null;
+    orPointsLimit.value = space.value.orPointsLimit ?? null;
+    moneyLimit.value = space.value.moneyLimit ?? null;
   }
 });
 
@@ -50,6 +57,9 @@ async function save() {
         name: name.value,
         description: description.value,
         publishedRead: publishedRead.value,
+        osPointsLimit: osPointsLimit.value,
+        orPointsLimit: orPointsLimit.value,
+        moneyLimit: moneyLimit.value,
       },
       signal.value,
     );
@@ -101,6 +111,35 @@ async function deactivate() {
           persistent-hint
           class="mt-4"
         />
+      </v-card-text>
+    </v-card>
+
+    <v-card class="mb-4">
+      <v-card-title>Лимиты новых игр</v-card-title>
+      <v-card-text>
+        <div class="text-caption text-medium-emphasis mb-4">
+          Значения по умолчанию для игр этого пространства. Пустое поле — лимит не задан. Уже созданные игры не
+          меняются.
+        </div>
+        <ClampedNumberField v-model="osPointsLimit" label="ОС" :min="0" nullable hide-details="auto" />
+        <div class="d-flex ga-4 mt-3">
+          <ClampedNumberField
+            v-model="orPointsLimit"
+            label="ОР"
+            :min="0"
+            nullable
+            hide-details="auto"
+            class="flex-grow-1"
+          />
+          <ClampedNumberField
+            v-model="moneyLimit"
+            label="Деньги (гм)"
+            :min="0"
+            nullable
+            hide-details="auto"
+            class="flex-grow-1"
+          />
+        </div>
       </v-card-text>
     </v-card>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useSpaceCatalog, useSpaceRevision } from '@/modules/Roleplay/RuleSpace/init';
+import type { Space } from '@/modules/Roleplay/RuleSpace/Dto/Space';
 import { useAbortable } from '@/modules/Core/Engine/Composables/useAbortable';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 
@@ -19,7 +20,6 @@ const { signal } = useAbortable();
 const spaces = spaceCatalog.spaces;
 const revisions = ref<number[]>([]);
 
-const selectedSpace = computed(() => spaces.value.find((space) => space.id === spaceId.value) ?? null);
 const revisionItems = computed(() => revisions.value.map((value) => ({ title: `Ревизия ${value}`, value })));
 
 /** Список ревизий, затем выбор: preferred если есть в списке, иначе последняя. */
@@ -35,17 +35,35 @@ async function loadRevisions(id: number, preferred: number | null): Promise<void
     preferred !== null && revisions.value.includes(preferred) ? preferred : (revisions.value[0] ?? null);
 }
 
+/**
+ * Пространство по id. `defineModel` отдаёт значение родителю и обновляет локальное
+ * только на следующем рендере, поэтому сразу после выбора читать `spaceId` нельзя.
+ */
+function spaceById(id: number | null): Space | null {
+  return id === null ? null : (spaces.value.find((space) => space.id === id) ?? null);
+}
+
+/** Подставляет лимиты пространства как дефолты; пространство без лимитов очищает поля. */
+function applySpaceLimits(space: Space | null): void {
+  osPointsLimit.value = space?.osPointsLimit ?? null;
+  orPointsLimit.value = space?.orPointsLimit ?? null;
+  moneyLimit.value = space?.moneyLimit ?? null;
+}
+
 async function onSpaceSelect(value?: number | null): Promise<void> {
-  if (value !== undefined) spaceId.value = value;
-  const space = selectedSpace.value;
+  const id = value ?? null;
+  const space = spaceById(id);
+  spaceId.value = id;
   if (!space) {
     revisions.value = [];
     rulesRevision.value = null;
     spaceCode.value = null;
+    applySpaceLimits(null);
 
     return;
   }
   spaceCode.value = space.code;
+  applySpaceLimits(space);
   await loadRevisions(space.id, null);
 }
 

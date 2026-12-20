@@ -18,6 +18,7 @@ const drafts = useRuleDrafts();
 const { signal } = useAbortable();
 
 const name = ref('');
+const code = ref('');
 const description = ref('');
 const inheritFrom = ref<number | null>(null);
 const imported = ref<PendingRevisionImport | null>(null);
@@ -107,6 +108,7 @@ async function save() {
     const space = await store.createSpace(
       {
         name: name.value,
+        code: code.value.trim() || null,
         description: description.value,
         inheritFrom: imported.value ? null : inheritFrom.value,
       },
@@ -157,6 +159,20 @@ async function save() {
     <v-card>
       <v-card-text>
         <v-text-field v-model="name" label="Название" :rules="[(v) => !!v || 'Обязательное поле']" />
+
+        <v-text-field
+          v-model="code"
+          label="Код (URL)"
+          class="mt-4"
+          hint="Латинские буквы, цифры, «-» и «_». Пусто — из названия. После создания не меняется."
+          persistent-hint
+          :rules="[
+            (v) =>
+              !v ||
+              /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(String(v).trim()) ||
+              'Только латинские буквы, цифры, «-», «_»; начинать с буквы или цифры',
+          ]"
+        />
 
         <v-textarea v-model="description" label="Описание" rows="3" class="mt-4" />
 

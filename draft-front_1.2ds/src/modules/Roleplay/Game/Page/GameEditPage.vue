@@ -85,6 +85,7 @@ onMounted(load);
     <template v-else>
       <GameForm
         tabbed
+        space-readonly
         :game-id="gameId"
         :initial="initial"
         submit-label="Сохранить"

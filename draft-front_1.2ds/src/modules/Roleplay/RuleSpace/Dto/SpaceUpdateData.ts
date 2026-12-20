@@ -4,4 +4,7 @@ export interface SpaceUpdateData {
   name?: string;
   description?: string;
   publishedRead?: PublishedRead;
+  osPointsLimit?: number | null;
+  orPointsLimit?: number | null;
+  moneyLimit?: number | null;
 }
