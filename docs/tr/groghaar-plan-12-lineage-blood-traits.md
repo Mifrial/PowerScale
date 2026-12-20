@@ -1,6 +1,6 @@
 # G10 — Кровные черты Дарграна Блюта
 
-**Статус:** ~ЧАСТИЧНО~, 2026-12-06 — ревизия 120 опубликована; ждёт ручной проверки и полного прогона.
+**Статус:** ~СДЕЛАНО~, 2026-12-18 — ревизия 120 опубликована; проверено вручную.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — три карточки, расширение `lineage_modify` полями `x_add` и `n_factor`, потолок выбора 3; PHP-миграция.
 **Опираться на:** ~PHP~ (`LineageModifyGrant`, `AbilityGrants`, `CharacterLineageAccess`, `CharacterLineageGrants`), ~VUE~ (`Grant`, `GrantEditor.vue`, `RuleValidationService`, `CharacterLineageGrantService`, `LineageGrantResolution`, `ActionStateChoicesService`), ~МОК~ (`mockRuleImport.ts`, `mockLineageImport.ts`, `mockRaceImport.ts`), ~НЕ ОСНОВА~ ([AI.md](<../rule/race/draconic/groghaar/[AI] Дракониды/AI.md>) — старая «Чистая родословная» как сырьё).
 

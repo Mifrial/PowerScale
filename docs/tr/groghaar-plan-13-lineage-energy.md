@@ -1,6 +1,6 @@
 # G11 — Энергия родословной
 
-**Статус:** ~ЧАСТИЧНО~, 2026-12-06 — ревизия 121 опубликована; ждёт ручной проверки и полного прогона.
+**Статус:** ~СДЕЛАНО~, 2026-12-18 — ревизия 121 опубликована; проверено вручную.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — новый код каталога `lineage-energy`, тик снятия истощения и проверка Воли при снижении, доступ через `lineage_access`; PHP-миграция.
 **Опираться на:** ~PHP~ (`StateSpec`, `StateTicks`, `GameTurnTickStates`, `GameTurnTicks`, `StateWorkingCopy`, `GameStrikeConsequenceWill::forDelta`, `GameStrikeConsequenceStates`, `CharacterActualStateRows`, `CharacterLineageGrants`, `AbilityGrants`, `GameConcomitantActions`, `StateSpecReferences`), ~VUE~ (`StateSpec`, `StateEditor`, `StateTicksEditor`, `StateTickEffectEditor`, `StateCard`, `activeStateEffects`, `ActionStateChoicesService`, `ConcomitantRiderViewService`, `CharacterLineageGrantService`), ~МОК~ (`mockLineageImport.ts`, `mockRuleImport.ts`, `mockRaceImport.ts`), ~НЕ ОСНОВА~ ([AI.md](<../rule/race/draconic/groghaar/[AI] Дракониды/AI.md>) — старая «Энергия родословной»).
 

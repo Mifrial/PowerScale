@@ -297,11 +297,6 @@
 | [game-death-concept.md](../../game-death-concept.md) | канон | `~ПЛАН~` | 2026-12-13 |
 | [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-30 |
 | [game-battleground-plan-03-height-and-platforms.md](../../game-battleground-plan-03-height-and-platforms.md) | план | `~В РАБОТЕ~` | 2026-12-04 |
-| [game-battleground-plan-10-fog-of-war.md](../../game-battleground-plan-10-fog-of-war.md) | план | `~В РАБОТЕ~` | 2026-12-16 |
-| [game-death-plan-01.md](../../game-death-plan-01.md) | план | `~В РАБОТЕ~` | 2026-12-17 |
-| [game-map-plan-01.md](../../game-map-plan-01.md) | план | `~В РАБОТЕ~` | 2026-12-07 |
-| [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
-| [game-plan-51-battle-sheets-performance.md](../../game-plan-51-battle-sheets-performance.md) | план | `~В РАБОТЕ~` | 2026-12-01 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |
 | [game-plan-01.md](../../game-plan-01.md) | план | `~ЧАСТИЧНО~` | 2026-10-04 |
 | [game-plan-43-processes.md](../../game-plan-43-processes.md) | план | `~ЧАСТИЧНО~` | — |
@@ -314,6 +309,9 @@
 | [game-battleground-plan-07-reaction-window.md](../../game-battleground-plan-07-reaction-window.md) | план | `~СДЕЛАНО~` | 2026-12-06 |
 | [game-battleground-plan-08-strike-window-stability.md](../../game-battleground-plan-08-strike-window-stability.md) | план | `~СДЕЛАНО~` | 2026-12-06 |
 | [game-battleground-plan-09-awaiting-hints.md](../../game-battleground-plan-09-awaiting-hints.md) | план | `~СДЕЛАНО~` | 2026-12-06 |
+| [game-battleground-plan-10-fog-of-war.md](../../game-battleground-plan-10-fog-of-war.md) | план | `~СДЕЛАНО~` | 2026-12-18 |
+| [game-death-plan-01.md](../../game-death-plan-01.md) | план | `~СДЕЛАНО~` | 2026-12-18 |
+| [game-map-plan-01.md](../../game-map-plan-01.md) | план | `~СДЕЛАНО~` | 2026-12-18 |
 | [game-plan-02.md](../../game-plan-02.md) | план | `~СДЕЛАНО~` | 2026-10-04 |
 | [game-plan-03.md](../../game-plan-03.md) | план | `~СДЕЛАНО~` | 2026-10-04 |
 | [game-plan-04.md](../../game-plan-04.md) | план | `~СДЕЛАНО~` | 2026-10-04 |
@@ -358,7 +356,9 @@
 | [game-plan-45-strike-phases.md](../../game-plan-45-strike-phases.md) | план | `~СДЕЛАНО~` | 2026-11-06 |
 | [game-plan-47-npc-tags.md](../../game-plan-47-npc-tags.md) | план | `~СДЕЛАНО~` | — |
 | [game-plan-48-npc-tag-colors.md](../../game-plan-48-npc-tag-colors.md) | план | `~СДЕЛАНО~` | — |
+| [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~СДЕЛАНО~` | 2026-12-18 |
 | [game-plan-50-npc-folders.md](../../game-plan-50-npc-folders.md) | план | `~СДЕЛАНО~` | 2026-11-27 |
+| [game-plan-51-battle-sheets-performance.md](../../game-plan-51-battle-sheets-performance.md) | план | `~СДЕЛАНО~` | 2026-12-18 |
 | [game-plan-52-run-action-performance.md](../../game-plan-52-run-action-performance.md) | план | `~СДЕЛАНО~` | 2026-12-09 |
 | [game-settings-plan-01.md](../../game-settings-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-26 |
 | [game-space-fork-plan-01.md](../../game-space-fork-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-20 |

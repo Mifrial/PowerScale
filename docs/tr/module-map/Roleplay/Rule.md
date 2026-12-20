@@ -50,7 +50,6 @@
 | [spell-review-01.md](../../spell-review-01.md) | канон | `~ПЛАН~` | 2026-09-07 |
 | [spell-real-plan-10-crystal.md](../../spell-real-plan-10-crystal.md) | план | `~В РАБОТЕ~` | 2026-11-14 |
 | [spell-real-plan-20-target-states.md](../../spell-real-plan-20-target-states.md) | план | `~В РАБОТЕ~` | 2026-11-17 |
-| [spell-real-plan-24-effects-and-instruments.md](../../spell-real-plan-24-effects-and-instruments.md) | план | `~В РАБОТЕ~` | 2026-12-06 |
 | [spell-real-plan-25-scene-distance.md](../../spell-real-plan-25-scene-distance.md) | план | `~В РАБОТЕ~` | 2026-12-07 |
 | [spell-real-plan-26-scene-falloff-ui.md](../../spell-real-plan-26-scene-falloff-ui.md) | план | `~В РАБОТЕ~` | 2026-12-08 |
 | [rule-content-plan-02-concentration.md](../../rule-content-plan-02-concentration.md) | план | `~ЧАСТИЧНО~` | 2026-09-13 |
@@ -108,6 +107,7 @@
 | [spell-real-plan-18-nolomancy.md](../../spell-real-plan-18-nolomancy.md) | план | `~СДЕЛАНО~` | 2026-11-16 |
 | [spell-real-plan-19-active-effects.md](../../spell-real-plan-19-active-effects.md) | план | `~СДЕЛАНО~` | 2026-11-16 |
 | [spell-real-plan-21-magic-resistance.md](../../spell-real-plan-21-magic-resistance.md) | план | `~СДЕЛАНО~` | 2026-11-17 |
+| [spell-real-plan-24-effects-and-instruments.md](../../spell-real-plan-24-effects-and-instruments.md) | план | `~СДЕЛАНО~` | 2026-12-18 |
 | [spell-inventory-01.md](../../spell-inventory-01.md) | канон | `~СНИМОК~` | 2026-09-07 |
 | [rule-content-queue.md](../../rule-content-queue.md) | канон | ? | 2026-09-16 |
 | [rule-system.md](../../rule-system.md) | канон | ? | 2026-08-30 |

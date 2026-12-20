@@ -1,6 +1,6 @@
 # G9 — Когти и оружие в руке
 
-**Статус:** ~ЧАСТИЧНО~, 2026-12-06 — ревизия 119 опубликована; ждёт ручной проверки и полного прогона.
+**Статус:** ~СДЕЛАНО~, 2026-12-18 — ревизия 119 опубликована; проверено вручную.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — помеха на попадание оружием, удерживаемым в руке с когтями, и её снятие «Скрывающимися когтями»; расширение `current_action_check_modifier`; PHP-миграция.
 **Опираться на:** ~PHP~ (`ActionEffects`, `CurrentActionCheckModifierEffect`, `GameStrikeModifiers`, `GameStrikeCheckAdvantage`, `GameStrikeResolutionRolls`, `GameStrikeResolutionContext`, `GameStrikeEquipment`, `CharacterHands`, `AdvantageSourceLabels`), ~МОК~ (`mockRuleImport.ts`, `mockDevelopmentImport.ts`), ~НЕ ОСНОВА~ ([AI.md](<../rule/race/draconic/groghaar/[AI] Дракониды/AI.md>) — только формулировка помехи).
 

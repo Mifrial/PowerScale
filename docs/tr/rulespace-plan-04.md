@@ -26,7 +26,7 @@
 | `ruleSpace.get` | `id` | Space |
 | `ruleSpace.getByCode` | `code` | Space |
 | `ruleSpace.create` | `CreateSpaceInput`: `name`; `description` default `''`; `inheritFrom` `?int=null`; `code` `?string=null` | Space |
-| `ruleSpace.update` | `UpdateSpaceInput`: `id` + OptionalString `name` / `description` | Space |
+| `ruleSpace.update` | `UpdateSpaceInput`: `id` + OptionalString `name` / `description` / `publishedRead` + OptionalInt `osPointsLimit` / `orPointsLimit` / `moneyLimit` | Space |
 | `ruleSpace.deactivate` | `id` | `null` |
 | `ruleSpace.getRevisions` | `spaceId` | `SpaceRevisionMeta[]` (без `changedCount`) |
 | `ruleSpace.getRevision` | `GetRevisionInput`: `spaceId`, `revision` | SpaceRevision |
@@ -52,7 +52,7 @@ RuleSpace **не** импортирует Auth. Guard: `IUserContainer` → `IUs
 
 Даты — **unix int UTC**, не ISO. Шаг 10 подстроит клиент.
 
-**Space:** `id`, `code`, `name`, `description`, `ownerId`, `revision` (latest или **0** если ревизий нет), `active`, `createdAt`, `rulesCount` (`ruleCount` latest, включая tombstone, или 0). Нет `latestRevision` на Record — HTTP читает ленту / пусто.
+**Space:** `id`, `code`, `name`, `description`, `ownerId`, `revision` (latest или **0** если ревизий нет), `active`, `createdAt`, `rulesCount` (`ruleCount` latest, включая tombstone, или 0), `osPointsLimit` / `orPointsLimit` / `moneyLimit` (дефолты лимитов новых игр, `null` — не задан). Нет `latestRevision` на Record — HTTP читает ленту / пусто.
 
 **SpaceRevisionMeta:** `revision`, `publishedAt`, `ruleCount`. Нет `changedCount` (не заглушка 0).
 
