@@ -38,8 +38,11 @@ let scheduled = false;
 
 function cardElement(cardId: number): HTMLElement | null {
   const nodes = Array.from(document.querySelectorAll<HTMLElement>(`[data-card-id="${cardId}"]`));
+  const direct = nodes.find((node) => node.getClientRects().length > 0) ?? nodes[0];
+  if (direct) return direct;
+  const groupNodes = Array.from(document.querySelectorAll<HTMLElement>(`[data-group-members~="${cardId}"]`));
 
-  return nodes.find((node) => node.getClientRects().length > 0) ?? nodes[0] ?? null;
+  return groupNodes.find((node) => node.getClientRects().length > 0) ?? groupNodes[0] ?? null;
 }
 
 function toLocal(rect: DOMRect, hostRect: DOMRect): Box {

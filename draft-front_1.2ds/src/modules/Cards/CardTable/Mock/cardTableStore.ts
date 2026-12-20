@@ -8,6 +8,17 @@ import type { OverrideRow } from '@/modules/Cards/CardTable/Dto/OverrideRow';
 import type { LinkRow } from '@/modules/Cards/CardTable/Dto/LinkRow';
 import { cardTableFixtures } from '@/modules/Cards/CardTable/Mock/cardTableFixtures';
 
+export interface CardTableOfferRow {
+  id: number;
+  tableId: number;
+  instanceId: number;
+  fromSeatId: number;
+  targetSeatId: number | null;
+  faceUp: boolean;
+  claimSeatId: number | null;
+  claimKind: 'take' | 'play' | null;
+}
+
 let tables: CardTableInfo[] = [];
 let seats: CardTableSeatRecord[] = [];
 let zones: CardTableZoneRecord[] = [];
@@ -16,12 +27,14 @@ let setupChoices: TableSetupChoice[] = [];
 let counterRows: CounterRow[] = [];
 let overrideRows: OverrideRow[] = [];
 let links: LinkRow[] = [];
+let offers: CardTableOfferRow[] = [];
 let nextTableId = 1;
 let nextSeatId = 1;
 let nextZoneId = 1;
 let nextInstanceId = 1;
 let nextCounterId = 1;
 let nextLinkId = 1;
+let nextOfferId = 1;
 const resetHooks: (() => void)[] = [];
 
 function resetState(): void {
@@ -47,12 +60,14 @@ function resetState(): void {
   counterRows = structuredClone(cardTableFixtures.counterRows);
   overrideRows = structuredClone(cardTableFixtures.overrideRows);
   links = structuredClone(cardTableFixtures.links);
+  offers = [];
   nextTableId = Math.max(0, ...tables.map((table) => table.id)) + 1;
   nextSeatId = Math.max(0, ...seats.map((seat) => seat.id)) + 1;
   nextZoneId = Math.max(0, ...zones.map((zone) => zone.id)) + 1;
   nextInstanceId = Math.max(0, ...instances.map((instance) => instance.id)) + 1;
   nextCounterId = 1;
   nextLinkId = Math.max(0, ...links.map((link) => link.id)) + 1;
+  nextOfferId = 1;
 }
 
 resetState();
@@ -100,6 +115,10 @@ export const cardTableStore = {
     return links;
   },
 
+  getOffers(): CardTableOfferRow[] {
+    return offers;
+  },
+
   replaceSeats(nextSeats: CardTableSeatRecord[]): void {
     seats = nextSeats;
   },
@@ -128,6 +147,10 @@ export const cardTableStore = {
     links = nextLinks;
   },
 
+  replaceOffers(nextOffers: CardTableOfferRow[]): void {
+    offers = nextOffers;
+  },
+
   nextTableId(): number {
     return nextTableId++;
   },
@@ -150,6 +173,10 @@ export const cardTableStore = {
 
   nextLinkId(): number {
     return nextLinkId++;
+  },
+
+  nextOfferId(): number {
+    return nextOfferId++;
   },
 };
 

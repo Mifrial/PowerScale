@@ -860,4 +860,163 @@ describe('mockCardTableApi: хот-сит столы', () => {
       expect(cardTableStore.getSeats().find((seat) => seat.id === request.seatId)?.reservedUserId).toBeNull();
     });
   });
+
+  describe('mockCardTableApi: показ руки и заявки', () => {
+    it('показывает карту только цели, принимает заявку и переносит карту подтверждением', async () => {
+      const { detail } = await startThreeSeatHotSeat();
+      const tableId = detail.table.id;
+      const [seat1, seat2, seat3] = detail.seats;
+      const seat1View = await mockCardTableApi.getTable(tableId, seat1!.id);
+      const cardId = zoneOf(seat1View, seat1!.id, 'hand').cards[0]!.id;
+      const seat3HandBefore = zoneOf(await mockCardTableApi.getTable(tableId, seat3!.id), seat3!.id, 'hand').count;
+
+      let current = await mockCardTableApi.showHand({
+        id: tableId,
+        cardIds: [cardId],
+        targetSeatId: seat3!.id,
+        faceUp: true,
+        expectedVersion: seat1View.table.version,
+        seatId: seat1!.id,
+      });
+      expect(current.offers).toHaveLength(1);
+      expect(current.offers?.[0]?.mine).toBe(true);
+      expect((await mockCardTableApi.getTable(tableId, seat2!.id)).offers).toEqual([]);
+      const seat3View = await mockCardTableApi.getTable(tableId, seat3!.id);
+      expect(seat3View.offers).toHaveLength(1);
+      expect(seat3View.offers?.[0]?.card?.id).toBe(cardId);
+      expect(seat3View.offers?.[0]?.card?.definition).not.toBeNull();
+
+      current = await mockCardTableApi.claimOffer({
+        id: tableId,
+        offerId: seat3View.offers![0]!.id,
+        kind: 'take',
+        expectedVersion: seat3View.table.version,
+        seatId: seat3!.id,
+      });
+      expect(current.offers?.[0]?.claim).toEqual({ seatId: seat3!.id, kind: 'take' });
+
+      const seat1OwnerView = await mockCardTableApi.getTable(tableId, seat1!.id);
+      await mockCardTableApi.resolveOfferClaim({
+        id: tableId,
+        offerId: seat1OwnerView.offers![0]!.id,
+        accept: true,
+        expectedVersion: seat1OwnerView.table.version,
+        seatId: seat1!.id,
+      });
+
+      const seat3After = await mockCardTableApi.getTable(tableId, seat3!.id);
+      expect(seat3After.offers).toEqual([]);
+      expect(zoneOf(seat3After, seat3!.id, 'hand').count).toBe(seat3HandBefore + 1);
+      expect(zoneOf(seat3After, seat3!.id, 'hand').cards.map((card) => card.id)).toContain(cardId);
+    });
+
+    it('рубашкой вниз скрывает лицо и позволяет отклонить заявку', async () => {
+      const { detail } = await startThreeSeatHotSeat();
+      const tableId = detail.table.id;
+      const [seat1, seat2] = detail.seats;
+      const seat1View = await mockCardTableApi.getTable(tableId, seat1!.id);
+      const cardId = zoneOf(seat1View, seat1!.id, 'hand').cards[0]!.id;
+      await mockCardTableApi.showHand({
+        id: tableId,
+        cardIds: [cardId],
+        targetSeatId: null,
+        faceUp: false,
+        expectedVersion: seat1View.table.version,
+        seatId: seat1!.id,
+      });
+
+      let seat2View = await mockCardTableApi.getTable(tableId, seat2!.id);
+      expect(seat2View.offers).toHaveLength(1);
+      expect(seat2View.offers?.[0]?.card).toBeNull();
+      expect(seat2View.offers?.[0]?.faceUp).toBe(false);
+      await mockCardTableApi.claimOffer({
+        id: tableId,
+        offerId: seat2View.offers![0]!.id,
+        kind: 'play',
+        expectedVersion: seat2View.table.version,
+        seatId: seat2!.id,
+      });
+
+      const ownerView = await mockCardTableApi.getTable(tableId, seat1!.id);
+      expect(ownerView.offers?.[0]?.claim?.kind).toBe('play');
+      await mockCardTableApi.resolveOfferClaim({
+        id: tableId,
+        offerId: ownerView.offers![0]!.id,
+        accept: false,
+        expectedVersion: ownerView.table.version,
+        seatId: seat1!.id,
+      });
+
+      seat2View = await mockCardTableApi.getTable(tableId, seat2!.id);
+      expect(seat2View.offers?.[0]?.claim).toBeNull();
+      expect(seat2View.offers?.[0]?.claimPending).toBe(false);
+    });
+
+    it('владелец завершает показ, снимая ожидающую заявку', async () => {
+      const { detail } = await startThreeSeatHotSeat();
+      const tableId = detail.table.id;
+      const [seat1, seat2] = detail.seats;
+      const seat1View = await mockCardTableApi.getTable(tableId, seat1!.id);
+      const cardId = zoneOf(seat1View, seat1!.id, 'hand').cards[0]!.id;
+      await mockCardTableApi.showHand({
+        id: tableId,
+        cardIds: [cardId],
+        targetSeatId: seat2!.id,
+        faceUp: true,
+        expectedVersion: seat1View.table.version,
+        seatId: seat1!.id,
+      });
+
+      const seat2View = await mockCardTableApi.getTable(tableId, seat2!.id);
+      await mockCardTableApi.claimOffer({
+        id: tableId,
+        offerId: seat2View.offers![0]!.id,
+        kind: 'take',
+        expectedVersion: seat2View.table.version,
+        seatId: seat2!.id,
+      });
+
+      const ownerView = await mockCardTableApi.getTable(tableId, seat1!.id);
+      expect(ownerView.offers?.[0]?.claim?.seatId).toBe(seat2!.id);
+      await mockCardTableApi.cancelOffer({
+        id: tableId,
+        offerId: ownerView.offers![0]!.id,
+        expectedVersion: ownerView.table.version,
+        seatId: seat1!.id,
+      });
+
+      expect((await mockCardTableApi.getTable(tableId, seat1!.id)).offers).toEqual([]);
+      expect((await mockCardTableApi.getTable(tableId, seat2!.id)).offers).toEqual([]);
+      expect(
+        zoneOf(await mockCardTableApi.getTable(tableId, seat1!.id), seat1!.id, 'hand').cards.map((card) => card.id),
+      ).toContain(cardId);
+    });
+
+    it('владелец завершает все показы одним запросом', async () => {
+      const { detail } = await startThreeSeatHotSeat();
+      const tableId = detail.table.id;
+      const [seat1, seat2] = detail.seats;
+      const seat1View = await mockCardTableApi.getTable(tableId, seat1!.id);
+      const hand = zoneOf(seat1View, seat1!.id, 'hand');
+      await mockCardTableApi.showHand({
+        id: tableId,
+        cardIds: hand.cards.slice(0, 2).map((card) => card.id),
+        targetSeatId: seat2!.id,
+        faceUp: true,
+        expectedVersion: seat1View.table.version,
+        seatId: seat1!.id,
+      });
+
+      const ownerView = await mockCardTableApi.getTable(tableId, seat1!.id);
+      expect(ownerView.offers).toHaveLength(2);
+      await mockCardTableApi.cancelOffers({
+        id: tableId,
+        expectedVersion: ownerView.table.version,
+        seatId: seat1!.id,
+      });
+
+      expect((await mockCardTableApi.getTable(tableId, seat1!.id)).offers).toEqual([]);
+      expect((await mockCardTableApi.getTable(tableId, seat2!.id)).offers).toEqual([]);
+    });
+  });
 });

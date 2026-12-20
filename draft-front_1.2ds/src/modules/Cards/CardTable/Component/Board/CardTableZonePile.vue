@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 import type { CSSProperties } from 'vue';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardTableZone } from '@/modules/Cards/CardTable/Dto/CardTableZone';
 import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
 import type { CardTableZoneActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneActionId';
 import { CARD_TABLE_BOARD } from '@/modules/Cards/CardTable/Constant/CardTableBoard';
+import { CARD_TABLE_ZONE_PREVIEW_KEY } from '@/modules/Cards/CardTable/Constant/CardTableZonePreviewKey';
 import { cardTableBoardService } from '@/modules/Cards/CardTable/Service/Instance/cardTableBoardService';
 import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
 import { isArrowDrag } from '@/modules/Cards/CardTable/Utils/Dom/isArrowDrag';
@@ -62,6 +63,7 @@ const canDrop = computed(() => cardTableBoardService.canDropOnZone(props.detail,
 const canSwitch = computed(() => (props.switchZones?.length ?? 0) > 0);
 const dragOver = ref(false);
 const pileMenuOpen = ref(false);
+const zonePreview = inject(CARD_TABLE_ZONE_PREVIEW_KEY, null);
 const style = computed(
   () =>
     ({
@@ -87,6 +89,16 @@ function onContextMenu(event: MouseEvent): void {
   if (props.readonly || actions.value.length <= 1) return;
   event.preventDefault();
   pileMenuOpen.value = true;
+}
+
+function onPreviewEnter(): void {
+  if (props.zone.kind !== 'deck' || !drawHintVisible.value || count.value === 0) return;
+  zonePreview?.hoverBack(props.zone);
+}
+
+function onPreviewLeave(): void {
+  if (props.zone.kind !== 'deck') return;
+  zonePreview?.leave(props.zone);
 }
 
 function onDragOver(event: DragEvent): void {
@@ -125,6 +137,8 @@ function onDrop(event: DragEvent): void {
       { 'pile--drop': canDrop && dragOver, 'pile--drawable': drawHintVisible },
     ]"
     :style="style"
+    @mouseenter="onPreviewEnter"
+    @mouseleave="onPreviewLeave"
     @contextmenu="onContextMenu"
     @dragover="onDragOver"
     @dragleave="onDragLeave"

@@ -1,4 +1,7 @@
 import type { CardTableAddSeatRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableAddSeatRequest';
+import type { CardTableCancelOfferRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCancelOfferRequest';
+import type { CardTableCancelOffersRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCancelOffersRequest';
+import type { CardTableClaimOfferRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableClaimOfferRequest';
 import type { CardTableDealSharedRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableDealSharedRequest';
 import type { CardTableDeleteRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableDeleteRequest';
 import type { CardTableDrawTopRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableDrawTopRequest';
@@ -8,6 +11,7 @@ import type { CardTableJoinRequest } from '@/modules/Cards/CardTable/Dto/Request
 import type { CardTableLeaveRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableLeaveRequest';
 import type { CardTableMoveCardRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableMoveCardRequest';
 import type { CardTableRemoveSeatRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableRemoveSeatRequest';
+import type { CardTableResolveOfferClaimRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableResolveOfferClaimRequest';
 import type { CardTableRotateCardRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableRotateCardRequest';
 import type { CardTableSetReservationRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetReservationRequest';
 import type { CardTableSetSeatDeckRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetSeatDeckRequest';
@@ -15,6 +19,7 @@ import type { CardTableSetSeatSetupRequest } from '@/modules/Cards/CardTable/Dto
 import type { CardTableSetTableSetupRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetTableSetupRequest';
 import type { CardTableSetTurnRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetTurnRequest';
 import type { CardTableShuffleDeckRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableShuffleDeckRequest';
+import type { CardTableShowHandRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableShowHandRequest';
 import type { CardTableStartRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableStartRequest';
 import type { CardTableTransferCardRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableTransferCardRequest';
 import type { CardTableUpdateRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableUpdateRequest';
@@ -82,4 +87,9 @@ export interface ICardTableApi {
   resetHand(request: CardTableResetHandRequest, signal?: AbortSignal): Promise<CardTableDetail>;
   setRound(request: CardTableSetRoundRequest, signal?: AbortSignal): Promise<CardTableDetail>;
   setPhase(request: CardTableSetPhaseRequest, signal?: AbortSignal): Promise<CardTableDetail>;
+  showHand(request: CardTableShowHandRequest, signal?: AbortSignal): Promise<CardTableDetail>;
+  claimOffer(request: CardTableClaimOfferRequest, signal?: AbortSignal): Promise<CardTableDetail>;
+  resolveOfferClaim(request: CardTableResolveOfferClaimRequest, signal?: AbortSignal): Promise<CardTableDetail>;
+  cancelOffer(request: CardTableCancelOfferRequest, signal?: AbortSignal): Promise<CardTableDetail>;
+  cancelOffers(request: CardTableCancelOffersRequest, signal?: AbortSignal): Promise<CardTableDetail>;
 }

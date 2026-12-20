@@ -8,6 +8,7 @@ import type { CardTableMoveTarget } from '@/modules/Cards/CardTable/Dto/Board/Ca
 import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
 import type { CardTableArrow } from '@/modules/Cards/CardTable/Dto/Board/CardTableArrow';
 import type { CardTableZoneActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneActionId';
+import type { CardTableDrawTopRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableDrawTopRequest';
 import type { CounterTargetType } from '@/modules/Cards/CardTable/Enum/CounterTargetType';
 import type { CardLinkKind } from '@/modules/Cards/CardTable/Enum/CardLinkKind';
 import { getCardTableApi } from '@/modules/Cards/CardTable/init';
@@ -16,6 +17,8 @@ import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/Car
 import { cardTableBoardService } from '@/modules/Cards/CardTable/Service/Instance/cardTableBoardService';
 import { cardTableCardTileService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCardTileService';
 import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
+import { cardTableGroupService } from '@/modules/Cards/CardTable/Service/Instance/cardTableGroupService';
+import { cardTableLinkService } from '@/modules/Cards/CardTable/Service/Instance/cardTableLinkService';
 import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
 import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
 
@@ -42,6 +45,7 @@ export function useCardTableBoard(
   const previewCardId = ref<number | null>(null);
   const previewZoneId = ref<number | null>(null);
   const previewPinned = ref(true);
+  const previewBack = ref(false);
   const viewerZoneId = ref<number | null>(null);
   const moveOpen = ref(false);
   const moveCardId = ref<number | null>(null);
@@ -70,6 +74,9 @@ export function useCardTableBoard(
   const counterInitialCount = ref<number | null>(null);
   const resetOpen = ref(false);
   const resetGraveyardId = ref<number | null>(null);
+  const showHandOpen = ref(false);
+  const offersOpen = ref(false);
+  const dismissedOfferSignature = ref('');
   const arrows = ref<CardTableArrow[]>([]);
   const arrowSourceId = ref<number | null>(null);
   let nextArrowId = 1;
@@ -126,6 +133,34 @@ export function useCardTableBoard(
     return detail().table.counters;
   });
   const ownGraveyards = computed(() => cardTableViewService.getOwnZonesByKind(detail(), currentUserId(), 'graveyard'));
+  const claimableOffers = computed(() => cardTableViewService.getClaimableOffers(detail(), currentUserId()));
+  const ownedOffers = computed(() => cardTableViewService.getOwnedOffers(detail(), currentUserId()));
+  const pendingClaims = computed(() => cardTableViewService.getPendingClaims(detail(), currentUserId()));
+  const offerSignature = computed(() =>
+    [
+      ...claimableOffers.value.map(
+        (offer) => `t${offer.id}:${offer.claim?.kind ?? (offer.claimPending ? 'pending' : '')}`,
+      ),
+      ...ownedOffers.value.map((offer) => `o${offer.id}:${offer.claim?.seatId ?? ''}:${offer.claim?.kind ?? ''}`),
+    ]
+      .sort()
+      .join('|'),
+  );
+  const offersBadgeCount = computed(() => claimableOffers.value.length + ownedOffers.value.length);
+
+  watch(
+    offerSignature,
+    (signature) => {
+      if (signature === '') {
+        offersOpen.value = false;
+
+        return;
+      }
+
+      if (signature !== dismissedOfferSignature.value) offersOpen.value = true;
+    },
+    { immediate: true },
+  );
 
   watch(
     isSwitching,
@@ -149,7 +184,11 @@ export function useCardTableBoard(
     () => detail().mySeatId,
     (seatId, previous) => {
       if (previous === undefined) return;
-      if (seatId !== previous) closeAll();
+      if (seatId !== previous) {
+        dismissedOfferSignature.value = '';
+        closeAll();
+        if (offerSignature.value !== '') offersOpen.value = true;
+      }
     },
   );
 
@@ -207,12 +246,18 @@ export function useCardTableBoard(
     closeLinks();
     closeCounter();
     resetOpen.value = false;
+    showHandOpen.value = false;
+    offersOpen.value = false;
   }
 
   function startArrow(card: CardInstanceView): void {
+    startArrowDrag(card.id);
+  }
+
+  function startArrowDrag(cardId: number): void {
     closePreview();
     viewerZoneId.value = null;
-    arrowSourceId.value = card.id;
+    arrowSourceId.value = cardId;
   }
 
   function addArrow(fromCardId: number, toCardId: number): void {
@@ -224,6 +269,11 @@ export function useCardTableBoard(
   function completeArrow(toCardId: number): void {
     if (arrowSourceId.value === null) return;
     addArrow(arrowSourceId.value, toCardId);
+  }
+
+  function completeArrowDrag(fromCardId: number, toCardId: number): void {
+    addArrow(fromCardId, toCardId);
+    arrowSourceId.value = null;
   }
 
   function cancelArrow(): void {
@@ -239,6 +289,21 @@ export function useCardTableBoard(
     previewCardId.value = card.id;
     previewZoneId.value = zone.id;
     previewPinned.value = pinned;
+    previewBack.value = false;
+  }
+
+  function openZonePreview(zone: CardTableZone): void {
+    if (zone.kind !== 'deck' || zone.count === 0) return;
+    previewCardId.value = null;
+    previewZoneId.value = zone.id;
+    previewPinned.value = false;
+    previewBack.value = true;
+  }
+
+  function leaveZonePreview(zone: CardTableZone): void {
+    if (previewPinned.value) return;
+    if (previewZoneId.value !== zone.id || !previewBack.value) return;
+    closePreview();
   }
 
   function hoverPreview(card: CardInstanceView, zone: CardTableZone): void {
@@ -254,6 +319,7 @@ export function useCardTableBoard(
     previewCardId.value = null;
     previewZoneId.value = null;
     previewPinned.value = true;
+    previewBack.value = false;
   }
 
   function openViewer(zone: CardTableZone): void {
@@ -338,6 +404,18 @@ export function useCardTableBoard(
   }
 
   function openToken(sourceInstanceId: number | null = null): void {
+    if (sourceInstanceId !== null) {
+      const targets = cardTableBoardService.getTokenTargetZones(detail(), currentUserId());
+      const source = findCardWithZone(detail(), sourceInstanceId);
+      const ownZone = source === null ? undefined : targets.find((zone) => zone.id === source.zone.id);
+      const target = ownZone ?? (targets.length === 1 ? targets[0] : undefined);
+      if (target !== undefined) {
+        const request = cardTableCommandService.buildCreateTokenRequest(detail(), null, sourceInstanceId, target.id);
+        run(() => getCardTableApi().createToken(request));
+
+        return;
+      }
+    }
     tokenSourceId.value = sourceInstanceId;
     tokenOpen.value = true;
   }
@@ -416,6 +494,51 @@ export function useCardTableBoard(
     run(() => getCardTableApi().resetHand(request));
   }
 
+  function openShowHand(): void {
+    showHandOpen.value = true;
+  }
+
+  function closeShowHand(): void {
+    showHandOpen.value = false;
+  }
+
+  function showHand(cardIds: number[], targetSeatId: number | null, faceUp: boolean): void {
+    if (cardIds.length === 0) return;
+    const request = cardTableCommandService.buildShowHandRequest(detail(), cardIds, targetSeatId, faceUp);
+    showHandOpen.value = false;
+    run(() => getCardTableApi().showHand(request));
+  }
+
+  function openOffers(): void {
+    dismissedOfferSignature.value = '';
+    offersOpen.value = true;
+  }
+
+  function closeOffers(): void {
+    dismissedOfferSignature.value = offerSignature.value;
+    offersOpen.value = false;
+  }
+
+  function claimOffer(offerId: number, kind: 'take' | 'play'): void {
+    const request = cardTableCommandService.buildClaimOfferRequest(detail(), offerId, kind);
+    run(() => getCardTableApi().claimOffer(request));
+  }
+
+  function resolveOfferClaim(offerId: number, accept: boolean): void {
+    const request = cardTableCommandService.buildResolveOfferClaimRequest(detail(), offerId, accept);
+    run(() => getCardTableApi().resolveOfferClaim(request));
+  }
+
+  function cancelOffer(offerId: number): void {
+    const request = cardTableCommandService.buildCancelOfferRequest(detail(), offerId);
+    run(() => getCardTableApi().cancelOffer(request));
+  }
+
+  function finishAllOffers(): void {
+    const request = cardTableCommandService.buildCancelOffersRequest(detail());
+    run(() => getCardTableApi().cancelOffers(request));
+  }
+
   function saveRound(round: number): void {
     if (!Number.isInteger(round) || round < 0) {
       setError('Некорректный раунд');
@@ -451,8 +574,21 @@ export function useCardTableBoard(
 
       return;
     }
+    const beforeIds = new Set(hand.cards.map((card) => card.id));
     const request = cardTableCommandService.buildDrawRequest(detail(), zone.id, hand.id);
-    run(() => getCardTableApi().drawTop(request));
+    void drawAndPreview(request, beforeIds);
+  }
+
+  async function drawAndPreview(request: CardTableDrawTopRequest, beforeIds: Set<number>): Promise<void> {
+    const updated = await mutation.run(detail().table.id, () => getCardTableApi().drawTop(request));
+    if (updated === null) return;
+    const hand = cardTableViewService.getOwnZonesByKind(updated, currentUserId(), 'hand')[0] ?? null;
+    const drawn = hand?.cards.find((card) => !beforeIds.has(card.id)) ?? null;
+    if (hand !== null && drawn !== null) {
+      openPreview(drawn, hand, true);
+    } else {
+      closePreview();
+    }
   }
 
   function shuffle(zone: CardTableZone): void {
@@ -468,6 +604,29 @@ export function useCardTableBoard(
   function moveCardAt(card: CardInstanceView, target: CardTableZone, position: number, faceUp?: boolean): void {
     const request = cardTableCommandService.buildMoveRequestAt(detail(), card, target, position, faceUp);
     run(() => getCardTableApi().moveCard(request));
+  }
+
+  /**
+   * Поворачивает карты по одной: каждая команда поднимает версию стола,
+   * поэтому следующая строится от ответа предыдущей. Промежуточные ответы
+   * не публикуются, чтобы группа не распадалась на время поворота.
+   *
+   * @param cardIds Карты.
+   * @param rotated Новое состояние поворота.
+   */
+  async function rotateCards(cardIds: number[], rotated: boolean): Promise<void> {
+    let current = detail();
+    for (const cardId of cardIds) {
+      const request = cardTableCommandService.buildRotateRequest(current, cardId, rotated);
+      const updated = await mutation.run(current.table.id, () => getCardTableApi().rotateCard(request), false);
+      if (updated === null) {
+        if (!mutation.conflict.value) onUpdated(current);
+
+        return;
+      }
+      current = updated;
+    }
+    onUpdated(current);
   }
 
   function pushToStack(cardId: number, stackZoneId: number): void {
@@ -518,6 +677,57 @@ export function useCardTableBoard(
     moveCardAt(card, target, position);
   }
 
+  /**
+   * Кладёт карту под другую карту: при необходимости переносит в её зону,
+   * затем создаёт вложение `embed`. Не атомарно между двумя командами,
+   * но обе проверяются правами и CAS.
+   *
+   * @param cardId Перетаскиваемая карта.
+   * @param targetCardId Карта-цель.
+   * @param zoneId Зона цели.
+   */
+  async function onDropUnder(cardId: number, targetCardId: number, zoneId: number): Promise<void> {
+    if (isSwitching.value || detail().table.status !== 'running' || cardId === targetCardId) return;
+    const target = findCardWithZone(detail(), targetCardId);
+    const source = findCardWithZone(detail(), cardId);
+    if (target === null || source === null || target.zone.id !== zoneId) return;
+    const canLink = cardTableViewService.canLink(
+      detail(),
+      target.card,
+      target.zone,
+      source.card,
+      source.zone,
+      currentUserId(),
+    );
+    if (!canLink) {
+      setError('Нельзя положить карту под эту карту');
+
+      return;
+    }
+    if (
+      detail().links.some(
+        (link) => link.parentInstanceId === targetCardId && link.childInstanceId === cardId && link.kind === 'embed',
+      )
+    ) {
+      return;
+    }
+    if (cardTableLinkService.wouldCreateCycle(detail().links, targetCardId, cardId)) {
+      setError('Связь создаст цикл');
+
+      return;
+    }
+    let current = detail();
+    if (source.zone.id !== target.zone.id) {
+      const position = Math.max(target.zone.cards.length, target.zone.count);
+      const moveRequest = cardTableCommandService.buildMoveRequestAt(current, source.card, target.zone, position);
+      const moved = await mutation.run(current.table.id, () => getCardTableApi().moveCard(moveRequest));
+      if (moved === null) return;
+      current = moved;
+    }
+    const linkRequest = cardTableCommandService.buildLinkRequest(current, targetCardId, cardId, 'embed');
+    await mutation.run(current.table.id, () => getCardTableApi().linkCard(linkRequest));
+  }
+
   function onCardAction(id: CardTableCardActionId, card: CardInstanceView, zone: CardTableZone): void {
     switch (id) {
       case 'preview':
@@ -530,8 +740,14 @@ export function useCardTableBoard(
         openMove(card, zone, 'stack');
         break;
       case 'rotate': {
-        const request = cardTableCommandService.buildRotateRequest(detail(), card.id, !card.rotated);
-        run(() => getCardTableApi().rotateCard(request));
+        const stack =
+          zone.kind === 'battlefield'
+            ? cardTableGroupService
+                .getZoneEntries(detail().links, zone)
+                .find((entry) => entry.kind === 'tokens' && entry.card.id === card.id)
+            : undefined;
+        const cardIds = stack ? [stack.card.id, ...stack.members.map((member) => member.id)] : [card.id];
+        void rotateCards(cardIds, !card.rotated);
         break;
       }
       case 'flip': {
@@ -601,9 +817,13 @@ export function useCardTableBoard(
     layout,
     mutation,
     isSwitching,
-    previewOpen: computed(() => previewCard.value !== null && previewZone.value !== null),
+    previewOpen: computed(() => previewZone.value !== null && (previewBack.value || previewCard.value !== null)),
     previewCard,
     previewZone,
+    previewBack,
+    previewPinned,
+    openZonePreview,
+    leaveZonePreview,
     openPreview,
     hoverPreview,
     leavePreview,
@@ -650,17 +870,35 @@ export function useCardTableBoard(
     ownGraveyards,
     openReset,
     confirmReset,
+    showHandOpen,
+    openShowHand,
+    closeShowHand,
+    showHand,
+    offersOpen,
+    offersBadgeCount,
+    claimableOffers,
+    ownedOffers,
+    pendingClaims,
+    openOffers,
+    closeOffers,
+    claimOffer,
+    resolveOfferClaim,
+    cancelOffer,
+    finishAllOffers,
     saveRound,
     savePhase,
     untapMine,
     onCardAction,
     onZoneAction,
     onDrop,
+    onDropUnder,
     popFromStack,
     stackToGraveyard,
     arrows,
     arrowSourceId,
     startArrow,
+    startArrowDrag,
+    completeArrowDrag,
     addArrow,
     completeArrow,
     cancelArrow,

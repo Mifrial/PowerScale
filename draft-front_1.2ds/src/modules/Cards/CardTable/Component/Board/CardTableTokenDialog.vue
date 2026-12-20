@@ -49,6 +49,15 @@ watch(isSwitching, (value) => {
 });
 const targetZones = computed(() => cardTableBoardService.getTokenTargetZones(props.detail, props.currentUserId));
 const copySources = computed(() => cardTableTokenService.getCopySources(props.detail, props.currentUserId));
+const isInitialSource = computed(
+  () => props.initialSourceInstanceId !== null && props.initialSourceInstanceId !== undefined,
+);
+const initialSourceTitle = computed(() => {
+  const source = copySources.value.find((entry) => entry.card.id === props.initialSourceInstanceId);
+  if (!source) return `Карта #${props.initialSourceInstanceId}`;
+
+  return cardTableLinkService.getCardTitle(source.card);
+});
 const selectedDefinition = computed<CardDefinition | null>(() => {
   if (mode.value === 'definition') return pickedDefinition.value;
   const source = copySources.value.find((entry) => entry.card.id === sourceInstanceId.value);
@@ -124,6 +133,11 @@ watch(
     startOverridesValid.value = true;
     editorKey.value += 1;
     targetZoneId.value = targetZones.value[0]?.id ?? null;
+    if (initialSource !== null) {
+      const sourceZoneId = copySources.value.find((entry) => entry.card.id === initialSource)?.zone.id;
+      const preferred = targetZones.value.find((zone) => zone.id === sourceZoneId);
+      if (preferred) targetZoneId.value = preferred.id;
+    }
     mutation.clearError();
   },
 );
@@ -147,9 +161,10 @@ watch(mode, (next) => {
 <template>
   <v-dialog :model-value="props.modelValue" max-width="560" @update:model-value="emit('update:modelValue', $event)">
     <v-card class="token-dialog">
-      <v-card-title>Создать фишку или копию</v-card-title>
+      <v-card-title>{{ isInitialSource ? 'Создать копию' : 'Создать фишку или копию' }}</v-card-title>
       <v-card-text class="d-flex flex-column ga-3">
         <v-select
+          v-if="!isInitialSource"
           v-model="mode"
           :items="modeOptions"
           item-title="title"
@@ -157,7 +172,8 @@ watch(mode, (next) => {
           label="Режим"
           density="compact"
         />
-        <template v-if="mode === 'definition'">
+        <v-chip v-if="isInitialSource" size="small" variant="tonal">Копия: {{ initialSourceTitle }}</v-chip>
+        <template v-else-if="mode === 'definition'">
           <div class="d-flex align-center ga-2">
             <v-chip v-if="pickedDefinition" size="small" variant="tonal">{{ pickedDefinition.name }}</v-chip>
             <span v-else class="text-caption text-medium-emphasis">Определение не выбрано</span>
@@ -182,7 +198,7 @@ watch(mode, (next) => {
           density="compact"
         />
         <CardTableTokenOverridesEditor
-          v-if="selectedDefinition"
+          v-if="selectedDefinition && !isInitialSource"
           :key="editorKey"
           v-model="startOverrides"
           :definition="selectedDefinition"

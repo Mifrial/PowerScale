@@ -41,6 +41,12 @@ import type { CardTableUntapMineRequest } from '@/modules/Cards/CardTable/Dto/Re
 import type { CardTableResetHandRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableResetHandRequest';
 import type { CardTableSetRoundRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetRoundRequest';
 import type { CardTableSetPhaseRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetPhaseRequest';
+import type { CardTableShowHandRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableShowHandRequest';
+import type { CardTableClaimOfferRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableClaimOfferRequest';
+import type { CardTableResolveOfferClaimRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableResolveOfferClaimRequest';
+import type { CardTableCancelOfferRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCancelOfferRequest';
+import type { CardTableCancelOffersRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCancelOffersRequest';
+import type { CardTableOfferClaimKind } from '@/modules/Cards/CardTable/Dto/CardTableOffer';
 
 interface CommandFailureDescription {
   message: string;
@@ -390,6 +396,67 @@ export class CardTableCommandService {
 
   buildFinishRequest(detail: CardTableDetail): CardTableFinishRequest {
     return { id: detail.table.id, expectedVersion: detail.table.version, ...this.seatScope(detail) };
+  }
+
+  buildShowHandRequest(
+    detail: CardTableDetail,
+    cardIds: number[],
+    targetSeatId: number | null,
+    faceUp: boolean,
+  ): CardTableShowHandRequest {
+    return {
+      id: detail.table.id,
+      cardIds,
+      targetSeatId,
+      faceUp,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
+  }
+
+  buildClaimOfferRequest(
+    detail: CardTableDetail,
+    offerId: number,
+    kind: CardTableOfferClaimKind,
+  ): CardTableClaimOfferRequest {
+    return {
+      id: detail.table.id,
+      offerId,
+      kind,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
+  }
+
+  buildResolveOfferClaimRequest(
+    detail: CardTableDetail,
+    offerId: number,
+    accept: boolean,
+  ): CardTableResolveOfferClaimRequest {
+    return {
+      id: detail.table.id,
+      offerId,
+      accept,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
+  }
+
+  buildCancelOfferRequest(detail: CardTableDetail, offerId: number): CardTableCancelOfferRequest {
+    return {
+      id: detail.table.id,
+      offerId,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
+  }
+
+  buildCancelOffersRequest(detail: CardTableDetail): CardTableCancelOffersRequest {
+    return {
+      id: detail.table.id,
+      expectedVersion: detail.table.version,
+      ...this.seatScope(detail),
+    };
   }
 
   private seatScope(detail: CardTableDetail): { seatId?: number } {

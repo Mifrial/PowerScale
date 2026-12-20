@@ -60,8 +60,12 @@ export function useCardTableMutation(
     }
   }
 
-  async function run(tableId: number, action: () => Promise<CardTableDetail>): Promise<void> {
-    if (busy.value || isSwitching()) return;
+  async function run(
+    tableId: number,
+    action: () => Promise<CardTableDetail>,
+    publish = true,
+  ): Promise<CardTableDetail | null> {
+    if (busy.value || isSwitching()) return null;
     busy.value = true;
     error.value = null;
     conflict.value = false;
@@ -69,7 +73,9 @@ export function useCardTableMutation(
     try {
       const updated = await action();
       pendingAction.value = null;
-      onUpdated(updated);
+      if (publish) onUpdated(updated);
+
+      return updated;
     } catch (caught) {
       const failure = cardTableCommandService.describeFailure(caught);
       error.value = failure.message;
@@ -80,6 +86,8 @@ export function useCardTableMutation(
       } else {
         pendingAction.value = action;
       }
+
+      return null;
     } finally {
       busy.value = false;
     }

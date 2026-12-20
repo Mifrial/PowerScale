@@ -26,6 +26,8 @@ const emit = defineEmits<{
   createToken: [];
   untapMine: [];
   resetHand: [];
+  showHand: [];
+  openOffers: [];
   toggleStack: [];
   updated: [detail: CardTableDetail];
 }>();
@@ -71,7 +73,15 @@ const canResetHand = computed(
       ownHand.value ? cardTableViewService.canResetHand(props.detail, ownHand.value, zone, props.currentUserId) : false,
     ),
 );
-const hasTools = computed(() => canCreateToken.value || canUntapMine.value || canResetHand.value);
+const canShowHand = computed(
+  () => !props.readonly && cardTableViewService.canShowHand(props.detail, props.currentUserId),
+);
+const offersCount = computed(
+  () =>
+    cardTableViewService.getClaimableOffers(props.detail, props.currentUserId).length +
+    cardTableViewService.getOwnedOffers(props.detail, props.currentUserId).length,
+);
+const hasTools = computed(() => canCreateToken.value || canUntapMine.value || canResetHand.value || canShowHand.value);
 const helpNotes = computed(() => cardTablePresentationService.getHelpNotes());
 const rulesHref = computed(() => cardTablePresentationService.getRulesHref(props.detail.table.ruleset));
 
@@ -139,6 +149,18 @@ function saveRound(): void {
         <span class="action-bar__badge">{{ props.stackCount }}</span>
       </v-btn>
 
+      <v-btn
+        v-if="offersCount > 0"
+        size="small"
+        variant="tonal"
+        prepend-icon="mdi-eye-outline"
+        title="Показанные карты и заявки"
+        @click="emit('openOffers')"
+      >
+        Показ
+        <span class="action-bar__badge">{{ offersCount }}</span>
+      </v-btn>
+
       <v-menu v-if="hasTools" location="bottom start">
         <template #activator="{ props: activatorProps }">
           <span v-bind="activatorProps" class="action-bar__anchor">
@@ -165,6 +187,12 @@ function saveRound(): void {
             prepend-icon="mdi-hand-back-left-outline"
             title="Сбросить руку"
             @click="emit('resetHand')"
+          />
+          <v-list-item
+            v-if="canShowHand"
+            prepend-icon="mdi-eye-outline"
+            title="Показать руку…"
+            @click="emit('showHand')"
           />
         </v-list>
       </v-menu>

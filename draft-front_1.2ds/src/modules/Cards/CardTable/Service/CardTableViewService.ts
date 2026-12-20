@@ -489,6 +489,68 @@ export class CardTableViewService {
     return this.isCurrentTurn(detail, userId);
   }
 
+  canShowHand(detail: CardTableDetail, userId: number | null | undefined): boolean {
+    if (!this.canUseSeatedTools(detail, userId)) return false;
+
+    return this.getOwnZonesByKind(detail, userId, 'hand').some((zone) => zone.cards.length > 0);
+  }
+
+  getShowTargets(detail: CardTableDetail, userId: number | null | undefined): CardTableSeat[] {
+    const mySeatId = this.getMySeatId(detail, userId);
+
+    return detail.seats
+      .filter((seat) => seat.id !== mySeatId)
+      .filter((seat) => detail.table.hotSeat || seat.userId !== null);
+  }
+
+  getClaimableOffers(detail: CardTableDetail, userId: number | null | undefined) {
+    const mySeatId = this.getMySeatId(detail, userId);
+    if (mySeatId === null || detail.table.status !== 'running') return [];
+
+    return (detail.offers ?? []).filter(
+      (offer) => !offer.mine && (offer.targetSeatId === null || offer.targetSeatId === mySeatId),
+    );
+  }
+
+  getOwnedOffers(detail: CardTableDetail, userId: number | null | undefined) {
+    const mySeatId = this.getMySeatId(detail, userId);
+
+    return mySeatId === null ? [] : (detail.offers ?? []).filter((offer) => offer.fromSeatId === mySeatId);
+  }
+
+  getPendingClaims(detail: CardTableDetail, userId: number | null | undefined) {
+    return this.getOwnedOffers(detail, userId).filter((offer) => offer.claim !== null);
+  }
+
+  canClaimOffer(
+    detail: CardTableDetail,
+    offer: { mine: boolean; targetSeatId: number | null; claim: { seatId: number } | null },
+    userId: number | null | undefined,
+  ): boolean {
+    const mySeatId = this.getMySeatId(detail, userId);
+    if (mySeatId === null || detail.table.status !== 'running' || offer.mine) return false;
+    if (offer.targetSeatId !== null && offer.targetSeatId !== mySeatId) return false;
+    if (offer.claim !== null && offer.claim.seatId !== mySeatId) return false;
+
+    return true;
+  }
+
+  canResolveOfferClaim(
+    detail: CardTableDetail,
+    offer: { mine: boolean; claim: { seatId: number } | null },
+    userId: number | null | undefined,
+  ): boolean {
+    if (detail.table.status !== 'running' || !offer.mine || offer.claim === null) return false;
+
+    return this.getMySeatId(detail, userId) !== null;
+  }
+
+  canCancelOffer(detail: CardTableDetail, offer: { mine: boolean }, userId: number | null | undefined): boolean {
+    if (detail.table.status !== 'running' || !offer.mine) return false;
+
+    return this.getMySeatId(detail, userId) !== null;
+  }
+
   private findCardWithZone(
     detail: CardTableDetail,
     cardId: number,

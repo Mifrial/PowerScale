@@ -21,6 +21,7 @@ import CardTablePrepareView from '@/modules/Cards/CardTable/Component/Prepare/Ca
 import CardTableBoard from '@/modules/Cards/CardTable/Component/Board/CardTableBoard.vue';
 import CardTableChatPanel from '@/modules/Cards/CardTable/Component/Chat/CardTableChatPanel.vue';
 import CardTableEditDialog from '@/modules/Cards/CardTable/Component/Shell/CardTableEditDialog.vue';
+import CardTableJournalNotifier from '@/modules/Cards/CardTable/Component/Shell/CardTableJournalNotifier.vue';
 import CardTableSeatSwitcher from '@/modules/Cards/CardTable/Component/Shell/CardTableSeatSwitcher.vue';
 import CardTableTurnPicker from '@/modules/Cards/CardTable/Component/Board/CardTableTurnPicker.vue';
 
@@ -209,6 +210,12 @@ function onChatOpenEntity(ref: string): void {
         <v-btn v-else size="small" variant="text" @click="emit('reconnectSync')">Переподключить</v-btn>
       </template>
     </NoticeSnackbar>
+    <CardTableJournalNotifier
+      v-if="canOpenChat && isPlayMode"
+      :chat-id="detail.table.chatId"
+      :paused="chatOpen"
+      @open="chatOpen = true"
+    />
     <div class="card-table-shell__header d-flex flex-wrap align-center ga-2 pa-3 border-b">
       <v-btn icon="mdi-arrow-left" variant="text" size="small" title="К списку столов" @click="emit('back')" />
       <div v-if="!isPlayMode">
@@ -233,20 +240,8 @@ function onChatOpenEntity(ref: string): void {
       <v-chip v-if="detail.table.status === 'running'" size="small" color="primary" variant="tonal">
         {{ turnLabel }}
       </v-chip>
-      <span v-if="isPlayMode" id="card-table-topbar-actions" class="card-table-shell__topbar-actions" />
       <v-chip v-if="detail.table.status === 'finished'" size="small" color="grey"> Завершённый стол (архив) </v-chip>
       <v-chip v-if="syncErrorVisible" size="small" color="error" variant="tonal"> Нет соединения </v-chip>
-      <v-btn
-        v-if="canOpenChat"
-        size="small"
-        variant="tonal"
-        prepend-icon="mdi-forum"
-        class="card-table-chat-button"
-        :title="CARD_TABLE_CHAT_LABELS.panelTitle"
-        @click="chatOpen = !chatOpen"
-      >
-        {{ CARD_TABLE_CHAT_LABELS.panelButton }}
-      </v-btn>
       <v-spacer />
       <template v-if="detail.table.status === 'preparing' && canManage">
         <v-btn size="small" variant="tonal" :disabled="mutation.busy.value || isSwitching" @click="editOpen = true">
@@ -283,6 +278,17 @@ function onChatOpenEntity(ref: string): void {
       >
         Передать ход…
       </v-btn>
+      <span v-if="isPlayMode" id="card-table-topbar-actions" class="card-table-shell__topbar-actions" />
+      <v-btn
+        v-if="canOpenChat"
+        icon="mdi-forum"
+        size="small"
+        variant="text"
+        class="card-table-chat-button"
+        :title="CARD_TABLE_CHAT_LABELS.panelTitle"
+        :aria-label="CARD_TABLE_CHAT_LABELS.panelTitle"
+        @click="chatOpen = !chatOpen"
+      />
       <v-btn
         v-if="detail.table.status === 'running' && canFinish"
         icon="mdi-flag-checkered"

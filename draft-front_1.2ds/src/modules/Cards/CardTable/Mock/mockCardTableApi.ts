@@ -10,6 +10,9 @@ import type { CardTablePage } from '@/modules/Cards/CardTable/Dto/CardTablePage'
 import type { CardTableQuery } from '@/modules/Cards/CardTable/Dto/CardTableQuery';
 import type { CardTableSummary } from '@/modules/Cards/CardTable/Dto/CardTableSummary';
 import type { CardTableAddSeatRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableAddSeatRequest';
+import type { CardTableCancelOfferRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCancelOfferRequest';
+import type { CardTableCancelOffersRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCancelOffersRequest';
+import type { CardTableClaimOfferRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableClaimOfferRequest';
 import type { CardTableDealSharedRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableDealSharedRequest';
 import type { CardTableDeleteRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableDeleteRequest';
 import type { CardTableDrawTopRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableDrawTopRequest';
@@ -19,6 +22,7 @@ import type { CardTableJoinRequest } from '@/modules/Cards/CardTable/Dto/Request
 import type { CardTableLeaveRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableLeaveRequest';
 import type { CardTableMoveCardRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableMoveCardRequest';
 import type { CardTableRemoveSeatRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableRemoveSeatRequest';
+import type { CardTableResolveOfferClaimRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableResolveOfferClaimRequest';
 import type { CardTableRotateCardRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableRotateCardRequest';
 import type { CardTableSetReservationRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetReservationRequest';
 import type { CardTableSetSeatDeckRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetSeatDeckRequest';
@@ -26,6 +30,7 @@ import type { CardTableSetSeatSetupRequest } from '@/modules/Cards/CardTable/Dto
 import type { CardTableSetTableSetupRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetTableSetupRequest';
 import type { CardTableSetTurnRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableSetTurnRequest';
 import type { CardTableShuffleDeckRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableShuffleDeckRequest';
+import type { CardTableShowHandRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableShowHandRequest';
 import type { CardTableStartRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableStartRequest';
 import type { CardTableTransferCardRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableTransferCardRequest';
 import type { CardTableUpdateRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableUpdateRequest';
@@ -688,6 +693,155 @@ export const mockCardTableApi: ICardTableApi = {
     bump(context.table);
     const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
     appendMockTableLog(chatId, context.table.id, `Передаёт ход на стул ${target.position}`);
+
+    return buildDetail(context.table.id, context.seat.id);
+  },
+
+  async showHand(request: CardTableShowHandRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
+    if (request.cardIds.length === 0 || request.cardIds.length > 50) {
+      throw invalid('cardIds', 'Некорректный список карт');
+    }
+    if (new Set(request.cardIds).size !== request.cardIds.length) throw invalid('cardIds', 'Карты повторяются');
+    if (request.targetSeatId !== null) {
+      const target = context.seats.find((seat) => seat.id === request.targetSeatId);
+      if (!target || target.id === context.seat.id || !isSeatOccupied(context.table, target)) {
+        throw invalid('targetSeatId', 'Целевой стул недопустим');
+      }
+    }
+    for (const cardId of request.cardIds) {
+      const card = instanceOfId(context.tableId, cardId);
+      const { zone, manifestZone } = requireCardZoneContext(context.table, card.zoneId);
+      if (zone.seatId !== context.seat.id || manifestZone.kind !== 'hand') {
+        throw denied('cardIds');
+      }
+    }
+    const kept = cardTableStore.getOffers().filter((offer) => !request.cardIds.includes(offer.instanceId));
+    const created = request.cardIds.map((cardId) => ({
+      id: cardTableStore.nextOfferId(),
+      tableId: context.tableId,
+      instanceId: cardId,
+      fromSeatId: context.seat.id,
+      targetSeatId: request.targetSeatId,
+      faceUp: request.faceUp,
+      claimSeatId: null,
+      claimKind: null,
+    }));
+    cardTableStore.replaceOffers([...kept, ...created]);
+    bump(context.table);
+    const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
+    appendMockTableLog(
+      chatId,
+      context.table.id,
+      request.faceUp ? 'Показывает карты из руки в открытую' : 'Показывает карты из руки рубашкой вниз',
+    );
+
+    return buildDetail(context.table.id, context.seat.id);
+  },
+
+  async claimOffer(request: CardTableClaimOfferRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
+    if (request.kind !== 'take' && request.kind !== 'play') throw invalid('kind', 'Некорректный вид заявки');
+    const offer = cardTableStore
+      .getOffers()
+      .find((entry) => entry.id === request.offerId && entry.tableId === context.tableId);
+    if (!offer) throw notFound('Показ не найден');
+    if (offer.fromSeatId === context.seat.id) throw denied('offerId');
+    if (offer.targetSeatId !== null && offer.targetSeatId !== context.seat.id) throw denied('offerId');
+    if (offer.claimSeatId !== null && offer.claimSeatId !== context.seat.id) throw denied('offerId');
+    const card = instanceOfId(context.tableId, offer.instanceId);
+    const { zone, manifestZone } = requireCardZoneContext(context.table, card.zoneId);
+    if (zone.seatId !== offer.fromSeatId || manifestZone.kind !== 'hand') {
+      cardTableStore.replaceOffers(cardTableStore.getOffers().filter((entry) => entry.id !== offer.id));
+      throw invalid('offerId', 'Карта уже не в руке');
+    }
+    offer.claimSeatId = context.seat.id;
+    offer.claimKind = request.kind;
+    bump(context.table);
+    const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
+    appendMockTableLog(chatId, context.table.id, 'Оставляет заявку на показанную карту');
+
+    return buildDetail(context.table.id, context.seat.id);
+  },
+
+  async resolveOfferClaim(request: CardTableResolveOfferClaimRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
+    const offer = cardTableStore
+      .getOffers()
+      .find((entry) => entry.id === request.offerId && entry.tableId === context.tableId);
+    if (!offer) throw notFound('Показ не найден');
+    if (offer.fromSeatId !== context.seat.id) throw denied('offerId');
+    if (offer.claimSeatId === null || offer.claimKind === null) throw invalid('offerId', 'Нет заявки');
+    let acceptedText: string;
+    if (!request.accept) {
+      offer.claimSeatId = null;
+      offer.claimKind = null;
+      acceptedText = 'Отклоняет заявку на показанную карту';
+    } else {
+      const claimant = context.seats.find((seat) => seat.id === offer.claimSeatId);
+      if (!claimant || !isSeatOccupied(context.table, claimant)) throw invalid('offerId', 'Стул заявителя недоступен');
+      const card = instanceOfId(context.tableId, offer.instanceId);
+      const source = zoneOfId(context.tableId, card.zoneId);
+      const sourceManifest = requireCardZoneContext(context.table, source.id).manifestZone;
+      if (source.seatId !== offer.fromSeatId || sourceManifest.kind !== 'hand') {
+        cardTableStore.replaceOffers(cardTableStore.getOffers().filter((entry) => entry.id !== offer.id));
+        throw invalid('offerId', 'Карта уже не в руке');
+      }
+      const targetKind = offer.claimKind === 'play' ? 'battlefield' : 'hand';
+      const mode = findMode(requireManifest(context.table, false).record.manifest, context.table.mode);
+      const target = zonesOf(context.tableId).find((zone) => {
+        if (zone.seatId !== claimant.id) return false;
+        const manifestZone = mode?.zones.find((entry) => entry.code === zone.code);
+
+        return manifestZone?.kind === targetKind;
+      });
+      if (!target) throw invalid('offerId', 'У заявителя нет целевой зоны');
+      const targetManifest = requireCardZoneContext(context.table, target.id).manifestZone;
+      const remaining = sortedInstances(instancesOfZone(source.id)).filter((entry) => entry.id !== card.id);
+      applyPositions(remaining);
+      const targetCards = sortedInstances(instancesOfZone(target.id));
+      const desired = [...targetCards, card];
+      card.zoneId = target.id;
+      card.controllerSeatId = claimant.id;
+      card.faceUp = targetManifest.kind === 'hand' ? false : offer.faceUp;
+      card.rotated = false;
+      applyPositions(desired);
+      cardTableStore.replaceOffers(cardTableStore.getOffers().filter((entry) => entry.id !== offer.id));
+      acceptedText = 'Подтверждает заявку на показанную карту';
+    }
+    bump(context.table);
+    const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
+    appendMockTableLog(chatId, context.table.id, acceptedText);
+
+    return buildDetail(context.table.id, context.seat.id);
+  },
+
+  async cancelOffer(request: CardTableCancelOfferRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
+    const offer = cardTableStore
+      .getOffers()
+      .find((entry) => entry.id === request.offerId && entry.tableId === context.tableId);
+    if (!offer) throw notFound('Показ не найден');
+    if (offer.fromSeatId !== context.seat.id) throw denied('offerId');
+    cardTableStore.replaceOffers(cardTableStore.getOffers().filter((entry) => entry.id !== offer.id));
+    bump(context.table);
+    const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
+    appendMockTableLog(chatId, context.table.id, 'Убирает показ карты');
+
+    return buildDetail(context.table.id, context.seat.id);
+  },
+
+  async cancelOffers(request: CardTableCancelOffersRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
+    const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
+    const owned = cardTableStore
+      .getOffers()
+      .filter((entry) => entry.tableId === context.tableId && entry.fromSeatId === context.seat.id);
+    cardTableStore.replaceOffers(
+      cardTableStore.getOffers().filter((entry) => !owned.some((offer) => offer.id === entry.id)),
+    );
+    bump(context.table);
+    const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
+    appendMockTableLog(chatId, context.table.id, 'Завершает все показы');
 
     return buildDetail(context.table.id, context.seat.id);
   },

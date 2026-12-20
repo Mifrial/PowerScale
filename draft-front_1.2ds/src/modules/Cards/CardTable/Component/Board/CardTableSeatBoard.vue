@@ -27,6 +27,7 @@ const emit = defineEmits<{
   preview: [card: CardInstanceView, zone: CardTableZone];
   action: [id: CardTableCardActionId, card: CardInstanceView, zone: CardTableZone];
   drop: [cardId: number, zoneId: number, dropIndex: number];
+  dropUnder: [cardId: number, targetCardId: number, zoneId: number];
   zoneAction: [id: CardTableZoneActionId, zone: CardTableZone];
   pop: [stackZoneId: number, targetZoneId: number];
   stackToGraveyard: [stackZoneId: number, graveyardZoneId: number];
@@ -47,9 +48,10 @@ const emit = defineEmits<{
           @preview="(card, zone) => emit('preview', card, zone)"
           @action="(id, card, zone) => emit('action', id, card, zone)"
           @drop="(cardId, zoneId, dropIndex) => emit('drop', cardId, zoneId, dropIndex)"
+          @drop-under="(cardId, targetCardId, zoneId) => emit('dropUnder', cardId, targetCardId, zoneId)"
         />
       </div>
-      <div class="seat__bottom">
+      <div class="seat__bottom" data-card-table-player-zone>
         <div class="seat__corner">
           <CardTablePileShelf
             class="seat__shelf"
@@ -143,6 +145,7 @@ const emit = defineEmits<{
           @preview="(card, zone) => emit('preview', card, zone)"
           @action="(id, card, zone) => emit('action', id, card, zone)"
           @drop="(cardId, zoneId, dropIndex) => emit('drop', cardId, zoneId, dropIndex)"
+          @drop-under="(cardId, targetCardId, zoneId) => emit('dropUnder', cardId, targetCardId, zoneId)"
         />
       </div>
     </template>
@@ -160,27 +163,38 @@ const emit = defineEmits<{
 
 .seat--active {
   flex: 1 1 auto;
+  padding: 4px;
+  overflow: clip;
+  border: 1px dashed rgba(231, 236, 232, 0.22);
+  border-radius: 12px;
 }
 
 .seat--opponent {
   gap: 4px;
+  max-height: 100%;
+  padding: 4px;
+  overflow: clip;
+  border: 1px dashed rgba(231, 236, 232, 0.18);
+  border-radius: 12px;
 }
 
 .seat__field {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .seat__bottom {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 6px;
+  min-width: 0;
   min-height: 0;
   padding-block: 4px 2px;
-  border-top: 1px solid rgba(143, 211, 182, 0.28);
+  border-top: 1px dashed rgba(143, 211, 182, 0.28);
 }
 
 .seat__corner {
@@ -200,26 +214,27 @@ const emit = defineEmits<{
 }
 
 .seat__hand {
-  flex: 1 1 auto;
+  flex: 1 1 240px;
   min-width: 0;
 }
 
 .seat__stacks {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 6px;
+  min-width: 0;
 }
 
 .seat__piles {
   display: flex;
   flex: 1 1 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: flex-end;
   min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior: contain;
+  overflow: visible;
 }
 
 .seat__piles--opponent {
@@ -228,15 +243,23 @@ const emit = defineEmits<{
 
 .seat__opponent-body {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   gap: 8px;
   align-items: flex-start;
+  min-width: 0;
   min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.seat__opponent-body > .battlefield {
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
 @media (max-width: 720px) {
   .seat__bottom {
-    flex-wrap: wrap;
     align-items: stretch;
   }
 

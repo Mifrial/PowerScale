@@ -6,13 +6,16 @@ import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanc
 import { CardPreview } from '@/modules/Cards/CardSet/init';
 import { cardTableBoardService } from '@/modules/Cards/CardTable/Service/Instance/cardTableBoardService';
 import { cardTableOverrideService } from '@/modules/Cards/CardTable/Service/Instance/cardTableOverrideService';
+import CardTableCardBack from '@/modules/Cards/CardTable/Component/Board/CardTableCardBack.vue';
 
 const props = defineProps<{
   modelValue: boolean;
   detail: CardTableDetail;
   card: CardInstanceView | null;
   zone: CardTableZone | null;
+  back?: boolean;
   handTop?: number | null;
+  passive?: boolean;
 }>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
@@ -23,6 +26,7 @@ const definition = computed(() => {
 
   return cardTableOverrideService.applyToDefinition(props.card.definition, props.card.overrides, props.detail.manifest);
 });
+const showBack = computed(() => props.back === true);
 const handTop = computed(() => {
   if (props.handTop !== null && props.handTop !== undefined) return props.handTop;
 
@@ -51,11 +55,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
-  <div v-if="props.modelValue && definition" class="card-preview-dialog">
+  <div
+    v-if="props.modelValue && (definition || showBack)"
+    class="card-preview-dialog"
+    :class="{ 'card-preview-dialog--passive': props.passive }"
+  >
     <div class="card-preview-dialog__catcher" :style="catcherStyle" @click="emit('update:modelValue', false)" />
     <div class="card-preview-dialog__spotlight" :style="spotlightStyle" aria-hidden="true" />
     <div class="card-preview-dialog__card" :style="cardStyle" @click.stop>
-      <CardPreview :definition="definition" :manifest="props.detail.manifest" />
+      <CardPreview v-if="definition" :definition="definition" :manifest="props.detail.manifest" />
+      <CardTableCardBack v-else size="active" />
     </div>
   </div>
 </template>
@@ -96,9 +105,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   transform: translateX(-50%);
 }
 
+.card-preview-dialog--passive,
+.card-preview-dialog--passive .card-preview-dialog__catcher,
+.card-preview-dialog--passive .card-preview-dialog__card {
+  pointer-events: none;
+}
+
 .card-preview-dialog__card :deep(.card-preview) {
   width: 100%;
   max-width: none;
+  height: 100%;
+}
+
+.card-preview-dialog__card :deep(.card-back) {
+  width: 100%;
   height: 100%;
 }
 </style>

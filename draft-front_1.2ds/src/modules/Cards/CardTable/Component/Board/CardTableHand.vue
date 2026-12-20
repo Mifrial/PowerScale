@@ -170,16 +170,23 @@ function isEmpty(): boolean {
 
 .hand__cards {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: flex-start;
   justify-content: safe center;
+  min-width: 0;
   min-height: 0;
+  max-height: 34vh;
   padding: 2px 0;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 1px solid transparent;
   border-radius: 10px;
-  overscroll-behavior: contain;
+}
+
+.hand__cards :deep(.card-tile) {
+  width: min(var(--tile-width), 100%);
+  min-width: 0;
 }
 
 .hand__cards--drop {

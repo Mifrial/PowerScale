@@ -52,6 +52,19 @@ vi.mock('@/modules/Cards/CardTable/Component/Shell/CardTableEditDialog.vue', asy
   return { default: defineComponent({ setup: () => () => renderElement('div', { class: 'edit-dialog-stub' }) }) };
 });
 
+vi.mock('@/modules/Cards/CardTable/Component/Shell/CardTableJournalNotifier.vue', async () => {
+  const { defineComponent, h: renderElement } = await import('vue');
+
+  return {
+    default: defineComponent({
+      name: 'JournalNotifierStub',
+      props: { chatId: { type: Number, default: null }, paused: { type: Boolean, default: false } },
+      emits: ['open'],
+      setup: () => () => renderElement('div', { class: 'journal-notifier-stub' }),
+    }),
+  };
+});
+
 vi.mock('@/modules/Cards/CardTable/Component/Chat/CardTableChatPanel.vue', async () => {
   const { defineComponent, h: renderElement } = await import('vue');
 

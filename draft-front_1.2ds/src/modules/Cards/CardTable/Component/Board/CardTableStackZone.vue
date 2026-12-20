@@ -226,6 +226,7 @@ function confirmGraveyard(): void {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
   padding: 6px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;

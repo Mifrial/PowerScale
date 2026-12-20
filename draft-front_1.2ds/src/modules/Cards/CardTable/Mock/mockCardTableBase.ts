@@ -12,6 +12,7 @@ import type { CounterRow } from '@/modules/Cards/CardTable/Dto/CounterRow';
 import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardTableInfo } from '@/modules/Cards/CardTable/Dto/CardTableInfo';
+import type { CardTableOffer } from '@/modules/Cards/CardTable/Dto/CardTableOffer';
 import type { CardTableSeat } from '@/modules/Cards/CardTable/Dto/CardTableSeat';
 import type { CardTableSeatRecord } from '@/modules/Cards/CardTable/Dto/CardTableSeatRecord';
 import type { CardTableSummary } from '@/modules/Cards/CardTable/Dto/CardTableSummary';
@@ -630,6 +631,51 @@ async function buildZones(table: CardTableInfo, mySeatId: number | null): Promis
   return result;
 }
 
+async function buildOffers(table: CardTableInfo, mySeatId: number | null): Promise<CardTableOffer[]> {
+  if (mySeatId === null) return [];
+  const { record } = requireManifest(table, false);
+  const mode = findMode(record.manifest, table.mode);
+  const result: CardTableOffer[] = [];
+  for (const offer of cardTableStore.getOffers().filter((row) => row.tableId === table.id)) {
+    const card = cardTableStore.getInstances().find((instance) => instance.id === offer.instanceId);
+    if (!card) continue;
+    const zone = zonesOf(table.id).find((entry) => entry.id === card.zoneId);
+    if (!zone || zone.seatId !== offer.fromSeatId) continue;
+    const manifestZone = findZone(mode, zone.code);
+    if (manifestZone?.kind !== 'hand') continue;
+    const isOwner = offer.fromSeatId === mySeatId;
+    const isTarget = offer.targetSeatId === null ? !isOwner : offer.targetSeatId === mySeatId;
+    if (!isOwner && !isTarget) continue;
+    const visibleFace = isOwner || offer.faceUp;
+    const definition = visibleFace && card.definitionId !== null ? await viewForDefinition(card.definitionId) : null;
+    result.push({
+      id: offer.id,
+      fromSeatId: offer.fromSeatId,
+      targetSeatId: offer.targetSeatId,
+      faceUp: offer.faceUp,
+      mine: isOwner,
+      card: visibleFace
+        ? {
+            ...card,
+            hidden: false,
+            sourceInstanceId: card.sourceInstanceId,
+            definitionId: card.definitionId,
+            definition,
+            counters: counterList(table.id, 'card', card.id),
+            overrides: overrideList(card.id),
+          }
+        : null,
+      claim:
+        offer.claimSeatId !== null && offer.claimKind !== null && (isOwner || offer.claimSeatId === mySeatId)
+          ? { seatId: offer.claimSeatId, kind: offer.claimKind }
+          : null,
+      claimPending: offer.claimSeatId !== null,
+    });
+  }
+
+  return result;
+}
+
 async function buildDetail(tableId: number, requestedSeatId: number | null = null): Promise<CardTableDetail> {
   const table = requireTable(tableId);
   const seats = seatsOf(tableId);
@@ -674,6 +720,7 @@ async function buildDetail(tableId: number, requestedSeatId: number | null = nul
     access: relation,
     zones,
     links: preparing ? [] : linkViews(tableId, visibleIds),
+    offers: preparing ? [] : await buildOffers(table, mySeatId),
   });
 }
 

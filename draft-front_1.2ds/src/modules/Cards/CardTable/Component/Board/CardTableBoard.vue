@@ -5,6 +5,8 @@ import { useCardTableBoard } from '@/modules/Cards/CardTable/Composables/useCard
 import { CARD_TABLE_REFRESH_KEY } from '@/modules/Cards/CardTable/Constant/CardTableRefreshKey';
 import { CARD_TABLE_BOARD } from '@/modules/Cards/CardTable/Constant/CardTableBoard';
 import { CARD_TABLE_COUNTER_CLICK_KEY } from '@/modules/Cards/CardTable/Constant/CardTableCounterClickKey';
+import { CARD_TABLE_ARROW_DRAG_KEY } from '@/modules/Cards/CardTable/Constant/CardTableArrowDragKey';
+import { CARD_TABLE_ZONE_PREVIEW_KEY } from '@/modules/Cards/CardTable/Constant/CardTableZonePreviewKey';
 import { CARD_TABLE_HAND_PREVIEW_KEY } from '@/modules/Cards/CardTable/Constant/CardTableHandPreviewKey';
 import { isArrowDrag } from '@/modules/Cards/CardTable/Utils/Dom/isArrowDrag';
 import NoticeSnackbar from '@/modules/Core/UI/Component/NoticeSnackbar.vue';
@@ -20,6 +22,8 @@ import CardTableOverrideDialog from '@/modules/Cards/CardTable/Component/Board/C
 import CardTableLinkDialog from '@/modules/Cards/CardTable/Component/Board/CardTableLinkDialog.vue';
 import CardTableStackZone from '@/modules/Cards/CardTable/Component/Board/CardTableStackZone.vue';
 import CardTableArrowLayer from '@/modules/Cards/CardTable/Component/Board/CardTableArrowLayer.vue';
+import CardTableShowHandDialog from '@/modules/Cards/CardTable/Component/Board/CardTableShowHandDialog.vue';
+import CardTableOffersDialog from '@/modules/Cards/CardTable/Component/Board/CardTableOffersDialog.vue';
 
 const props = defineProps<{
   detail: CardTableDetail;
@@ -36,10 +40,14 @@ const {
   previewOpen,
   previewCard,
   previewZone,
+  previewBack,
+  previewPinned,
   openPreview,
   hoverPreview,
   leavePreview,
   closePreview,
+  openZonePreview,
+  leaveZonePreview,
   viewerZoneId,
   closeViewer,
   moveOpen,
@@ -80,15 +88,29 @@ const {
   ownGraveyards,
   openReset,
   confirmReset,
+  showHandOpen,
+  openShowHand,
+  closeShowHand,
+  showHand,
+  offersOpen,
+  openOffers,
+  closeOffers,
+  claimOffer,
+  resolveOfferClaim,
+  cancelOffer,
+  finishAllOffers,
   saveRound,
   untapMine,
   onCardAction,
   onZoneAction,
   onDrop,
+  onDropUnder,
   popFromStack,
   stackToGraveyard,
   arrows,
   arrowSourceId,
+  startArrowDrag,
+  completeArrowDrag,
   addArrow,
   completeArrow,
   cancelArrow,
@@ -100,19 +122,29 @@ const {
 );
 
 provide(CARD_TABLE_COUNTER_CLICK_KEY, onCounter);
+provide(CARD_TABLE_ARROW_DRAG_KEY, {
+  start: startArrowDrag,
+  complete: completeArrowDrag,
+  cancel: cancelArrow,
+});
 provide(CARD_TABLE_HAND_PREVIEW_KEY, {
   hover: hoverPreview,
   leave: leavePreview,
   dragStart: closePreview,
 });
+provide(CARD_TABLE_ZONE_PREVIEW_KEY, { hoverBack: openZonePreview, leave: leaveZonePreview });
 
 const surfaceRef = ref<HTMLElement | null>(null);
 const handTop = ref<number | null>(null);
 let surfaceObserver: ResizeObserver | null = null;
 
 function measureHandTop(): void {
-  const hand = surfaceRef.value?.querySelector('[data-card-table-hand]');
-  const top = hand ? Math.round(hand.getBoundingClientRect().top) : 0;
+  const surface = surfaceRef.value;
+  // Граница превью — верх нижней зоны игрока, а не рука: пустая рука короткая,
+  // и превью иначе залезает на стопки и инфоблок стула.
+  const boundary =
+    surface?.querySelector('[data-card-table-player-zone]') ?? surface?.querySelector('[data-card-table-hand]');
+  const top = boundary ? Math.round(boundary.getBoundingClientRect().top) : 0;
   handTop.value = top > 0 ? top : null;
 }
 
@@ -204,6 +236,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 function onTokenDialog(value: boolean): void {
   if (!value) closeToken();
 }
+
+function onCancelAllOffers(): void {
+  finishAllOffers();
+}
 </script>
 
 <template>
@@ -260,6 +296,8 @@ function onTokenDialog(value: boolean): void {
       @create-token="openToken()"
       @untap-mine="untapMine"
       @reset-hand="openReset"
+      @show-hand="openShowHand"
+      @open-offers="openOffers"
       @toggle-stack="stackOpen = !stackOpen"
       @updated="emit('updated', $event)"
     />
@@ -305,6 +343,7 @@ function onTokenDialog(value: boolean): void {
           @preview="openPreview"
           @action="onCardAction"
           @drop="onDrop"
+          @drop-under="onDropUnder"
           @zone-action="onZoneAction"
           @pop="popFromStack"
           @stack-to-graveyard="stackToGraveyard"
@@ -325,7 +364,9 @@ function onTokenDialog(value: boolean): void {
       :detail="props.detail"
       :card="previewCard"
       :zone="previewZone"
+      :back="previewBack"
       :hand-top="handTop"
+      :passive="!previewPinned"
       @update:model-value="closePreview"
     />
     <CardTableZoneViewerDialog
@@ -399,6 +440,25 @@ function onTokenDialog(value: boolean): void {
       :initial-count="counterInitialCount"
       @update:model-value="closeCounter"
       @updated="emit('updated', $event)"
+    />
+    <CardTableShowHandDialog
+      :model-value="showHandOpen"
+      :detail="props.detail"
+      :current-user-id="props.currentUserId"
+      :busy="mutation.busy.value"
+      @update:model-value="closeShowHand"
+      @show="showHand"
+    />
+    <CardTableOffersDialog
+      :model-value="offersOpen"
+      :detail="props.detail"
+      :current-user-id="props.currentUserId"
+      :busy="mutation.busy.value"
+      @update:model-value="closeOffers"
+      @claim="claimOffer"
+      @resolve="resolveOfferClaim"
+      @cancel="cancelOffer"
+      @cancel-all="onCancelAllOffers"
     />
 
     <v-dialog v-model="resetOpen" max-width="420">

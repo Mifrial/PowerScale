@@ -100,11 +100,11 @@ function onSwitch(slot: number, zone: CardTableZone): void {
 <style scoped>
 .pile-shelf {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: flex-end;
   min-width: 0;
-  overflow-x: auto;
+  overflow: visible;
   overscroll-behavior: contain;
 }
 

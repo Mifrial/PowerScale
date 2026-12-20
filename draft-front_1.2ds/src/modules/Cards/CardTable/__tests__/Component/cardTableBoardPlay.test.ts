@@ -8,9 +8,12 @@ import { resetMockRulesets } from '@/modules/Cards/Card/Mock/rulesetStore';
 import { resetMockCardSetApi } from '@/modules/Cards/CardSet/Mock/mockCardSetApi';
 import { resetMockCardDeckApi } from '@/modules/Cards/CardDeck/Mock/mockCardDeckApi';
 import { mockCardTableApi, resetMockCardTableApi } from '@/modules/Cards/CardTable/Mock/mockCardTableApi';
+import { cardTableStore } from '@/modules/Cards/CardTable/Mock/cardTableStore';
 import { registerCardTableApi } from '@/modules/Cards/CardTable/init';
 import { CARD_TABLE_SWITCHING_KEY } from '@/modules/Cards/CardTable/Constant/CardTableSwitchingKey';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
+import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
+import type { CardLinkView } from '@/modules/Cards/CardTable/Dto/CardLinkView';
 import type { CardTableCardSize } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardSize';
 import type * as CardSetInitModule from '@/modules/Cards/CardSet/init';
 import CardTableBoard from '@/modules/Cards/CardTable/Component/Board/CardTableBoard.vue';
@@ -62,6 +65,7 @@ afterEach(() => {
   root?.remove();
   app = null;
   root = null;
+  Reflect.deleteProperty(document, 'elementFromPoint');
   vi.restoreAllMocks();
 });
 
@@ -76,7 +80,14 @@ const passthrough = (tag: string) =>
 function mountBoard(view: CardTableDetail | Ref<CardTableDetail>, switching?: Ref<boolean>): void {
   const detailRef = isRef(view) ? view : ref(view);
   const Host = defineComponent({
-    setup: () => () => h(CardTableBoard, { detail: detailRef.value, currentUserId: 1 }),
+    setup: () => () =>
+      h(CardTableBoard, {
+        detail: detailRef.value,
+        currentUserId: 1,
+        onUpdated: (next: CardTableDetail) => {
+          detailRef.value = next;
+        },
+      }),
   });
   const mounted = createApp(Host);
   app = mounted;
@@ -181,6 +192,61 @@ function openStackDrawer(): void {
   );
   if (!button) throw new Error('Нет кнопки стека');
   button.dispatchEvent(new Event('click'));
+}
+
+function withBattlefield(
+  base: CardTableDetail,
+  zoneId: number,
+  cards: CardInstanceView[],
+  links: CardLinkView[] = [],
+): CardTableDetail {
+  cardTableStore.getZones().push({
+    id: zoneId,
+    tableId: 1,
+    seatId: 1,
+    scopeKey: 'seat:1',
+    code: 'battlefield',
+    position: 50,
+  });
+  cardTableStore.getInstances().push(
+    ...cards.map((card) => ({
+      id: card.id,
+      zoneId,
+      definitionId: card.definitionId,
+      sourceInstanceId: card.sourceInstanceId,
+      ownerSeatId: card.ownerSeatId,
+      controllerSeatId: card.controllerSeatId,
+      faceUp: card.faceUp,
+      rotated: card.rotated,
+      isToken: card.isToken,
+      position: card.position,
+    })),
+  );
+
+  return {
+    ...base,
+    links,
+    zones: [
+      ...base.zones,
+      {
+        ...base.zones[0]!,
+        id: zoneId,
+        seatId: 1,
+        code: 'battlefield',
+        title: 'Поле боя',
+        scope: 'seat',
+        kind: 'battlefield',
+        visibility: 'public',
+        ownerOnly: false,
+        publicFace: false,
+        position: 50,
+        count: cards.length,
+        hidden: false,
+        counters: [],
+        cards,
+      },
+    ],
+  };
 }
 
 describe('CardTableBack variants', () => {
@@ -345,6 +411,46 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(root!.querySelector('.card-table-board__arrow-hint')).toBeNull();
   });
 
+  it('shift+перетаскивание карты рисует стрелку через pointer-события', async () => {
+    const detail = await mockCardTableApi.getTable(1);
+    mountBoard(detail);
+    await nextTick();
+
+    const handTiles = root!.querySelectorAll<HTMLElement>('.seat--active .seat__hand .card-tile');
+    const source = handTiles[0]!;
+    const target = handTiles[1]!;
+    const pointed = vi.fn(() => target);
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: pointed });
+    source.dispatchEvent(
+      new MouseEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        shiftKey: true,
+        button: 0,
+        clientX: 10,
+        clientY: 10,
+      }),
+    );
+    await nextTick();
+    expect(root!.querySelector('.card-table-board__arrow-hint')).not.toBeNull();
+
+    source.dispatchEvent(
+      new MouseEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        shiftKey: true,
+        button: 0,
+        clientX: 20,
+        clientY: 20,
+      }),
+    );
+    await nextTick();
+    await nextTick();
+    expect(pointed).toHaveBeenCalled();
+    expect(root!.querySelectorAll('.arrow-layer__stroke').length).toBe(1);
+    expect(root!.querySelector('.card-table-board__arrow-hint')).toBeNull();
+  });
+
   it('клик по видимой верхней карте стопки открывает preview только с CardPreview', async () => {
     const detail = await mockCardTableApi.getTable(1);
     mountBoard(detail);
@@ -382,6 +488,21 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(activePile('Колода').querySelector('.pile__hover-hint')).not.toBeNull();
     activePile('Колода').querySelector<HTMLElement>('.pile__top--button')!.dispatchEvent(new Event('click'));
     await vi.waitFor(() => expect(drawTop).toHaveBeenCalledTimes(1));
+  });
+
+  it('наведение на колоду показывает рубашку, а взятие открывает вытянутую карту', async () => {
+    const detail = await mockCardTableApi.getTable(1);
+    mountBoard(detail);
+    await nextTick();
+
+    const pile = activePile('Колода');
+    pile.dispatchEvent(new MouseEvent('mouseenter'));
+    await nextTick();
+    expect(root!.querySelector('.card-preview-dialog .card-back')).not.toBeNull();
+    expect(root!.querySelector('.card-preview-dialog .card-preview-stub')).toBeNull();
+
+    pile.querySelector<HTMLElement>('.pile__top--button')!.dispatchEvent(new Event('click'));
+    await vi.waitFor(() => expect(root!.querySelector('.card-preview-dialog .card-preview-stub')).not.toBeNull());
   });
 
   it('завершённый стол read-only: баннер есть, меню и перетаскивание отключены', async () => {
@@ -563,6 +684,7 @@ describe('CardTableBoard: игровая поверхность', () => {
     handCard!.dispatchEvent(new Event('mouseenter'));
     await nextTick();
     expect(root!.querySelector('.card-preview-stub')).not.toBeNull();
+    expect(root!.querySelector('.card-preview-dialog')?.classList.contains('card-preview-dialog--passive')).toBe(true);
     const previewCard = root!.querySelector<HTMLElement>('.card-preview-dialog__card');
     expect(previewCard?.style.top).toBe('10px');
     expect(Number.parseInt(previewCard?.style.height ?? '0', 10)).toBeGreaterThan(300);
@@ -575,6 +697,7 @@ describe('CardTableBoard: игровая поверхность', () => {
     await nextTick();
     handCard!.querySelector<HTMLElement>('.card-tile__face')!.dispatchEvent(new Event('click'));
     await nextTick();
+    expect(root!.querySelector('.card-preview-dialog')?.classList.contains('card-preview-dialog--passive')).toBe(false);
     handCard!.dispatchEvent(new Event('mouseleave'));
     await nextTick();
     expect(root!.querySelector('.card-preview-stub')).not.toBeNull();
@@ -582,6 +705,115 @@ describe('CardTableBoard: игровая поверхность', () => {
     handCard!.dispatchEvent(new Event('dragstart'));
     await nextTick();
     expect(root!.querySelector('.card-preview-stub')).toBeNull();
+  });
+
+  it('превью не залезает на нижнюю зону игрока: граница считается по полосе стула, а не по руке', async () => {
+    const detail = await mockCardTableApi.getTable(1);
+    mountBoard(detail);
+    await nextTick();
+
+    const rect = (top: number) =>
+      ({ top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+    root!.querySelector<HTMLElement>('[data-card-table-player-zone]')!.getBoundingClientRect = () => rect(400);
+    root!.querySelector<HTMLElement>('[data-card-table-hand]')!.getBoundingClientRect = () => rect(500);
+
+    const handCard = root!.querySelector<HTMLElement>('.seat--active .seat__hand .card-tile')!;
+    handCard.dispatchEvent(new Event('mouseenter'));
+    await nextTick();
+
+    const previewCard = root!.querySelector<HTMLElement>('.card-preview-dialog__card');
+    expect(previewCard).not.toBeNull();
+    await vi.waitFor(() => expect(Number.parseInt(previewCard!.style.height, 10)).toBe(380));
+  });
+
+  it('попап показа открывается сам, закрывается и переоткрывается кнопкой топбара', async () => {
+    const detail = await mockCardTableApi.getTable(1);
+    const ownHand = detail.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!;
+    const target = detail.seats.find((seat) => seat.id !== 1)!;
+    const shown = await mockCardTableApi.showHand({
+      id: detail.table.id,
+      cardIds: [ownHand.cards[0]!.id],
+      targetSeatId: target.id,
+      faceUp: true,
+      expectedVersion: detail.table.version,
+    });
+    mountBoard(shown);
+    await nextTick();
+
+    const offers = () => document.querySelector('.offers');
+    expect(offers()).not.toBeNull();
+
+    offers()!.querySelector('v-btn[aria-label="Закрыть"]')!.dispatchEvent(new Event('click'));
+    await nextTick();
+    expect(offers()).toBeNull();
+
+    const topbarButton = Array.from(document.querySelectorAll('v-btn')).find((button) =>
+      button.textContent?.includes('Показ'),
+    );
+    expect(topbarButton).not.toBeUndefined();
+    topbarButton!.dispatchEvent(new Event('click'));
+    await nextTick();
+    expect(offers()).not.toBeNull();
+  });
+
+  it('в показе карта открывается полноценно, а показ завершается', async () => {
+    const detail = await mockCardTableApi.getTable(1);
+    const ownHand = detail.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!;
+    const target = detail.seats.find((seat) => seat.id !== 1)!;
+    const shown = await mockCardTableApi.showHand({
+      id: detail.table.id,
+      cardIds: [ownHand.cards[0]!.id],
+      targetSeatId: target.id,
+      faceUp: true,
+      expectedVersion: detail.table.version,
+    });
+    mountBoard(shown);
+    await nextTick();
+
+    const offers = document.querySelector('.offers');
+    expect(offers).not.toBeNull();
+    const cardButtons = offers!.querySelectorAll('.offers__card-button');
+    expect(cardButtons).toHaveLength(1);
+    const previewsBefore = document.querySelectorAll('.card-preview-stub').length;
+    cardButtons[0]!.dispatchEvent(new Event('click'));
+    await nextTick();
+    expect(document.querySelectorAll('.card-preview-stub')).toHaveLength(previewsBefore + 1);
+    expect(document.querySelector('.offers-preview')).not.toBeNull();
+
+    document.querySelector<HTMLElement>('.offers-preview')!.dispatchEvent(new Event('click'));
+    await nextTick();
+    expect(document.querySelector('.offers-preview')).toBeNull();
+
+    const finish = Array.from(offers!.querySelectorAll('v-btn')).find((button) =>
+      button.textContent?.includes('Завершить показ'),
+    );
+    expect(finish).not.toBeUndefined();
+    finish!.dispatchEvent(new Event('click'));
+    await vi.waitFor(() => expect(document.querySelector('.offers')).toBeNull(), { timeout: 3000 });
+  });
+
+  it('кнопка в шапке завершает все показы сразу', async () => {
+    const detail = await mockCardTableApi.getTable(1);
+    const ownHand = detail.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!;
+    const target = detail.seats.find((seat) => seat.id !== 1)!;
+    const shown = await mockCardTableApi.showHand({
+      id: detail.table.id,
+      cardIds: [ownHand.cards[0]!.id, ownHand.cards[1]!.id],
+      targetSeatId: target.id,
+      faceUp: true,
+      expectedVersion: detail.table.version,
+    });
+    mountBoard(shown);
+    await nextTick();
+
+    const offers = document.querySelector('.offers');
+    expect(offers).not.toBeNull();
+    const finishAll = Array.from(offers!.querySelectorAll('v-btn')).find((button) =>
+      button.textContent?.includes('Завершить все показы'),
+    );
+    expect(finishAll).not.toBeUndefined();
+    finishAll!.dispatchEvent(new Event('click'));
+    await vi.waitFor(() => expect(document.querySelector('.offers')).toBeNull(), { timeout: 3000 });
   });
 
   it('в завершённом столе просмотр карты продолжает работать', async () => {
@@ -597,5 +829,215 @@ describe('CardTableBoard: игровая поверхность', () => {
     face!.dispatchEvent(new Event('click'));
     await nextTick();
     expect(root!.querySelector('.card-preview-stub')).not.toBeNull();
+  });
+
+  it('поле: связанные карты одной зоны дают группу с бейджем и разворотом участников', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!.cards;
+    const parent = { ...source[0]!, id: 9001, zoneId: 990, position: 0 };
+    const child = { ...source[1]!, id: 9002, zoneId: 990, position: 1 };
+    const detail = withBattlefield(
+      base,
+      990,
+      [parent, child],
+      [{ id: 9001, parentInstanceId: parent.id, childInstanceId: child.id, kind: 'embed', position: 0 }],
+    );
+    mountBoard(detail);
+    await nextTick();
+
+    const group = root!.querySelector<HTMLElement>('.card-group');
+    expect(group).not.toBeNull();
+    expect(group!.closest('.battlefield')).not.toBeNull();
+    expect(group!.querySelector('.card-group__badge')?.textContent?.trim()).toBe('+1');
+    expect(group!.getAttribute('data-group-members')).toBe(String(child.id));
+    const grid = group!.parentElement!;
+    expect(grid.querySelectorAll(':scope > .card-group .card-tile')).toHaveLength(1);
+
+    group!.querySelector<HTMLElement>('.card-group__toggle')!.dispatchEvent(new Event('click'));
+    await nextTick();
+    const expandedGrid = root!.querySelector<HTMLElement>('.battlefield__group-grid')!;
+    expect(expandedGrid.querySelectorAll(':scope > .battlefield__member')).toHaveLength(1);
+    expect(expandedGrid.querySelectorAll(':scope > .card-group .card-tile')).toHaveLength(1);
+
+    expandedGrid.querySelector<HTMLElement>('.card-group__toggle')!.dispatchEvent(new Event('click'));
+    await nextTick();
+    expect(root!.querySelector('.battlefield__group-grid')).toBeNull();
+
+    root!.querySelector<HTMLElement>('.card-group__toggle')!.dispatchEvent(new Event('click'));
+    await nextTick();
+    const memberTile = root!.querySelector<HTMLElement>('.battlefield__member .card-tile')!;
+    const parentTile = root!.querySelector<HTMLElement>('.card-group .card-tile')!;
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => parentTile });
+    memberTile.dispatchEvent(
+      new MouseEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        shiftKey: true,
+        button: 0,
+        clientX: 10,
+        clientY: 10,
+      }),
+    );
+    await nextTick();
+    memberTile.dispatchEvent(
+      new MouseEvent('pointerup', {
+        bubbles: true,
+        cancelable: true,
+        shiftKey: true,
+        button: 0,
+        clientX: 20,
+        clientY: 20,
+      }),
+    );
+    await nextTick();
+    await nextTick();
+    expect(root!.querySelectorAll('.arrow-layer__stroke')).toHaveLength(1);
+
+    root!.querySelector<HTMLElement>('.card-group__toggle')!.dispatchEvent(new Event('click'));
+    await nextTick();
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+    await nextTick();
+    expect(root!.querySelectorAll('.arrow-layer__stroke')).toHaveLength(1);
+  });
+
+  it('поле: одинаковые токены одной зоны сворачиваются в стопку с количеством', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.flatMap((zone) => zone.cards)[0]!;
+    const first = { ...source, id: 9101, zoneId: 991, position: 0, isToken: true };
+    const second = { ...source, id: 9102, zoneId: 991, position: 1, isToken: true };
+    const detail = withBattlefield(base, 991, [first, second]);
+    mountBoard(detail);
+    await nextTick();
+
+    const group = root!.querySelector<HTMLElement>('.card-group');
+    expect(group).not.toBeNull();
+    expect(group!.querySelector('.card-group__badge')?.textContent?.trim()).toBe('×2');
+    group!.querySelector<HTMLElement>('.card-group__badge')!.dispatchEvent(new Event('click'));
+    await nextTick();
+    expect(
+      root!.querySelector('.battlefield__group-grid')!.querySelectorAll(':scope > .battlefield__member'),
+    ).toHaveLength(1);
+  });
+
+  it('поворот стопки токенов применяется ко всем её экземплярам', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.flatMap((zone) => zone.cards)[0]!;
+    const first = { ...source, id: 9301, zoneId: 993, position: 0, isToken: true };
+    const second = { ...source, id: 9302, zoneId: 993, position: 1, isToken: true };
+    const rotateCard = vi.spyOn(mockCardTableApi, 'rotateCard');
+    mountBoard(withBattlefield(base, 993, [first, second]));
+    await nextTick();
+
+    const tile = root!.querySelector<HTMLElement>('.card-group .card-tile')!;
+    tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await nextTick();
+    const rotate = Array.from(tile.querySelectorAll<HTMLElement>('.list-item-stub')).find(
+      (item) => item.dataset.title === 'Повернуть',
+    );
+    expect(rotate).not.toBeUndefined();
+    rotate!.dispatchEvent(new Event('click'));
+
+    await vi.waitFor(() => expect(rotateCard).toHaveBeenCalledTimes(2));
+    expect(rotateCard.mock.calls[0]![0]).toMatchObject({ cardId: first.id, rotated: true });
+    expect(rotateCard.mock.calls[1]![0]).toMatchObject({ cardId: second.id, rotated: true });
+    expect(rotateCard.mock.calls[1]![0].expectedVersion).toBeGreaterThan(rotateCard.mock.calls[0]![0].expectedVersion);
+  });
+
+  it('«Создать копию» из меню карты сразу создаёт копию в её поле', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!.cards[0]!;
+    const card = { ...source, id: 9201, zoneId: 992, position: 0 };
+    const createToken = vi.spyOn(mockCardTableApi, 'createToken');
+    mountBoard(withBattlefield(base, 992, [card]));
+    await nextTick();
+
+    const tile = root!.querySelector<HTMLElement>('.battlefield .card-tile')!;
+    tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await nextTick();
+    const item = tile.querySelector<HTMLElement>('.list-item-stub[data-title="Создать копию (фишку)"]');
+    expect(item).not.toBeNull();
+    item!.dispatchEvent(new Event('click'));
+
+    await vi.waitFor(() => expect(createToken).toHaveBeenCalledTimes(1));
+    expect(createToken.mock.calls[0]![0]).toMatchObject({ sourceInstanceId: card.id, targetZoneId: 992 });
+    expect(root!.querySelector('.token-dialog')).toBeNull();
+  });
+
+  it('сброс карты в центр другой карты кладёт её под неё', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!.cards;
+    const parent = { ...source[0]!, id: 9401, zoneId: 994, position: 0 };
+    const child = { ...source[1]!, id: 9402, zoneId: 994, position: 1 };
+    const linkCard = vi.spyOn(mockCardTableApi, 'linkCard');
+    mountBoard(withBattlefield(base, 994, [parent, child]));
+    await nextTick();
+
+    const tiles = root!.querySelectorAll<HTMLElement>('.battlefield .card-tile');
+    expect(tiles).toHaveLength(2);
+    const target = tiles[0]!;
+    target.getBoundingClientRect = () =>
+      ({
+        top: 0,
+        left: 0,
+        width: 100,
+        height: 100,
+        bottom: 100,
+        right: 100,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const over = new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
+    Object.defineProperty(over, 'dataTransfer', { value: { types: [], dropEffect: 'none' } });
+    target.dispatchEvent(over);
+    await nextTick();
+    expect(target.classList.contains('battlefield__slot--under')).toBe(true);
+
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, 'dataTransfer', {
+      value: {
+        types: [],
+        dropEffect: 'none',
+        getData: (type: string) => (type === 'text/card-id' ? String(child.id) : ''),
+      },
+    });
+    target.dispatchEvent(drop);
+
+    await vi.waitFor(() => expect(linkCard).toHaveBeenCalledTimes(1));
+    expect(linkCard.mock.calls[0]![0]).toMatchObject({
+      parentInstanceId: parent.id,
+      childInstanceId: child.id,
+      kind: 'embed',
+    });
+  });
+
+  it('подложка развёрнутой группы занимает колонки по числу карт, а не всю строку', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!.cards;
+    const parent = { ...source[0]!, id: 9501, zoneId: 995, position: 0 };
+    const child = { ...source[1]!, id: 9502, zoneId: 995, position: 1 };
+    mountBoard(
+      withBattlefield(
+        base,
+        995,
+        [parent, child],
+        [{ id: 9501, parentInstanceId: parent.id, childInstanceId: child.id, kind: 'embed', position: 0 }],
+      ),
+    );
+    await nextTick();
+
+    root!.querySelector<HTMLElement>('.card-group__toggle')!.dispatchEvent(new Event('click'));
+    await nextTick();
+    const group = root!.querySelector<HTMLElement>('.battlefield__group')!;
+    const cards = group.closest<HTMLElement>('.battlefield__cards')!;
+    Object.defineProperty(cards, 'clientWidth', { configurable: true, value: 500 });
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+
+    expect(root!.querySelector<HTMLElement>('.battlefield__group')!.style.gridColumn).toBe('span 2');
+    expect(root!.querySelector<HTMLElement>('.battlefield__group')!.style.getPropertyValue('--group-columns')).toBe(
+      '2',
+    );
   });
 });

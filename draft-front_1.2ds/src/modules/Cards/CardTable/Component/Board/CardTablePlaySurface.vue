@@ -24,6 +24,7 @@ const emit = defineEmits<{
   preview: [card: CardInstanceView, zone: CardTableZone];
   action: [id: CardTableCardActionId, card: CardInstanceView, zone: CardTableZone];
   drop: [cardId: number, zoneId: number, dropIndex: number];
+  dropUnder: [cardId: number, targetCardId: number, zoneId: number];
   zoneAction: [id: CardTableZoneActionId, zone: CardTableZone];
   pop: [stackZoneId: number, targetZoneId: number];
   stackToGraveyard: [stackZoneId: number, graveyardZoneId: number];
@@ -45,6 +46,7 @@ const emit = defineEmits<{
         @preview="(card, zone) => emit('preview', card, zone)"
         @action="(id, card, zone) => emit('action', id, card, zone)"
         @drop="(cardId, zoneId, dropIndex) => emit('drop', cardId, zoneId, dropIndex)"
+        @drop-under="(cardId, targetCardId, zoneId) => emit('dropUnder', cardId, targetCardId, zoneId)"
         @zone-action="(id, zone) => emit('zoneAction', id, zone)"
         @updated="emit('updated', $event)"
       />
@@ -68,6 +70,7 @@ const emit = defineEmits<{
         @preview="(card, zone) => emit('preview', card, zone)"
         @action="(id, card, zone) => emit('action', id, card, zone)"
         @drop="(cardId, zoneId, dropIndex) => emit('drop', cardId, zoneId, dropIndex)"
+        @drop-under="(cardId, targetCardId, zoneId) => emit('dropUnder', cardId, targetCardId, zoneId)"
       />
       <div v-if="props.layout.table.pileZones.length > 0" class="play-surface__piles">
         <CardTablePileShelf
@@ -107,6 +110,7 @@ const emit = defineEmits<{
         @preview="(card, zone) => emit('preview', card, zone)"
         @action="(id, card, zone) => emit('action', id, card, zone)"
         @drop="(cardId, zoneId, dropIndex) => emit('drop', cardId, zoneId, dropIndex)"
+        @drop-under="(cardId, targetCardId, zoneId) => emit('dropUnder', cardId, targetCardId, zoneId)"
         @zone-action="(id, zone) => emit('zoneAction', id, zone)"
         @pop="(stackId, targetId) => emit('pop', stackId, targetId)"
         @stack-to-graveyard="(stackId, targetId) => emit('stackToGraveyard', stackId, targetId)"
@@ -127,7 +131,7 @@ const emit = defineEmits<{
   gap: 6px;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .play-surface__opponents {
@@ -136,20 +140,15 @@ const emit = defineEmits<{
   flex-wrap: wrap;
   gap: 6px;
   max-height: 38%;
-  padding-bottom: 6px;
+  padding-bottom: 2px;
+  overflow-x: hidden;
   overflow-y: auto;
-  border-bottom: 1px dashed rgba(231, 236, 232, 0.22);
-  overscroll-behavior: contain;
 }
 
 .play-surface__opponents > * {
   flex: 1 1 300px;
   min-width: 260px;
-}
-
-.play-surface__opponents > * + * {
-  padding-left: 8px;
-  border-left: 1px dashed rgba(231, 236, 232, 0.18);
+  max-width: 100%;
 }
 
 .play-surface__center {
@@ -159,15 +158,25 @@ const emit = defineEmits<{
   gap: 8px;
   align-items: flex-start;
   max-height: 30%;
-  overflow: auto;
-  overscroll-behavior: contain;
+  padding: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px dashed rgba(231, 236, 232, 0.16);
+  border-radius: 12px;
 }
 
 .play-surface__piles {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   gap: 4px;
   align-items: flex-end;
+  min-width: 0;
+}
+
+.play-surface__center > .battlefield {
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
 .play-surface__active {

@@ -11,6 +11,7 @@ import type { Counter } from '@/modules/Cards/CardTable/Dto/Counter';
 import { CardImagePreview } from '@/modules/Cards/CardSet/init';
 import { CARD_TABLE_BOARD } from '@/modules/Cards/CardTable/Constant/CardTableBoard';
 import { CARD_TABLE_COUNTER_CLICK_KEY } from '@/modules/Cards/CardTable/Constant/CardTableCounterClickKey';
+import { CARD_TABLE_ARROW_DRAG_KEY } from '@/modules/Cards/CardTable/Constant/CardTableArrowDragKey';
 import { cardTableBoardService } from '@/modules/Cards/CardTable/Service/Instance/cardTableBoardService';
 import { cardTableCardTileService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCardTileService';
 import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
@@ -53,7 +54,10 @@ interface CounterChip {
 const failedFileIds = ref<number[]>([]);
 const menuOpen = ref(false);
 const dragging = ref(false);
+const arrowPointerActive = ref(false);
 const counterClick = inject(CARD_TABLE_COUNTER_CLICK_KEY, null);
+const arrowDrag = inject(CARD_TABLE_ARROW_DRAG_KEY, null);
+let suppressClick = false;
 const model = computed(() =>
   cardTableCardTileService.getTileModelForZone(props.detail, props.zone, props.card, failedFileIds.value),
 );
@@ -118,6 +122,11 @@ function onImageError(fileId: number | null): void {
 }
 
 function onDragStart(event: DragEvent): void {
+  if (arrowPointerActive.value) {
+    event.preventDefault();
+
+    return;
+  }
   dragging.value = true;
   emit('dragStart', props.card, props.zone);
   if (!event.dataTransfer) return;
@@ -137,6 +146,48 @@ function onDragStart(event: DragEvent): void {
 
   event.dataTransfer.setData(CARD_TABLE_BOARD.cardDataMime, String(props.card.id));
   event.dataTransfer.effectAllowed = 'move';
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (!event.shiftKey || !canArrow.value || event.button !== 0 || props.readonly) {
+    suppressClick = false;
+
+    return;
+  }
+  event.preventDefault();
+  arrowPointerActive.value = true;
+  suppressClick = true;
+  if (event.currentTarget instanceof HTMLElement) {
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+  arrowDrag?.start(props.card.id);
+}
+
+function onPointerUp(event: PointerEvent): void {
+  if (!arrowPointerActive.value) return;
+  arrowPointerActive.value = false;
+  const pointed =
+    typeof document.elementFromPoint === 'function' ? document.elementFromPoint(event.clientX, event.clientY) : null;
+  const cardElement = pointed?.closest('[data-card-id]') ?? null;
+  const targetId = cardElement instanceof HTMLElement ? Number(cardElement.dataset.cardId) : Number.NaN;
+  if (Number.isInteger(targetId) && targetId > 0 && targetId !== props.card.id) {
+    arrowDrag?.complete(props.card.id, targetId);
+  } else {
+    arrowDrag?.cancel();
+  }
+}
+
+function onPointerCancel(): void {
+  if (!arrowPointerActive.value) return;
+  arrowPointerActive.value = false;
+  arrowDrag?.cancel();
+}
+
+function onClickCapture(event: MouseEvent): void {
+  if (!suppressClick) return;
+  suppressClick = false;
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 function onAction(id: CardTableCardActionId): void {
@@ -188,6 +239,10 @@ function counterTitle(counter: Counter): string {
     :draggable="canDrag || canArrow"
     @dragstart="onDragStart"
     @dragend="dragging = false"
+    @pointerdown="onPointerDown"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerCancel"
+    @click.capture="onClickCapture"
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
     @contextmenu="onContextMenu"
@@ -324,7 +379,7 @@ function counterTitle(counter: Counter): string {
   inset: 0;
   display: block;
   padding: 0;
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
   background: #141a17;

@@ -41,7 +41,7 @@ const style = computed(
   justify-content: center;
   width: var(--card-back-width);
   aspect-ratio: 63 / 88;
-  overflow: hidden;
+  overflow: clip;
   border: 2px solid #415a77;
   border-radius: 8px;
   background: repeating-linear-gradient(45deg, #1b263b, #1b263b 8px, #274060 8px, #274060 16px);
