@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Rule\Spec;
 
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
-use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ArmorBlock;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\BlockProfile;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\DefenseSlot;

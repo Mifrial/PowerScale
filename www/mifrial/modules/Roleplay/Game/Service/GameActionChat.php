@@ -145,12 +145,15 @@ final class GameActionChat
                 $count += 1;
                 continue;
             }
+
             if ($lastPart !== null) {
                 $parts[] = $lastPart . ($count > 1 ? ' ×' . $count : '');
             }
+
             $lastPart = $part;
             $count = 1;
         }
+
         $parts[] = $lastPart . ($count > 1 ? ' ×' . $count : '');
 
         $text = $token . ' перемещается за ' . $total . 'ОД: ' . implode(', ', $parts) . '.';
@@ -163,10 +166,12 @@ final class GameActionChat
             if (!is_array($rolls)) {
                 continue;
             }
+
             foreach ($rolls as $roll) {
                 if (!is_array($roll) || !is_array($roll['roll'] ?? null) || !is_string($roll['text'] ?? null)) {
                     continue;
                 }
+
                 $this->send($chatId, $actorUserId, $token . ' ' . $roll['text'], [
                     ['type' => 'roll', 'payload' => $roll['roll']],
                     ...$attachments,

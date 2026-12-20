@@ -6,13 +6,13 @@ namespace Mifrial\Roleplay\Rule\Service;
 
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ActionCharacteristicNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ChangeSizeNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\GteCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsSetCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsTrueCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\ScalarCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\StatePresentCondition;
-use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ChangeSizeNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CurrentMovementStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;

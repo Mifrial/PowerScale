@@ -139,6 +139,7 @@ final class GameSpellSceneBurst
             if (isset($seen[$key])) {
                 continue;
             }
+
             $seen[$key] = true;
 
             $distance = $this->distanceValue($context, $caster, $side);

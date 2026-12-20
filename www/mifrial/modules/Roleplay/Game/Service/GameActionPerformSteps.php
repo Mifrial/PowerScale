@@ -657,6 +657,7 @@ final class GameActionPerformSteps
             $ownerSlice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $document['rulesRevision']);
             $spends = (new GameProcessRules())->replaceCosts($spends, $step, $ownerSlice, $document['sheet']);
         }
+
         $operations = $this->states->operations($slice, $document['sheet'], $spec);
 
         return [

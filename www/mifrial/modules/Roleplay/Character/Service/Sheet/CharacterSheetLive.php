@@ -19,10 +19,10 @@ use Mifrial\Roleplay\Character\Service\Resource\ResourceLimitBonusSet;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
 use Mifrial\Roleplay\Character\Service\Save\CharacterItemInstances;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityGrantReader;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterBody;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterGrantParameters;
-use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterBody;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterStateModifierGrants;
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
@@ -186,6 +186,7 @@ final class CharacterSheetLive
         } else {
             unset($sheet['dead']);
         }
+
         $body = $this->body->resolve($slice, $model->getRaceCode(), $chosen, $choices['height'] ?? null);
         $sheet['height'] = ['base' => $body['height']->getBase(), 'size' => $body['height']->getSize()];
         $sheet['body'] = ['base' => CharacterBody::toSheet($body['base'])];

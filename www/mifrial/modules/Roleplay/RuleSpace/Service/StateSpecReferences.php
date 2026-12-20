@@ -930,6 +930,7 @@ final class StateSpecReferences
                     return true;
                 }
             }
+
             foreach ($state->getTicksByCode() as $ticks) {
                 foreach ($ticks as $tick) {
                     if ($tick instanceof StateAddTick && $tick->getTargetStateCode() === $code) {
@@ -1470,6 +1471,7 @@ final class StateSpecReferences
                     $checks[] = $tick->getCheckCode();
                 }
             }
+
             foreach ($state->getTicksByCode() as $ticks) {
                 foreach ($ticks as $tick) {
                     if ($tick instanceof ParameterCheckTick || $tick instanceof StateCheckTick) {

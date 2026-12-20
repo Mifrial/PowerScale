@@ -137,7 +137,8 @@ final class AssetItemRepository
      *
      * @throws AssetInvalidException Если фильтр или выборка недопустимы.
      */
-    public function findPage(AssetPageQuery $pageQuery): AssetPage    {
+    public function findPage(AssetPageQuery $pageQuery): AssetPage
+    {
         $listResult = $this->errors->list(
             $this->itemRecords,
             ListQuery::fromOptions([

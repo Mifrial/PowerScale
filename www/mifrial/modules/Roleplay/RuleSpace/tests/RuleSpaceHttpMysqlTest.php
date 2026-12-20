@@ -153,6 +153,9 @@ final class RuleSpaceHttpMysqlTest extends TestCase
         self::assertTrue($created['data']['active']);
         self::assertSame($alice, $created['data']['ownerId']);
         self::assertIsInt($created['data']['createdAt']);
+        self::assertNull($created['data']['osPointsLimit']);
+        self::assertNull($created['data']['orPointsLimit']);
+        self::assertNull($created['data']['moneyLimit']);
         $spaceId = $created['data']['id'];
 
         $list = $this->dispatch('ruleSpace.getList', null);
@@ -166,6 +169,26 @@ final class RuleSpaceHttpMysqlTest extends TestCase
         self::assertTrue($updated['success']);
         self::assertSame('Alpha', $updated['data']['name']);
         self::assertSame('mir-pravil', $updated['data']['code']);
+
+        $limited = $this->dispatch('ruleSpace.update', [
+            'id' => $spaceId,
+            'osPointsLimit' => 12,
+            'orPointsLimit' => 25,
+            'moneyLimit' => 10000,
+        ]);
+        self::assertTrue($limited['success']);
+        self::assertSame(12, $limited['data']['osPointsLimit']);
+        self::assertSame(25, $limited['data']['orPointsLimit']);
+        self::assertSame(10000, $limited['data']['moneyLimit']);
+
+        $cleared = $this->dispatch('ruleSpace.update', ['id' => $spaceId, 'osPointsLimit' => null]);
+        self::assertTrue($cleared['success']);
+        self::assertNull($cleared['data']['osPointsLimit']);
+        self::assertSame(25, $cleared['data']['orPointsLimit']);
+
+        $negative = $this->dispatch('ruleSpace.update', ['id' => $spaceId, 'moneyLimit' => -1]);
+        self::assertFalse($negative['success']);
+        self::assertSame('RULESPACE_INVALID', $negative['error']['code']);
 
         $deactivated = $this->dispatch('ruleSpace.deactivate', ['id' => $spaceId]);
         self::assertTrue($deactivated['success']);

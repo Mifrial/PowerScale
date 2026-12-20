@@ -45,8 +45,7 @@ final class MapSaveGeometryFields
         int $min,
         bool $allowEmpty = false,
         bool $allowOutside = false,
-    ): array
-    {
+    ): array {
         $value = $row[$key] ?? null;
         if (!is_array($value)) {
             throw new MapInvalidException($path . ' is not a list');

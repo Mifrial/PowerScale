@@ -15,7 +15,9 @@ use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
  */
 final class SceneUnits
 {
-    /** Высота тела по умолчанию, ипари: без роста листа и без геометрии набора. */
+    /**
+     * Высота тела по умолчанию, ипари: без роста листа и без геометрии набора.
+     */
     public const BODY_HEIGHT_IPARI = 1.2;
 
     /**

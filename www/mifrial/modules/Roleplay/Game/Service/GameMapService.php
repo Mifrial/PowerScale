@@ -58,6 +58,7 @@ final class GameMapService
             if (!$canManage && $record->getVisibility() !== 'all') {
                 continue;
             }
+
             $rows[] = $record;
         }
 
@@ -112,6 +113,7 @@ final class GameMapService
         if ($summary === null || (int) ($summary['ownerId'] ?? 0) !== $game->getOwnerId()) {
             throw new GameInvalidException('Game map must belong to the game owner');
         }
+
         if (!$this->mapViews->canView($actor, $mapId)) {
             throw new GameInvalidException('Game map is not available');
         }
@@ -123,6 +125,7 @@ final class GameMapService
             if ($record->getMapId() === $mapId) {
                 throw new GameInvalidException('Game map is already added');
             }
+
             $sortOrder = max($sortOrder, $record->getSortOrder() + 1);
             $hasCurrent = $hasCurrent || $record->isCurrent();
         }
@@ -198,13 +201,16 @@ final class GameMapService
             if ($nextCurrent) {
                 $this->maps->clearCurrent($row->getGameId());
             }
+
             $fields = [];
             if ($visibility !== null) {
                 $fields['visibility'] = $visibility;
             }
+
             if ($isCurrent !== null) {
                 $fields['is_current'] = $isCurrent;
             }
+
             if ($fields !== []) {
                 $this->maps->update($mapRowId, $fields);
             }
@@ -249,6 +255,7 @@ final class GameMapService
         if (!is_array($variants)) {
             return false;
         }
+
         foreach ($variants as $variant) {
             if (is_array($variant) && (int) ($variant['id'] ?? 0) === $variantId) {
                 return true;

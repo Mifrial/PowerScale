@@ -275,5 +275,4 @@ final class ObstacleElementProps extends AbstractElementProps
 
         return $material;
     }
-
 }

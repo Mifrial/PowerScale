@@ -54,6 +54,7 @@ final class MapSharedViews implements IMapSharedViews
             } catch (MapNotFoundException | MapInvalidException) {
                 continue;
             }
+
             $summaries[$mapId] = $this->viewAssembler->assembleSummary($mapRecord);
         }
 

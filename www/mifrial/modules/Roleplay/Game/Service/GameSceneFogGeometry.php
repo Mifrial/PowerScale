@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
-use Mifrial\Roleplay\Game\Dto\GameSceneBoardRecord;
-
 use function abs;
 use function atan2;
 use function base64_decode;
@@ -15,6 +13,9 @@ use function floor;
 use function fmod;
 use function in_array;
 use function max;
+
+use Mifrial\Roleplay\Game\Dto\GameSceneBoardRecord;
+
 use function rad2deg;
 use function str_contains;
 use function str_repeat;

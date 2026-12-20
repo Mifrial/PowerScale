@@ -251,7 +251,7 @@ final class MapViewAssemblerTest extends TestCase
      */
     private function files(): IFiles
     {
-        return new class implements IFiles {
+        return new class () implements IFiles {
             /**
              * Не используется.
              *
@@ -348,7 +348,7 @@ final class MapViewAssemblerTest extends TestCase
      */
     private function assets(): IAssetLookup
     {
-        return new class implements IAssetLookup {
+        return new class () implements IAssetLookup {
             /**
              * Ассеты по id.
              *

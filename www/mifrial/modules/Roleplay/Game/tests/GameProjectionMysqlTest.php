@@ -17,9 +17,9 @@ use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Service\GameMovementSpeed;
 use Mifrial\Roleplay\Game\Service\GameMovementState;
 use Mifrial\Roleplay\Game\Service\GamePermissionKeys;
-use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use Mifrial\Roleplay\Rule\Dto\RuleCommitEntry;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionBody;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use Mifrial\Roleplay\RuleSpace\Dto\RuleSpaceRecord;
 use PHPUnit\Framework\TestCase;
 

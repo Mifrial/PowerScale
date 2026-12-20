@@ -227,6 +227,7 @@ final class MapViewAssembler
         if ($canEdit || $includePublicInfo) {
             $view['publicInfo'] = $nodeRecord->getPublicInfo();
         }
+
         if ($canEdit) {
             $view['gmInfo'] = $nodeRecord->getGmInfo();
         }
@@ -415,10 +416,12 @@ final class MapViewAssembler
             if (!is_array($seeding)) {
                 continue;
             }
+
             $sprites = $seeding['sprites'] ?? null;
             if (!is_array($sprites)) {
                 continue;
             }
+
             foreach ($sprites as $sprite) {
                 $code = is_array($sprite) ? ($sprite['code'] ?? null) : null;
                 if (is_string($code) && $code !== '') {
@@ -426,6 +429,7 @@ final class MapViewAssembler
                 }
             }
         }
+
         if ($codes === []) {
             return [];
         }
@@ -441,6 +445,7 @@ final class MapViewAssembler
             if (!is_string($asset['filePublicId'] ?? null)) {
                 continue;
             }
+
             $views[] = [
                 'code' => $asset['code'],
                 'name' => $asset['name'],

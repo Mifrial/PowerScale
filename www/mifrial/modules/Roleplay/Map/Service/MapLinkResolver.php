@@ -77,6 +77,7 @@ final class MapLinkResolver
             if (!isset($allowed[$id])) {
                 continue;
             }
+
             try {
                 $visible[$id] = $this->mapRepository->getById($id);
             } catch (MapNotFoundException | MapInvalidException) {

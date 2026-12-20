@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
-use Mifrial\Roleplay\Character\Dto\ResourceSpend;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameStrikeSingleRun;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -209,7 +208,6 @@ final class GameStrikeSingleCoverPhase
      *
      * @return int Версия листа.
      */
-
 
     private function writeSpends(GameStrikeSingleRun $run, string $primaryKey, array &$cover): int
     {

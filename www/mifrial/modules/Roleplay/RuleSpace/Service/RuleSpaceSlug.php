@@ -58,13 +58,17 @@ final class RuleSpaceSlug
      *
      * @return string Код URL.
      *
-     * @throws RuleSpaceInvalidException Если slug пуст.
+     * @throws RuleSpaceInvalidException Если явный код недопустим или slug пуст.
      */
     public function resolve(?string $code, string $name): string
     {
         if ($code !== null) {
             $trimmedCode = trim($code);
             if ($trimmedCode !== '') {
+                if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $trimmedCode) !== 1) {
+                    throw new RuleSpaceInvalidException('Rule space code is invalid');
+                }
+
                 return $trimmedCode;
             }
         }

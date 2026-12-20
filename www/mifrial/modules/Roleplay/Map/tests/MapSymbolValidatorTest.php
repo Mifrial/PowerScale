@@ -379,7 +379,7 @@ final class MapSymbolValidatorTest extends TestCase
      */
     private function lookup(): IAssetLookup
     {
-        return new class implements IAssetLookup {
+        return new class () implements IAssetLookup {
             /**
              * Ассеты по id.
              *

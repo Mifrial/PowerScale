@@ -28,6 +28,12 @@ final class RuleSpaceHttpUnitTest extends TestCase
         } catch (RuleSpaceInvalidException $exception) {
             self::assertSame('RULESPACE_INVALID', $exception->getErrorCode());
         }
+        try {
+            $slug->resolve('bad code', 'Ignored');
+            self::fail('invalid explicit code must fail');
+        } catch (RuleSpaceInvalidException $exception) {
+            self::assertSame('RULESPACE_INVALID', $exception->getErrorCode());
+        }
     }
 
     /**

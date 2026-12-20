@@ -42,6 +42,9 @@ final class RuleSpaceRecord
      * @param string $publishedRead Кто читает опубликованный срез: owner или all.
      * @param bool $active Включён.
      * @param DateTime $createdAt Создание.
+     * @param int|null $osPointsLimit Дефолт потолка ОС для новых игр.
+     * @param int|null $orPointsLimit Дефолт потолка ОР для новых игр.
+     * @param int|null $moneyLimit Дефолт потолка денег для новых игр.
      * @param int|null $inheritedFromSpaceId Родитель при форке или null.
      * @param int|null $inheritedRevision Ревизия родителя при форке или null.
      * @param int|null $mergeBaseRevision Ревизия базы мерджа или null.
@@ -57,6 +60,9 @@ final class RuleSpaceRecord
         private readonly string $publishedRead,
         private readonly bool $active,
         private readonly DateTime $createdAt,
+        private readonly ?int $osPointsLimit = null,
+        private readonly ?int $orPointsLimit = null,
+        private readonly ?int $moneyLimit = null,
         private readonly ?int $inheritedFromSpaceId = null,
         private readonly ?int $inheritedRevision = null,
         private readonly ?int $mergeBaseRevision = null,
@@ -89,6 +95,9 @@ final class RuleSpaceRecord
             self::requireString($fields['published_read']),
             self::requireBool($fields['active']),
             self::requireDateTime($fields['created_at']),
+            self::requireNullableInt($fields['os_points_limit'] ?? null),
+            self::requireNullableInt($fields['or_points_limit'] ?? null),
+            self::requireNullableInt($fields['money_limit'] ?? null),
             self::requireNullableInt($fields['inherited_from_space_id'] ?? null),
             self::requireNullableInt($fields['inherited_revision'] ?? null),
             self::requireNullableInt($fields['merge_base_revision'] ?? null),
@@ -173,6 +182,36 @@ final class RuleSpaceRecord
     public function getCreatedAt(): DateTime
     {
         return $this->createdAt;
+    }
+
+    /**
+     * Дефолт потолка ОС для новых игр.
+     *
+     * @return int|null Значение или null, если лимит не задан.
+     */
+    public function getOsPointsLimit(): ?int
+    {
+        return $this->osPointsLimit;
+    }
+
+    /**
+     * Дефолт потолка ОР для новых игр.
+     *
+     * @return int|null Значение или null, если лимит не задан.
+     */
+    public function getOrPointsLimit(): ?int
+    {
+        return $this->orPointsLimit;
+    }
+
+    /**
+     * Дефолт потолка денег для новых игр.
+     *
+     * @return int|null Значение или null, если лимит не задан.
+     */
+    public function getMoneyLimit(): ?int
+    {
+        return $this->moneyLimit;
     }
 
     /**

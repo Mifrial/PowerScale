@@ -77,7 +77,7 @@ final class RuleSpaceMetaService
      *
      * @param RuleSpacePatch $patch Вход.
      *
-     * @return array<string, string> name и/или description.
+     * @return array<string, mixed> Присутствующие колонки sidecar.
      *
      * @throws RuleSpaceInvalidException Если пусто или name пуст.
      */
@@ -100,6 +100,12 @@ final class RuleSpaceMetaService
 
         if (array_key_exists('description', $patchFields)) {
             $sidecarFields['description'] = (string) $patchFields['description'];
+        }
+
+        foreach (['os_points_limit', 'or_points_limit', 'money_limit'] as $limitFieldName) {
+            if (array_key_exists($limitFieldName, $patchFields)) {
+                $sidecarFields[$limitFieldName] = $patchFields[$limitFieldName];
+            }
         }
 
         return $sidecarFields + $this->publishedReadField($patchFields);
@@ -132,7 +138,7 @@ final class RuleSpaceMetaService
      * Sidecar и опционально title часов.
      *
      * @param int $spaceId Мир.
-     * @param array<string, string> $sidecarFields Колонки.
+     * @param array<string, mixed> $sidecarFields Колонки.
      *
      * @return null Пусто.
      *

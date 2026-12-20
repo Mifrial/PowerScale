@@ -135,7 +135,7 @@ final class RuleSpaceHttpService
 
         return $this->spaceView($this->ruleSpaces->update(
             $input->id,
-            RuleSpacePatch::fromNormalized($this->presentStrings($input)),
+            RuleSpacePatch::fromNormalized($this->presentFields($input)),
         ));
     }
 
@@ -399,15 +399,15 @@ final class RuleSpaceHttpService
     }
 
     /**
-     * Присутствующие строки update.
+     * Присутствующие поля update.
      *
      * @param UpdateSpaceInput $input JSON.
      *
-     * @return array<string, string> Patch.
+     * @return array<string, mixed> Patch.
      *
      * @throws RuleSpaceInvalidException Если JSON null.
      */
-    private function presentStrings(UpdateSpaceInput $input): array
+    private function presentFields(UpdateSpaceInput $input): array
     {
         $fields = [];
         if ($input->name->isPresent()) {
@@ -420,6 +420,17 @@ final class RuleSpaceHttpService
 
         if ($input->publishedRead->isPresent()) {
             $fields['published_read'] = $this->presentString($input->publishedRead->getValue());
+        }
+
+        $limitFields = [
+            'os_points_limit' => $input->osPointsLimit,
+            'or_points_limit' => $input->orPointsLimit,
+            'money_limit' => $input->moneyLimit,
+        ];
+        foreach ($limitFields as $fieldName => $limit) {
+            if ($limit->isPresent()) {
+                $fields[$fieldName] = $limit->getValue();
+            }
         }
 
         return $fields;

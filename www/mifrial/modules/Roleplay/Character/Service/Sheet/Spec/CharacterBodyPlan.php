@@ -17,13 +17,19 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Race\SpeciesSpec;
  */
 final class CharacterBodyPlan
 {
-    /** Базовый шаблон, если ни вид, ни раса его не задали. */
+    /**
+     * Базовый шаблон, если ни вид, ни раса его не задали.
+     */
     public const DEFAULT_PLAN = 'humanoid';
 
-    /** Префикс донора строк инвентаря, выданных шаблоном. */
+    /**
+     * Префикс донора строк инвентаря, выданных шаблоном.
+     */
     public const DONOR_PREFIX = 'body-plan:';
 
-    /** Доноры прежних авто-черт: строки принимаются шаблоном. */
+    /**
+     * Доноры прежних авто-черт: строки принимаются шаблоном.
+     */
     public const LEGACY_DONORS = ['natural-skin', 'humanoid-body'];
 
     /**

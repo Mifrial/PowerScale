@@ -76,7 +76,6 @@ final class GameCardAvailability
         if ($this->batch !== null && $this->batch->isActive()) {
             $cached = $this->batch->availability($cacheKey);
             if ($cached !== null) {
-
                 return $cached;
             }
         }

@@ -73,6 +73,7 @@ final class LocationDocumentStore implements ISceneDocumentStore
 
         return $sceneId;
     }
+
     // phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter
 
     /**

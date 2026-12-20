@@ -46,6 +46,7 @@ final class GameRunActionActionBody
         if (!is_bool($closeProcess)) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
         }
+
         if ($movement !== null && $turn !== null) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
         }
@@ -120,6 +121,7 @@ final class GameRunActionActionBody
         ) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
         }
+
         $path = $this->movementPath($value['path'] ?? null);
 
         return [
@@ -206,24 +208,29 @@ final class GameRunActionActionBody
             if (!is_array($step)) {
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
             }
+
             $code = $step['code'] ?? null;
             if (!is_string($code) || $code === '') {
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
             }
+
             $movement = $this->movement($step['movement'] ?? null, $index === 0);
             $turn = $this->turn($step['turn'] ?? null, $index === 0);
             if (($movement === null) === ($turn === null)) {
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
             }
+
             $processRule = $this->processCode($step['processRuleCode'] ?? null);
             $processStep = $this->processCode($step['processStepCode'] ?? null);
             if ($processRule === null && $processStep !== null) {
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
             }
+
             $repeatable = $step['processRepeatable'] ?? false;
             if (!is_bool($repeatable)) {
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
             }
+
             $steps[] = [
                 'code' => $code,
                 'processRuleCode' => $processRule,

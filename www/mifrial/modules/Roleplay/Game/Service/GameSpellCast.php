@@ -1082,6 +1082,7 @@ final class GameSpellCast
         if (($check['castOk'] ?? false) !== true || ($damage['milk'] ?? false) === true) {
             return null;
         }
+
         if (($pendingCast['touch'] ?? false) !== true) {
             return null;
         }

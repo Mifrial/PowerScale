@@ -52,9 +52,11 @@ final class CharacterLineageGrants
             if ($grant->getXAdd() !== null) {
                 $xAdd = ($xAdd ?? 0) + $grant->getXAdd();
             }
+
             if ($grant->getNFactor() !== null) {
                 $nFactor = ($nFactor ?? 1) * $grant->getNFactor();
             }
+
             $modifyCodes = $this->merge($modifyCodes, $grant->getCodes());
         }
 

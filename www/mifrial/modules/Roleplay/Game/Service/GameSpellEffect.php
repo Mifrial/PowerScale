@@ -184,6 +184,7 @@ final class GameSpellEffect
                 if ($target !== null) {
                     $row['targetItemCode'] = $target;
                 }
+
                 $rows[] = $row;
             }
         }

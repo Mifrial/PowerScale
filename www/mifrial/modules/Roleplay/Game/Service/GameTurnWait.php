@@ -80,6 +80,7 @@ final class GameTurnWait
         foreach ($amounts as $amount) {
             $available += is_int($amount) ? $amount : 0;
         }
+
         if ($available <= 0) {
             return [
                 'performed' => false,

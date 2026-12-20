@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
-use Mifrial\Roleplay\Scene\Service\SceneContour;
-use Mifrial\Roleplay\Scene\Service\SceneGeometry;
-
 use function abs;
 use function ceil;
 use function count;
@@ -15,12 +12,15 @@ use function hypot;
 use function is_array;
 use function is_numeric;
 use function max;
+
+use Mifrial\Roleplay\Scene\Service\SceneContour;
+use Mifrial\Roleplay\Scene\Service\SceneGeometry;
+
 use function min;
 use function round;
 use function sort;
 use function sqrt;
 use function str_repeat;
-use function strlen;
 
 /**
  * Стены, мебель и проёмы на пути луча тумана.

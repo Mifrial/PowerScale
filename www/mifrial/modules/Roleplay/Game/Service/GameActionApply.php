@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessStep;
+use Throwable;
 
 /**
  * Исполнение не-атакующего действия: долг, запись и итог.
@@ -163,7 +164,9 @@ final class GameActionApply
         bool $viewAll,
         array $input,
     ): array {
-        /** @var list<array<string, mixed>> $steps */
+        /**
+ * @var list<array<string, mixed>> $steps
+*/
         $steps = $input['movementBatch'];
         $total = count($steps);
         $closeProcess = ($input['closeProcess'] ?? false) === true;
@@ -192,6 +195,7 @@ final class GameActionApply
                     $expectedSheet = $closed['sheetVersion'];
                     $open = null;
                 }
+
                 $stepInput = $this->stepInput($input, $step, $expectedBattle, $expectedSheet, $last);
                 try {
                     $last = $this->applyParsed($game, $actorUserId, $editAll, $viewAll, $stepInput);
@@ -199,12 +203,15 @@ final class GameActionApply
                     if ($last === null) {
                         throw $exception;
                     }
+
                     $error = ['code' => 'GAME_INVALID', 'message' => $exception->getMessage()];
                     break;
                 }
+
                 if (($last['debt'] ?? false) === true) {
                     throw new GameInvalidException('Game movement cannot open debt');
                 }
+
                 $appliedCount += 1;
                 $expectedBattle = (int) $last['version'];
                 $expectedSheet = is_int($last['sheetVersion'] ?? null) ? $last['sheetVersion'] : $expectedSheet;
@@ -232,7 +239,7 @@ final class GameActionApply
                 $last['pendingActionEffects'] = $closed['pending'];
                 $open = null;
             }
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             $this->movement->cancelBatch();
             throw $exception;
         }
@@ -291,6 +298,7 @@ final class GameActionApply
             if (!is_array($stepInput[$key])) {
                 continue;
             }
+
             if (($stepInput[$key]['expectedPieceVersion'] ?? null) === null) {
                 $stepInput[$key]['expectedPieceVersion'] = $pieceVersion;
             }
@@ -361,6 +369,7 @@ final class GameActionApply
         if ($battle === null) {
             throw new GameInvalidException('Game movement batch battle was not found');
         }
+
         if ($this->ports->processRows->findOpenForActor($battleId, $actor['type'], $actor['id']) === null) {
             return [
                 'version' => $expectedBattle,

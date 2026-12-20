@@ -176,12 +176,15 @@ final class GameSpellMana
      */
     public function spendOperations(GameSpellCastPrepared $prepared): array
     {
-        /** @var array<string, int> $costs */
+        /**
+ * @var array<string, int> $costs
+*/
         $costs = [];
         if ($prepared->manaSpend !== null) {
             $costs[$prepared->manaSpend['sourceKey']] = ($costs[$prepared->manaSpend['sourceKey']] ?? 0)
                 + $prepared->manaSpend['cost'];
         }
+
         foreach ($prepared->borrowSpends as $plan) {
             $costs[$plan['sourceKey']] = ($costs[$plan['sourceKey']] ?? 0) + $plan['cost'];
         }

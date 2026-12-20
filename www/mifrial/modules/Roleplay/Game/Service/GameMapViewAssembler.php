@@ -38,6 +38,7 @@ final class GameMapViewAssembler
         foreach ($rows as $record) {
             $mapIds[] = $record->getMapId();
         }
+
         $summaries = $mapIds === [] ? [] : $this->mapViews->summaries($mapIds);
 
         $views = [];
@@ -47,6 +48,7 @@ final class GameMapViewAssembler
             if ($summary === null && !$canManage) {
                 continue;
             }
+
             $views[] = $this->assembleRow($record, $summary);
         }
 

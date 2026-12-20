@@ -158,9 +158,11 @@ final class GameSpellChainPending
         if ($casterKey === null) {
             $casterKey = (string) ($actor['type'] ?? 'character') . ':' . (int) ($actor['id'] ?? 0);
         }
+
         if (!is_string($casterKey) || preg_match('/^(character|npc):\d+$/', $casterKey) !== 1) {
             throw new GameInvalidException(self::INVALID);
         }
+
         if (array_key_exists('hops', $value) && !is_int($value['hops'])) {
             throw new GameInvalidException(self::INVALID);
         }
