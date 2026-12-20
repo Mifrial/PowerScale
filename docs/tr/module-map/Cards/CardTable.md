@@ -44,6 +44,7 @@
 - `Mifrial\Cards\CardTable\Interface\Service\ICardTableCounters`
 - `Mifrial\Cards\CardTable\Interface\Service\ICardTableOverrides`
 - `Mifrial\Cards\CardTable\Interface\Service\ICardTableLinks`
+- `Mifrial\Cards\CardTable\Interface\Service\ICardTableOffers`
 - `Mifrial\Cards\CardTable\Interface\Service\ICardTableTokens`
 - `Mifrial\Cards\CardTable\Interface\Service\ICardTableStack`
 - `Mifrial\Cards\CardTable\Interface\Service\ICardTableBulk`
@@ -58,6 +59,11 @@
 - `Mifrial\Cards\CardTable\Action\RemoveCardTableOverrideAction`
 - `Mifrial\Cards\CardTable\Action\LinkCardTableCardsAction`
 - `Mifrial\Cards\CardTable\Action\UnlinkCardTableCardsAction`
+- `Mifrial\Cards\CardTable\Action\ShowCardTableHandAction`
+- `Mifrial\Cards\CardTable\Action\ClaimCardTableOfferAction`
+- `Mifrial\Cards\CardTable\Action\ResolveCardTableOfferClaimAction`
+- `Mifrial\Cards\CardTable\Action\CancelCardTableOfferAction`
+- `Mifrial\Cards\CardTable\Action\CancelCardTableOffersAction`
 - `Mifrial\Cards\CardTable\Action\CreateCardTableTokenAction`
 - `Mifrial\Cards\CardTable\Action\DeleteCardTableTokenAction`
 - `Mifrial\Cards\CardTable\Action\ConvertCardTableTokenAction`
@@ -103,6 +109,11 @@
 | `cardTable.removeOverride` | `RemoveCardTableOverrideAction` | да |
 | `cardTable.linkCard` | `LinkCardTableCardsAction` | да |
 | `cardTable.unlinkCard` | `UnlinkCardTableCardsAction` | да |
+| `cardTable.showHand` | `ShowCardTableHandAction` | да |
+| `cardTable.claimOffer` | `ClaimCardTableOfferAction` | да |
+| `cardTable.resolveOfferClaim` | `ResolveCardTableOfferClaimAction` | да |
+| `cardTable.cancelOffer` | `CancelCardTableOfferAction` | да |
+| `cardTable.cancelOffers` | `CancelCardTableOffersAction` | да |
 | `cardTable.createToken` | `CreateCardTableTokenAction` | да |
 | `cardTable.deleteToken` | `DeleteCardTableTokenAction` | да |
 | `cardTable.convertToken` | `ConvertCardTableTokenAction` | да |
@@ -122,6 +133,7 @@
 - `Interface/Service/ICardTableCounters.php` — Порт счётчиков на карту, стул, зону или стол.
 - `Interface/Service/ICardTableDelivery.php` — Публичный контракт доставки изменений стола: вход, хвост и проверка доступа.
 - `Interface/Service/ICardTableLinks.php` — Порт связей карт attach/embed.
+- `Interface/Service/ICardTableOffers.php` — Публичный порт показа карт из руки и заявок на них.
 - `Interface/Service/ICardTableOverrides.php` — Порт оверрайдов полей экземпляра карты.
 - `Interface/Service/ICardTableProgress.php` — Порт раунда и подписи фазы стола.
 - `Interface/Service/ICardTableSeats.php` — Публичный порт стульев, резервов, дек и сетапа стола.

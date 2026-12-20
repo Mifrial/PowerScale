@@ -16,6 +16,7 @@
 
 - `Mifrial\Cards\CardDeck\Interface\Service\ICardDecks`
 - `Mifrial\Cards\CardDeck\Service\CardDeckHttpService`
+- `Mifrial\Cards\CardDeck\Action\FindCardDeckCandidatePageAction`
 - `Mifrial\Cards\CardDeck\Action\FindCardDeckPageAction`
 - `Mifrial\Cards\CardDeck\Action\GetCardDeckAction`
 - `Mifrial\Cards\CardDeck\Action\CreateCardDeckAction`
@@ -27,6 +28,7 @@
 
 | Action | Handler | CSRF |
 |---|---|---|
+| `cardDeck.findCandidates` | `FindCardDeckCandidatePageAction` | да |
 | `cardDeck.findPage` | `FindCardDeckPageAction` | да |
 | `cardDeck.get` | `GetCardDeckAction` | да |
 | `cardDeck.create` | `CreateCardDeckAction` | да |
