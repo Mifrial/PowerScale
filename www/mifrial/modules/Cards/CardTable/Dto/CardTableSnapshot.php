@@ -27,6 +27,7 @@ final class CardTableSnapshot
      * @param array<int, CardOverrideRecord> $overrideRecords Оверрайды.
      * @param array<int, CardLinkRecord> $linkRecords Связи.
      * @param int|null $activeSeatId Активный стул актора.
+     * @param array<int, CardTableOfferRecord> $offerRecords Показы карт.
      *
      * @return void
      */
@@ -42,6 +43,7 @@ final class CardTableSnapshot
         private readonly array $overrideRecords = [],
         private readonly array $linkRecords = [],
         private readonly ?int $activeSeatId = null,
+        private readonly array $offerRecords = [],
     ) {
     }
 
@@ -153,5 +155,15 @@ final class CardTableSnapshot
     public function getActiveSeatId(): ?int
     {
         return $this->activeSeatId;
+    }
+
+    /**
+     * Показы карт из руки.
+     *
+     * @return array<int, CardTableOfferRecord> Показы.
+     */
+    public function getOfferRecords(): array
+    {
+        return $this->offerRecords;
     }
 }

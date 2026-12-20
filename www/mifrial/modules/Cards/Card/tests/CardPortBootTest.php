@@ -24,6 +24,7 @@ use Mifrial\Cards\CardTable\Interface\Service\ICardTableBulk;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableCommands;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableCounters;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableLinks;
+use Mifrial\Cards\CardTable\Interface\Service\ICardTableOffers;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableOverrides;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableProgress;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTables;
@@ -76,6 +77,7 @@ final class CardPortBootTest extends TestCase
         self::assertInstanceOf(ICardTableCounters::class, $cardTableContainer->get(ICardTableCounters::class));
         self::assertInstanceOf(ICardTableOverrides::class, $cardTableContainer->get(ICardTableOverrides::class));
         self::assertInstanceOf(ICardTableLinks::class, $cardTableContainer->get(ICardTableLinks::class));
+        self::assertInstanceOf(ICardTableOffers::class, $cardTableContainer->get(ICardTableOffers::class));
         self::assertInstanceOf(ICardTableTokens::class, $cardTableContainer->get(ICardTableTokens::class));
         self::assertInstanceOf(ICardTableStack::class, $cardTableContainer->get(ICardTableStack::class));
         self::assertInstanceOf(ICardTableBulk::class, $cardTableContainer->get(ICardTableBulk::class));
@@ -125,6 +127,9 @@ final class CardPortBootTest extends TestCase
             'cardSet.update',
             'cardTable.addSeat',
             'cardTable.adjustCounter',
+            'cardTable.cancelOffer',
+            'cardTable.cancelOffers',
+            'cardTable.claimOffer',
             'cardTable.convertToken',
             'cardTable.create',
             'cardTable.createToken',
@@ -146,6 +151,7 @@ final class CardPortBootTest extends TestCase
             'cardTable.removeOverride',
             'cardTable.removeSeat',
             'cardTable.resetHand',
+            'cardTable.resolveOfferClaim',
             'cardTable.rotateCard',
             'cardTable.setCounter',
             'cardTable.setOverride',
@@ -156,6 +162,7 @@ final class CardPortBootTest extends TestCase
             'cardTable.setSeatSetup',
             'cardTable.setTableSetup',
             'cardTable.setTurn',
+            'cardTable.showHand',
             'cardTable.shuffleDeck',
             'cardTable.stackToGraveyard',
             'cardTable.start',

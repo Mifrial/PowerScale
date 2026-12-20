@@ -68,6 +68,7 @@ final class CardTableViewAssembler
         }
 
         $links = $preparing ? [] : $this->toolsProjection->visibleLinks($snapshot, $visibleCardIds);
+        $offers = $preparing ? [] : $this->assembleOffers($snapshot, $mode, $mySeatId, $counterGroups);
         $canSeeChat = in_array($snapshot->getAccess(), ['host', 'seat'], true);
 
         return [
@@ -81,6 +82,7 @@ final class CardTableViewAssembler
             'access' => $snapshot->getAccess(),
             'zones' => $zones,
             'links' => $links,
+            'offers' => $offers,
         ];
     }
 
@@ -552,6 +554,123 @@ final class CardTableViewAssembler
         }
 
         return $map;
+    }
+
+    /**
+     * JSON показанных карт и заявок под актора.
+     *
+     * @param CardTableSnapshot $snapshot Снимок.
+     * @param ManifestMode|null $mode Режим.
+     * @param int|null $mySeatId Стул актора.
+     * @param array<string, array<int, array{type: string, count: int}>> $counterGroups Счётчики.
+     *
+     * @return array<int, array<string, mixed>> Показы.
+     */
+    private function assembleOffers(
+        CardTableSnapshot $snapshot,
+        ?ManifestMode $mode,
+        ?int $mySeatId,
+        array $counterGroups,
+    ): array {
+        if ($mySeatId === null) {
+            return [];
+        }
+
+        $instances = [];
+        foreach ($snapshot->getInstances() as $instance) {
+            $instances[$instance->getId()] = $instance;
+        }
+
+        $zones = [];
+        foreach ($snapshot->getZones() as $zone) {
+            $zones[$zone->getId()] = $zone;
+        }
+
+        $rows = [];
+        $definitionIds = [];
+        $visibleIds = [];
+        foreach ($snapshot->getOfferRecords() as $offer) {
+            $instance = $instances[$offer->getInstanceId()] ?? null;
+            if (!$instance instanceof CardInstanceRecord) {
+                continue;
+            }
+
+            $zone = $zones[$instance->getZoneId()] ?? null;
+            if (!$zone instanceof CardZoneRecord || $zone->getSeatId() !== $offer->getFromSeatId()) {
+                continue;
+            }
+
+            $manifestZone = $mode === null ? null : $this->rules->findZone($mode, $zone->getCode());
+            if ($manifestZone?->getKind() !== ZoneKind::HAND) {
+                continue;
+            }
+
+            $isOwner = $offer->getFromSeatId() === $mySeatId;
+            $isTarget = $offer->getTargetSeatId() === null
+                ? !$isOwner
+                : $offer->getTargetSeatId() === $mySeatId;
+            if (!$isOwner && !$isTarget) {
+                continue;
+            }
+
+            $showFace = $isOwner || $offer->isFaceUp();
+            $row = [
+                'id' => $offer->getId(),
+                'fromSeatId' => $offer->getFromSeatId(),
+                'targetSeatId' => $offer->getTargetSeatId(),
+                'faceUp' => $offer->isFaceUp(),
+                'mine' => $isOwner,
+                'card' => null,
+                'claim' => null,
+                'claimPending' => false,
+            ];
+            if ($showFace) {
+                $definitionId = $instance->getDefinitionId();
+                if ($definitionId !== null) {
+                    $definitionIds[$definitionId] = $definitionId;
+                }
+
+                $visibleIds[$instance->getId()] = true;
+                $row['card'] = $this->maskCard($instance, $mySeatId, true);
+            }
+
+            if ($offer->hasClaim()) {
+                $row['claimPending'] = true;
+                if ($isOwner || $offer->getClaimSeatId() === $mySeatId) {
+                    $row['claim'] = [
+                        'seatId' => $offer->getClaimSeatId(),
+                        'kind' => $offer->getClaimKind(),
+                    ];
+                }
+            }
+
+            $rows[] = $row;
+        }
+
+        $definitions = $definitionIds === []
+            ? []
+            : $this->definitionViews->findViews(array_values($definitionIds), true);
+        $overrides = $this->toolsProjection->groupOverrides($snapshot->getOverrideRecords(), $visibleIds);
+        foreach ($rows as &$row) {
+            $card = $row['card'];
+            if (!is_array($card)) {
+                continue;
+            }
+
+            $definitionId = $card['definitionId'];
+            $card['definition'] = is_int($definitionId) ? ($definitions[$definitionId] ?? null) : null;
+            $card['counters'] = $this->toolsProjection->countersFor(
+                $counterGroups,
+                CounterTargetType::CARD,
+                $card['id'],
+            );
+            $card['overrides'] = $overrides[$card['id']] ?? [];
+            $row['card'] = $card;
+        }
+
+        unset($row);
+
+        return $rows;
     }
 
     /**

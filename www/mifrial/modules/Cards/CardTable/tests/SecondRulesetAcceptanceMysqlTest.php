@@ -97,14 +97,14 @@ final class SecondRulesetAcceptanceMysqlTest extends CardTableHttpTestCase
         $this->bob = $this->addUser('bob');
         $this->carol = $this->addUser('carol');
         $schemaBefore = $this->schemaSignature();
-        self::assertCount(15, CardsMysqlTables::getTableClasses());
+        self::assertCount(16, CardsMysqlTables::getTableClasses());
         self::assertSame([
             count(CardSchema::getTableClasses()),
             count(CardSetSchema::getTableClasses()),
             count(CardDeckSchema::getTableClasses()),
             count(CardTableSchema::getTableClasses()),
             count(CardRulesSchema::getTableClasses()),
-        ], [1, 2, 2, 9, 1]);
+        ], [1, 2, 2, 10, 1]);
 
         $this->createCampaignContent();
         $this->createCampaignTableAndStart();
@@ -663,7 +663,7 @@ final class SecondRulesetAcceptanceMysqlTest extends CardTableHttpTestCase
             'seats' => [new JsonObject([]), ['reservedUserId' => $this->bob], new JsonObject([])],
         ]);
         self::assertSame(
-            ['table', 'manifest', 'seats', 'setup', 'mySeatId', 'access', 'zones', 'links'],
+            ['table', 'manifest', 'seats', 'setup', 'mySeatId', 'access', 'zones', 'links', 'offers'],
             array_keys($created),
         );
         $this->tableId = $created['table']['id'];
@@ -1071,9 +1071,11 @@ final class SecondRulesetAcceptanceMysqlTest extends CardTableHttpTestCase
         self::assertSame([], $aliceZones[$seatB . '|deck']['cards']);
         self::assertSame(4, $aliceZones[$seatB . '|deck']['count']);
         $aliceCard = $this->cardById($aliceView, $topCardId);
-        self::assertTrue($aliceCard['hidden']);
-        self::assertNull($aliceCard['definitionId']);
-        self::assertNull($aliceCard['definition']);
+        // Изгнание раскрывает карты всем по kind, даже лежащие лицом вниз.
+        self::assertFalse($aliceCard['faceUp']);
+        self::assertFalse($aliceCard['hidden']);
+        self::assertNotNull($aliceCard['definitionId']);
+        self::assertNotNull($aliceCard['definition']);
         self::assertSame([], $aliceCard['counters']);
         self::assertSame([], $aliceCard['overrides']);
 
@@ -2154,11 +2156,10 @@ final class SecondRulesetAcceptanceMysqlTest extends CardTableHttpTestCase
         foreach ($aliceDiscard['cards'] as $card) {
             self::assertContains($card['id'], $movedHandIds);
             self::assertFalse($card['faceUp']);
-            self::assertTrue($card['hidden']);
-            self::assertNull($card['definitionId']);
-            self::assertNull($card['definition']);
-            self::assertSame([], $card['counters']);
-            self::assertSame([], $card['overrides']);
+            // Сброс раскрывает карты всем по kind.
+            self::assertFalse($card['hidden']);
+            self::assertNotNull($card['definitionId']);
+            self::assertNotNull($card['definition']);
         }
         $this->asBob();
         $bobDiscardView = $this->zonesByKey($this->getCurrentDetail())[$seatB . '|discard'];

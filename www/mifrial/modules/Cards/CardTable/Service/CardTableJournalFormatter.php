@@ -82,6 +82,8 @@ final class CardTableJournalFormatter
             'cardTable.pushToStack', 'cardTable.popFromStack', 'cardTable.stackToGraveyard' => $this->stackText($meta),
             'cardTable.untapMine', 'cardTable.resetHand', 'cardTable.setRound',
             'cardTable.setPhase' => $this->progressText($meta),
+            'cardTable.showHand', 'cardTable.claimOffer', 'cardTable.resolveOfferClaim',
+            'cardTable.cancelOffer', 'cardTable.cancelOffers' => $this->offerText($meta),
             default => throw new CardInvalidException('Card table log action is unknown'),
         };
     }
@@ -536,6 +538,28 @@ final class CardTableJournalFormatter
         $phase = $this->detailString($meta, 'phase');
 
         return $phase === '' ? 'Очищает фазу' : sprintf('Устанавливает фазу «%s»', $phase);
+    }
+
+    /**
+     * Тексты показа карт и заявок.
+     *
+     * @param CardTableCommandMeta $meta Метаданные.
+     *
+     * @return string Текст.
+     */
+    private function offerText(CardTableCommandMeta $meta): string
+    {
+        return match ($meta->getAction()) {
+            'cardTable.showHand' => $this->detailBool($meta, 'faceUp')
+                ? 'Показывает карты из руки в открытую'
+                : 'Показывает карты из руки рубашкой вниз',
+            'cardTable.claimOffer' => 'Оставляет заявку на показанную карту',
+            'cardTable.resolveOfferClaim' => $this->detailBool($meta, 'accepted')
+                ? 'Подтверждает заявку на показанную карту'
+                : 'Отклоняет заявку на показанную карту',
+            'cardTable.cancelOffers' => 'Завершает все показы',
+            default => 'Убирает показ карты',
+        };
     }
 
     /**

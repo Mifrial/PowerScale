@@ -101,7 +101,7 @@ final class CardTableHttpMysqlTest extends CardTableHttpTestCase
         self::assertTrue($created['success'], json_encode($created, JSON_UNESCAPED_UNICODE) ?: '');
         $detail = $created['data'];
         self::assertSame(
-            ['table', 'manifest', 'seats', 'setup', 'mySeatId', 'access', 'zones', 'links'],
+            ['table', 'manifest', 'seats', 'setup', 'mySeatId', 'access', 'zones', 'links', 'offers'],
             array_keys($detail),
         );
         self::assertSame(

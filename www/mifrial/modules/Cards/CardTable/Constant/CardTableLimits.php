@@ -51,6 +51,8 @@ final class CardTableLimits
 
     public const LINK_KIND_MAX = 32;
 
+    public const SHOW_HAND_MAX = 50;
+
     /**
      * Запрещает экземпляр.
      *

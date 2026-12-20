@@ -7,14 +7,20 @@ declare(strict_types=1);
 namespace Mifrial\Cards\CardTable\Service;
 
 use Mifrial\Cards\CardTable\Dto\Action\AdjustCardTableCounterInput;
+use Mifrial\Cards\CardTable\Dto\Action\CancelCardTableOfferInput;
+use Mifrial\Cards\CardTable\Dto\Action\CancelCardTableOffersInput;
+use Mifrial\Cards\CardTable\Dto\Action\ClaimCardTableOfferInput;
 use Mifrial\Cards\CardTable\Dto\Action\LinkCardTableCardsInput;
 use Mifrial\Cards\CardTable\Dto\Action\RemoveCardTableCounterInput;
 use Mifrial\Cards\CardTable\Dto\Action\RemoveCardTableOverrideInput;
+use Mifrial\Cards\CardTable\Dto\Action\ResolveCardTableOfferClaimInput;
 use Mifrial\Cards\CardTable\Dto\Action\SetCardTableCounterInput;
 use Mifrial\Cards\CardTable\Dto\Action\SetCardTableOverrideInput;
+use Mifrial\Cards\CardTable\Dto\Action\ShowCardTableHandInput;
 use Mifrial\Cards\CardTable\Dto\Action\UnlinkCardTableCardsInput;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableCounters;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableLinks;
+use Mifrial\Cards\CardTable\Interface\Service\ICardTableOffers;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableOverrides;
 use Mifrial\Core\Kernel\Value\Optional\OptionalInt;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
@@ -31,6 +37,7 @@ final class CardTableToolsHttpService
      * @param ICardTableCounters $counters Счётчики.
      * @param ICardTableOverrides $overrides Оверрайды.
      * @param ICardTableLinks $links Связи.
+     * @param ICardTableOffers $offers Показ карт и заявки.
      * @param CardTableHttpResponder $responder Пост-обработка HTTP.
      *
      * @return void
@@ -40,6 +47,7 @@ final class CardTableToolsHttpService
         private readonly ICardTableCounters $counters,
         private readonly ICardTableOverrides $overrides,
         private readonly ICardTableLinks $links,
+        private readonly ICardTableOffers $offers,
         private readonly CardTableHttpResponder $responder,
     ) {
     }
@@ -202,6 +210,109 @@ final class CardTableToolsHttpService
             $input->expectedVersion,
             $input->seatId,
         );
+
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
+    }
+
+    /**
+     * Показывает карты руки.
+     *
+     * @param ShowCardTableHandInput $input Вход.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function showHand(ShowCardTableHandInput $input): array
+    {
+        $actor = $this->userAccess->requireActor();
+        $meta = $this->offers->showHand(
+            $actor,
+            $input->id,
+            $input->cardIds,
+            $input->targetSeatId,
+            $input->faceUp,
+            $input->expectedVersion,
+            $input->seatId,
+        );
+
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
+    }
+
+    /**
+     * Оставляет заявку на показанную карту.
+     *
+     * @param ClaimCardTableOfferInput $input Вход.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function claimOffer(ClaimCardTableOfferInput $input): array
+    {
+        $actor = $this->userAccess->requireActor();
+        $meta = $this->offers->claimOffer(
+            $actor,
+            $input->id,
+            $input->offerId,
+            $input->kind,
+            $input->expectedVersion,
+            $input->seatId,
+        );
+
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
+    }
+
+    /**
+     * Подтверждает или отклоняет заявку.
+     *
+     * @param ResolveCardTableOfferClaimInput $input Вход.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function resolveOfferClaim(ResolveCardTableOfferClaimInput $input): array
+    {
+        $actor = $this->userAccess->requireActor();
+        $meta = $this->offers->resolveOfferClaim(
+            $actor,
+            $input->id,
+            $input->offerId,
+            $input->accept,
+            $input->expectedVersion,
+            $input->seatId,
+        );
+
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
+    }
+
+    /**
+     * Убирает показ карты.
+     *
+     * @param CancelCardTableOfferInput $input Вход.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function cancelOffer(CancelCardTableOfferInput $input): array
+    {
+        $actor = $this->userAccess->requireActor();
+        $meta = $this->offers->cancelOffer(
+            $actor,
+            $input->id,
+            $input->offerId,
+            $input->expectedVersion,
+            $input->seatId,
+        );
+
+        return $this->responder->afterCommand($actor, $meta, $input->seatId);
+    }
+
+    /**
+     * Убирает все показы активного стула.
+     *
+     * @param CancelCardTableOffersInput $input Вход.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function cancelOffers(CancelCardTableOffersInput $input): array
+    {
+        $actor = $this->userAccess->requireActor();
+        $meta = $this->offers->cancelOffers($actor, $input->id, $input->expectedVersion, $input->seatId);
 
         return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }

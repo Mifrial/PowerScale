@@ -56,7 +56,7 @@ final class CardTableViewAssemblerTest extends TestCase
 
         $viewOne = $assembler->assemble($snapshot, new RequestActor(1, [], false));
         self::assertSame(
-            ['table', 'manifest', 'seats', 'setup', 'mySeatId', 'access', 'zones', 'links'],
+            ['table', 'manifest', 'seats', 'setup', 'mySeatId', 'access', 'zones', 'links', 'offers'],
             array_keys($viewOne),
         );
         self::assertSame(

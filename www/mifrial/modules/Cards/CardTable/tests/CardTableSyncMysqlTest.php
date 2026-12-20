@@ -266,7 +266,8 @@ final class CardTableSyncMysqlTest extends CardTableHttpTestCase
             ['card:' . $hiddenCardId],
         );
         $bobRaw = json_encode($this->getAs($bob, $tableId), JSON_UNESCAPED_UNICODE) ?: '';
-        self::assertStringNotContainsString('777', $bobRaw);
+        // Только значение счётчика: одиночные цифры могут случайно встретиться в id или timestamp.
+        self::assertStringNotContainsString('"count":777', $bobRaw);
         self::assertSame([], $this->zoneByKey($this->getAs($bob, $tableId), $seat1 . '|hand')['cards']);
 
         // (c) Счётчик скрытой чужой зоны: только zone-ключ, counters пусты.
@@ -288,7 +289,7 @@ final class CardTableSyncMysqlTest extends CardTableHttpTestCase
         $this->setCardsActor($alice);
         $moved = $this->dispatch('cardTable.moveCard', [
             'id' => $tableId, 'cardId' => $cards[1], 'targetZoneId' => $battlefield['id'],
-            'targetPosition' => 0, 'expectedVersion' => $version,
+            'targetPosition' => 0, 'expectedVersion' => $version, 'faceUp' => false,
         ]);
         self::assertTrue($moved['success']);
         $version = $moved['data']['table']['version'];
@@ -301,7 +302,7 @@ final class CardTableSyncMysqlTest extends CardTableHttpTestCase
         $publicCursor = $cursor;
         $bobFrame = $this->requireTail($delivery, $actorBob, $tableId, $cursor);
         $this->assertFrameKeys($bobFrame, ['card:' . $cards[1]], []);
-        self::assertStringNotContainsString('999', json_encode($bobFrame, JSON_UNESCAPED_UNICODE) ?: '');
+        self::assertStringNotContainsString('"count":999', json_encode($bobFrame, JSON_UNESCAPED_UNICODE) ?: '');
         $bobView = $this->getAs($bob, $tableId);
         $bobBattlefield = $this->zoneByKey($bobView, $seat1 . '|battlefield');
         $bobPublicCard = $this->findCard($bobBattlefield, $cards[1]);

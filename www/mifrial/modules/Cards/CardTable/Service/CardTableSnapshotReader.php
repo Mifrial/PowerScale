@@ -13,6 +13,7 @@ use Mifrial\Cards\CardTable\Repository\CardCounterRepository;
 use Mifrial\Cards\CardTable\Repository\CardInstanceRepository;
 use Mifrial\Cards\CardTable\Repository\CardLinkRepository;
 use Mifrial\Cards\CardTable\Repository\CardOverrideRepository;
+use Mifrial\Cards\CardTable\Repository\CardTableOfferRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableSeatRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableSetupRepository;
@@ -35,6 +36,7 @@ final class CardTableSnapshotReader
      * @param CardCounterRepository $counters Счётчики.
      * @param CardOverrideRepository $overrides Оверрайды.
      * @param CardLinkRepository $links Связи.
+     * @param CardTableOfferRepository $offers Показы карт.
      * @param CardTableRules $rules Правила.
      * @param IRuleSetManifests $manifests Манифесты.
      *
@@ -49,6 +51,7 @@ final class CardTableSnapshotReader
         private readonly CardCounterRepository $counters,
         private readonly CardOverrideRepository $overrides,
         private readonly CardLinkRepository $links,
+        private readonly CardTableOfferRepository $offers,
         private readonly CardTableRules $rules,
         private readonly IRuleSetManifests $manifests,
     ) {
@@ -132,6 +135,7 @@ final class CardTableSnapshotReader
             $overrides,
             $this->links->findByTableId($table->getId()),
             $activeSeatId,
+            $this->offers->findByTableId($table->getId()),
         );
     }
 }

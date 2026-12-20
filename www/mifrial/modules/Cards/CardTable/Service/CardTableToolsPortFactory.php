@@ -11,6 +11,7 @@ use Mifrial\Cards\CardTable\Interface\Container\ICardTableContainer;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableBulk;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableCounters;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableLinks;
+use Mifrial\Cards\CardTable\Interface\Service\ICardTableOffers;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableOverrides;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableProgress;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableStack;
@@ -177,6 +178,28 @@ final class CardTableToolsPortFactory
     }
 
     /**
+     * Создаёт порт показа карт и заявок.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ICardTableOffers Порт.
+     */
+    public function createOffers(IServiceLocator $serviceLocator): ICardTableOffers
+    {
+        $deps = new CardTableDependencyFactory();
+
+        return new CardTableOffers(
+            $deps->mutationRunner($serviceLocator),
+            $deps->rules($serviceLocator),
+            $deps->zoneResolver($serviceLocator),
+            new CardTableZoneOrder(),
+            $deps->zoneRepository($serviceLocator),
+            $deps->instanceRepository($serviceLocator),
+            $deps->offerRepository($serviceLocator),
+        );
+    }
+
+    /**
      * Создаёт HTTP-сценарий инструментов.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -192,6 +215,7 @@ final class CardTableToolsPortFactory
             $deps->countersPort($serviceLocator),
             $deps->overridesPort($serviceLocator),
             $deps->linksPort($serviceLocator),
+            $deps->offersPort($serviceLocator),
             $this->responder($serviceLocator),
         );
     }

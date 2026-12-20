@@ -19,6 +19,7 @@ use Mifrial\Cards\CardTable\Interface\Service\ICardTableBulk;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableCommands;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableCounters;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableLinks;
+use Mifrial\Cards\CardTable\Interface\Service\ICardTableOffers;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableOverrides;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableProgress;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTables;
@@ -30,6 +31,7 @@ use Mifrial\Cards\CardTable\Repository\CardInstanceRepository;
 use Mifrial\Cards\CardTable\Repository\CardLinkRepository;
 use Mifrial\Cards\CardTable\Repository\CardOverrideRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableDeliveryRepository;
+use Mifrial\Cards\CardTable\Repository\CardTableOfferRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableSeatRepository;
 use Mifrial\Cards\CardTable\Repository\CardTableSetupRepository;
@@ -39,6 +41,7 @@ use Mifrial\Cards\CardTable\Table\CardInstanceTable;
 use Mifrial\Cards\CardTable\Table\CardLinkTable;
 use Mifrial\Cards\CardTable\Table\CardOverrideTable;
 use Mifrial\Cards\CardTable\Table\CardTableDeliveryTable;
+use Mifrial\Cards\CardTable\Table\CardTableOfferTable;
 use Mifrial\Cards\CardTable\Table\CardTableSeatTable;
 use Mifrial\Cards\CardTable\Table\CardTableSetupTable;
 use Mifrial\Cards\CardTable\Table\CardTableTable;
@@ -187,6 +190,18 @@ final class CardTableDependencyFactory
     public function deliveryRepository(IServiceLocator $serviceLocator): CardTableDeliveryRepository
     {
         return new CardTableDeliveryRepository($this->records($serviceLocator, CardTableDeliveryTable::class));
+    }
+
+    /**
+     * Репозиторий показанных карт.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return CardTableOfferRepository Репозиторий.
+     */
+    public function offerRepository(IServiceLocator $serviceLocator): CardTableOfferRepository
+    {
+        return new CardTableOfferRepository($this->records($serviceLocator, CardTableOfferTable::class));
     }
 
     /**
@@ -344,6 +359,7 @@ final class CardTableDependencyFactory
             $this->counterRepository($serviceLocator),
             $this->overrideRepository($serviceLocator),
             $this->linkRepository($serviceLocator),
+            $this->offerRepository($serviceLocator),
             $this->rules($serviceLocator),
             $this->manifests($serviceLocator),
         );
@@ -594,6 +610,23 @@ final class CardTableDependencyFactory
         $port = $serviceLocator->get(ICardTableContainer::class)->get(ICardTableLinks::class);
         if (!$port instanceof ICardTableLinks) {
             throw new KernelException('PORT_TYPE', 'CardTable requires ICardTableLinks');
+        }
+
+        return $port;
+    }
+
+    /**
+     * Порт показа карт из контейнера.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ICardTableOffers Порт.
+     */
+    public function offersPort(IServiceLocator $serviceLocator): ICardTableOffers
+    {
+        $port = $serviceLocator->get(ICardTableContainer::class)->get(ICardTableOffers::class);
+        if (!$port instanceof ICardTableOffers) {
+            throw new KernelException('PORT_TYPE', 'CardTable requires ICardTableOffers');
         }
 
         return $port;

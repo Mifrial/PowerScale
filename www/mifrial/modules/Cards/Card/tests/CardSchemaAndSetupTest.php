@@ -29,6 +29,7 @@ use Mifrial\Cards\CardTable\Table\CardInstanceTable;
 use Mifrial\Cards\CardTable\Table\CardLinkTable;
 use Mifrial\Cards\CardTable\Table\CardOverrideTable;
 use Mifrial\Cards\CardTable\Table\CardTableDeliveryTable;
+use Mifrial\Cards\CardTable\Table\CardTableOfferTable;
 use Mifrial\Cards\CardTable\Table\CardTableSeatTable;
 use Mifrial\Cards\CardTable\Table\CardTableSetupTable;
 use Mifrial\Cards\CardTable\Table\CardTableTable;
@@ -56,6 +57,7 @@ final class CardSchemaAndSetupTest extends TestCase
             CardCounterTable::class,
             CardOverrideTable::class,
             CardLinkTable::class,
+            CardTableOfferTable::class,
             CardTableDeliveryTable::class,
         ], CardTableSchema::getTableClasses());
         self::assertSame([CardGuideSectionTable::class], CardRulesSchema::getTableClasses());

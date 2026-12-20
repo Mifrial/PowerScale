@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use Mifrial\Cards\CardTable\Action\AddCardTableSeatAction;
 use Mifrial\Cards\CardTable\Action\AdjustCardTableCounterAction;
+use Mifrial\Cards\CardTable\Action\CancelCardTableOfferAction;
+use Mifrial\Cards\CardTable\Action\CancelCardTableOffersAction;
+use Mifrial\Cards\CardTable\Action\ClaimCardTableOfferAction;
 use Mifrial\Cards\CardTable\Action\ConvertCardTableTokenAction;
 use Mifrial\Cards\CardTable\Action\CreateCardTableAction;
 use Mifrial\Cards\CardTable\Action\CreateCardTableTokenAction;
@@ -25,6 +28,7 @@ use Mifrial\Cards\CardTable\Action\RemoveCardTableCounterAction;
 use Mifrial\Cards\CardTable\Action\RemoveCardTableOverrideAction;
 use Mifrial\Cards\CardTable\Action\RemoveCardTableSeatAction;
 use Mifrial\Cards\CardTable\Action\ResetCardTableHandAction;
+use Mifrial\Cards\CardTable\Action\ResolveCardTableOfferClaimAction;
 use Mifrial\Cards\CardTable\Action\RotateCardTableCardAction;
 use Mifrial\Cards\CardTable\Action\SetCardTableCounterAction;
 use Mifrial\Cards\CardTable\Action\SetCardTableOverrideAction;
@@ -35,6 +39,7 @@ use Mifrial\Cards\CardTable\Action\SetCardTableSeatDeckAction;
 use Mifrial\Cards\CardTable\Action\SetCardTableSeatSetupAction;
 use Mifrial\Cards\CardTable\Action\SetCardTableTableSetupAction;
 use Mifrial\Cards\CardTable\Action\SetCardTableTurnAction;
+use Mifrial\Cards\CardTable\Action\ShowCardTableHandAction;
 use Mifrial\Cards\CardTable\Action\ShuffleCardTableDeckAction;
 use Mifrial\Cards\CardTable\Action\StackToGraveyardAction;
 use Mifrial\Cards\CardTable\Action\StartCardTableAction;
@@ -48,6 +53,7 @@ use Mifrial\Cards\CardTable\Interface\Service\ICardTableBulk;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableCommands;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableCounters;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableLinks;
+use Mifrial\Cards\CardTable\Interface\Service\ICardTableOffers;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableOverrides;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTableProgress;
 use Mifrial\Cards\CardTable\Interface\Service\ICardTables;
@@ -264,6 +270,11 @@ return [
         ): ICardTableLinks {
             return (new CardTableToolsPortFactory())->createLinks($serviceLocator);
         },
+        ICardTableOffers::class => static function (
+            IServiceLocator $serviceLocator,
+        ): ICardTableOffers {
+            return (new CardTableToolsPortFactory())->createOffers($serviceLocator);
+        },
         ICardTableTokens::class => static function (
             IServiceLocator $serviceLocator,
         ): ICardTableTokens {
@@ -345,6 +356,41 @@ return [
             IServiceLocator $serviceLocator,
         ): UnlinkCardTableCardsAction {
             return new UnlinkCardTableCardsAction(
+                (new CardTableToolsPortFactory())->fromToolsContainer($serviceLocator),
+            );
+        },
+        ShowCardTableHandAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): ShowCardTableHandAction {
+            return new ShowCardTableHandAction(
+                (new CardTableToolsPortFactory())->fromToolsContainer($serviceLocator),
+            );
+        },
+        ClaimCardTableOfferAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): ClaimCardTableOfferAction {
+            return new ClaimCardTableOfferAction(
+                (new CardTableToolsPortFactory())->fromToolsContainer($serviceLocator),
+            );
+        },
+        ResolveCardTableOfferClaimAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): ResolveCardTableOfferClaimAction {
+            return new ResolveCardTableOfferClaimAction(
+                (new CardTableToolsPortFactory())->fromToolsContainer($serviceLocator),
+            );
+        },
+        CancelCardTableOfferAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): CancelCardTableOfferAction {
+            return new CancelCardTableOfferAction(
+                (new CardTableToolsPortFactory())->fromToolsContainer($serviceLocator),
+            );
+        },
+        CancelCardTableOffersAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): CancelCardTableOffersAction {
+            return new CancelCardTableOffersAction(
                 (new CardTableToolsPortFactory())->fromToolsContainer($serviceLocator),
             );
         },
@@ -538,6 +584,26 @@ return [
         ],
         'cardTable.unlinkCard' => [
             'handler' => UnlinkCardTableCardsAction::class,
+            'csrf' => true,
+        ],
+        'cardTable.showHand' => [
+            'handler' => ShowCardTableHandAction::class,
+            'csrf' => true,
+        ],
+        'cardTable.claimOffer' => [
+            'handler' => ClaimCardTableOfferAction::class,
+            'csrf' => true,
+        ],
+        'cardTable.resolveOfferClaim' => [
+            'handler' => ResolveCardTableOfferClaimAction::class,
+            'csrf' => true,
+        ],
+        'cardTable.cancelOffer' => [
+            'handler' => CancelCardTableOfferAction::class,
+            'csrf' => true,
+        ],
+        'cardTable.cancelOffers' => [
+            'handler' => CancelCardTableOffersAction::class,
             'csrf' => true,
         ],
         'cardTable.createToken' => [
