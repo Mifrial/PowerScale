@@ -11,10 +11,10 @@
 | Группа | Модуль | Локатор | Портов | Маршрутов | Зависит от | Документов |
 |---|---|---|---|---|---|---|
 | Cards | [Card](Cards/Card.md) | `ICardContainer` | 12 | 7 | Core/Kernel, Core/SmartTable, Core/User | 0 |
-| Cards | [CardDeck](Cards/CardDeck.md) | `ICardDeckContainer` | 8 | 6 | Cards/Card, Cards/CardSet, Core/Kernel, Core/SmartTable, Core/User | 0 |
+| Cards | [CardDeck](Cards/CardDeck.md) | `ICardDeckContainer` | 9 | 7 | Cards/Card, Cards/CardSet, Core/Kernel, Core/SmartTable, Core/User | 0 |
 | Cards | [CardRules](Cards/CardRules.md) | `ICardRulesContainer` | 11 | 7 | Cards/Card, Core/Kernel, Core/SmartTable, Core/User | 0 |
 | Cards | [CardSet](Cards/CardSet.md) | `ICardSetContainer` | 16 | 10 | Cards/Card, Core/File, Core/Image, Core/Kernel, Core/SmartTable, Core/User | 0 |
-| Cards | [CardTable](Cards/CardTable.md) | `ICardTableContainer` | 54 | 40 | Cards/Card, Cards/CardDeck, Cards/CardSet, Core/File, Core/Kernel, Core/SmartTable, Core/User, Messages/Chat | 0 |
+| Cards | [CardTable](Cards/CardTable.md) | `ICardTableContainer` | 60 | 45 | Cards/Card, Cards/CardDeck, Cards/CardSet, Core/File, Core/Kernel, Core/SmartTable, Core/User, Messages/Chat | 0 |
 | Core | [Agent](Core/Agent.md) | `IAgentContainer` | 1 | 0 | Core/Kernel, Core/SmartTable | 1 |
 | Core | [Auth](Core/Auth.md) | `IAuthContainer` | 15 | 10 | Core/Kernel, Core/Mail, Core/SmartTable, Core/User | 5 |
 | Core | [Cache](Core/Cache.md) | `ICacheContainer` | 1 | 0 | Core/Kernel | 0 |
@@ -31,7 +31,7 @@
 | Messages | [Notes](Messages/Notes.md) | `INotesContainer` | 10 | 8 | Core/Kernel, Core/SmartTable, Core/User | 6 |
 | Roleplay | [Bestiary](Roleplay/Bestiary.md) | `IBestiaryContainer` | 28 | 19 | Core/Kernel, Core/SmartTable, Core/User, Roleplay/Character, Roleplay/Game, Roleplay/RuleSpace | 0 |
 | Roleplay | [Character](Roleplay/Character.md) | `ICharacterContainer` | 16 | 8 | Core/Cache, Core/Kernel, Core/SmartTable, Core/User, Roleplay/Keyword, Roleplay/Mechanic, Roleplay/Rule, Roleplay/RuleSpace | 19 |
-| Roleplay | [Game](Roleplay/Game.md) | `IGameContainer` | 126 | 111 | Core/Event, Core/File, Core/Kernel, Core/SmartTable, Core/User, Messages/Chat, Roleplay/Bestiary, Roleplay/Character, Roleplay/Map, Roleplay/Mechanic, Roleplay/Rule, Roleplay/RuleSpace, Roleplay/Scene | 69 |
+| Roleplay | [Game](Roleplay/Game.md) | `IGameContainer` | 129 | 114 | Core/Event, Core/File, Core/Kernel, Core/SmartTable, Core/User, Messages/Chat, Roleplay/Bestiary, Roleplay/Character, Roleplay/Map, Roleplay/Mechanic, Roleplay/Rule, Roleplay/RuleSpace, Roleplay/Scene | 70 |
 | Roleplay | [Keyword](Roleplay/Keyword.md) | `IKeywordContainer` | 7 | 5 | Core/Kernel, Core/SmartTable, Core/User | 3 |
 | Roleplay | [Lore](Roleplay/Lore.md) | `ILoreContainer` | 15 | 12 | Core/Kernel, Core/SmartTable, Core/User, Roleplay/Keyword | 0 |
 | Roleplay | [Map](Roleplay/Map.md) | `IMapContainer` | 15 | 10 | Core/File, Core/Kernel, Core/SmartTable, Core/User, Library/Asset | 6 |

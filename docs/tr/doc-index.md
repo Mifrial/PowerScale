@@ -13,7 +13,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 `doc-index.json` — машинный источник для `show.php`; целиком его не читать.
 Карточки `module-map/` — факты из кода; здесь — заявленные статусы документов.
-Документов: 467, планов: 332.
+Документов: 472, планов: 337.
 
 ## Схема статусов
 
@@ -41,7 +41,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
 | `rule` | 10 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 8 |
 | `specs` | 22 | 3 | 0 | 0 | 0 | 3 | 0 | 5 | 11 |
-| `tr` | 367 | 25 | 28 | 46 | 223 | 4 | 1 | 13 | 27 |
+| `tr` | 372 | 27 | 19 | 44 | 238 | 3 | 1 | 13 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Модуль × состояние × слой
@@ -61,15 +61,15 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Messages/Chat](module-map/Messages/Chat.md) | 9 | 0 | 0 | 0 | 8 | 1 | 8 | 4 | 1 |
 | [Messages/Notes](module-map/Messages/Notes.md) | 6 | 0 | 0 | 1 | 5 | 0 | 4 | 5 | 2 |
 | [Roleplay/Character](module-map/Roleplay/Character.md) | 20 | 2 | 1 | 3 | 11 | 2 | 16 | 4 | 1 |
-| [Roleplay/Game](module-map/Roleplay/Game.md) | 72 | 1 | 7 | 3 | 55 | 1 | 62 | 31 | 15 |
+| [Roleplay/Game](module-map/Roleplay/Game.md) | 73 | 1 | 3 | 3 | 60 | 1 | 63 | 32 | 15 |
 | [Roleplay/Keyword](module-map/Roleplay/Keyword.md) | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 2 | 0 |
-| [Roleplay/Map](module-map/Roleplay/Map.md) | 6 | 0 | 4 | 0 | 2 | 0 | 6 | 6 | 6 |
+| [Roleplay/Map](module-map/Roleplay/Map.md) | 6 | 0 | 1 | 0 | 5 | 0 | 6 | 6 | 6 |
 | [Roleplay/Mechanic](module-map/Roleplay/Mechanic.md) | 9 | 0 | 0 | 2 | 6 | 0 | 6 | 4 | 0 |
-| [Roleplay/Rule](module-map/Roleplay/Rule.md) | 70 | 6 | 5 | 15 | 37 | 3 | 34 | 35 | 5 |
+| [Roleplay/Rule](module-map/Roleplay/Rule.md) | 70 | 6 | 4 | 16 | 38 | 3 | 34 | 35 | 5 |
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 13 | 0 | 3 | 0 | 10 | 0 | 10 | 12 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 197 | 19 | 9 | 10 | 44 | 49 | 59 | 66 | 48 |
+| — | 201 | 21 | 8 | 7 | 50 | 49 | 63 | 70 | 52 |
 
 ## Реализация: где есть PHP и где только мок
 
@@ -79,7 +79,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 ## Отложено до следующих релизов
 
-`~ОТЛОЖЕН~` — известно, осознанно отложено, не потеряно: [battlegroundIdeaContext.md](../specs/battlegroundIdeaContext.md), [battlegroundImplementationPlan.md](../specs/battlegroundImplementationPlan.md), [battlegroundPerformanceBenchmarkPlan.md](../specs/battlegroundPerformanceBenchmarkPlan.md), [rule-content-plan-03-senses.md](rule-content-plan-03-senses.md), [rule-content-plan-14-future-ability-ideas.md](rule-content-plan-14-future-ability-ideas.md), [rule-plan-07.md](rule-plan-07.md), [teron-plan-08-food-air.md](teron-plan-08-food-air.md).
+`~ОТЛОЖЕН~` — известно, осознанно отложено, не потеряно: [battlegroundIdeaContext.md](../specs/battlegroundIdeaContext.md), [battlegroundImplementationPlan.md](../specs/battlegroundImplementationPlan.md), [battlegroundPerformanceBenchmarkPlan.md](../specs/battlegroundPerformanceBenchmarkPlan.md), [rule-content-plan-14-future-ability-ideas.md](rule-content-plan-14-future-ability-ideas.md), [rule-plan-07.md](rule-plan-07.md), [teron-plan-08-food-air.md](teron-plan-08-food-air.md).
 
 ## Требуют внимания
 

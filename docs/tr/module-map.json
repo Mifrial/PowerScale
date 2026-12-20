@@ -113,6 +113,7 @@
             "ports": [
                 "Mifrial\\Cards\\CardDeck\\Interface\\Service\\ICardDecks",
                 "Mifrial\\Cards\\CardDeck\\Service\\CardDeckHttpService",
+                "Mifrial\\Cards\\CardDeck\\Action\\FindCardDeckCandidatePageAction",
                 "Mifrial\\Cards\\CardDeck\\Action\\FindCardDeckPageAction",
                 "Mifrial\\Cards\\CardDeck\\Action\\GetCardDeckAction",
                 "Mifrial\\Cards\\CardDeck\\Action\\CreateCardDeckAction",
@@ -121,6 +122,11 @@
                 "Mifrial\\Cards\\CardDeck\\Action\\UpdateCardDeckEntriesAction"
             ],
             "routes": [
+                {
+                    "action": "cardDeck.findCandidates",
+                    "handler": "Mifrial\\Cards\\CardDeck\\Action\\FindCardDeckCandidatePageAction",
+                    "csrf": true
+                },
                 {
                     "action": "cardDeck.findPage",
                     "handler": "Mifrial\\Cards\\CardDeck\\Action\\FindCardDeckPageAction",
@@ -430,6 +436,7 @@
                 "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableCounters",
                 "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableOverrides",
                 "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableLinks",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableOffers",
                 "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableTokens",
                 "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableStack",
                 "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableBulk",
@@ -444,6 +451,11 @@
                 "Mifrial\\Cards\\CardTable\\Action\\RemoveCardTableOverrideAction",
                 "Mifrial\\Cards\\CardTable\\Action\\LinkCardTableCardsAction",
                 "Mifrial\\Cards\\CardTable\\Action\\UnlinkCardTableCardsAction",
+                "Mifrial\\Cards\\CardTable\\Action\\ShowCardTableHandAction",
+                "Mifrial\\Cards\\CardTable\\Action\\ClaimCardTableOfferAction",
+                "Mifrial\\Cards\\CardTable\\Action\\ResolveCardTableOfferClaimAction",
+                "Mifrial\\Cards\\CardTable\\Action\\CancelCardTableOfferAction",
+                "Mifrial\\Cards\\CardTable\\Action\\CancelCardTableOffersAction",
                 "Mifrial\\Cards\\CardTable\\Action\\CreateCardTableTokenAction",
                 "Mifrial\\Cards\\CardTable\\Action\\DeleteCardTableTokenAction",
                 "Mifrial\\Cards\\CardTable\\Action\\ConvertCardTableTokenAction",
@@ -607,6 +619,31 @@
                     "csrf": true
                 },
                 {
+                    "action": "cardTable.showHand",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\ShowCardTableHandAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.claimOffer",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\ClaimCardTableOfferAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.resolveOfferClaim",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\ResolveCardTableOfferClaimAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.cancelOffer",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\CancelCardTableOfferAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.cancelOffers",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\CancelCardTableOffersAction",
+                    "csrf": true
+                },
+                {
                     "action": "cardTable.createToken",
                     "handler": "Mifrial\\Cards\\CardTable\\Action\\CreateCardTableTokenAction",
                     "csrf": true
@@ -688,6 +725,11 @@
                     "name": "ICardTableLinks",
                     "path": "Interface/Service/ICardTableLinks.php",
                     "summary": "Порт связей карт attach/embed."
+                },
+                {
+                    "name": "ICardTableOffers",
+                    "path": "Interface/Service/ICardTableOffers.php",
+                    "summary": "Публичный порт показа карт из руки и заявок на них."
                 },
                 {
                     "name": "ICardTableOverrides",
@@ -2912,6 +2954,9 @@
                 "Mifrial\\Roleplay\\Game\\Action\\MoveGameSceneToFolderAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneGeometryAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneStateAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneFogAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SetGameSceneFogOptionsAction",
+                "Mifrial\\Roleplay\\Game\\Action\\ResetGameSceneFogAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameScenePiecesAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneRosterAction",
                 "Mifrial\\Roleplay\\Game\\Action\\CopyGameSceneAction",
@@ -3320,6 +3365,21 @@
                     "csrf": true
                 },
                 {
+                    "action": "game.sceneGetFog",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneFogAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneSetFogOptions",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SetGameSceneFogOptionsAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneResetFog",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\ResetGameSceneFogAction",
+                    "csrf": true
+                },
+                {
                     "action": "game.sceneGetPieces",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameScenePiecesAction",
                     "csrf": true
@@ -3678,38 +3738,6 @@
                     "hasStatus": true
                 },
                 {
-                    "path": "docs/tr/game-death-plan-01.md",
-                    "title": "Смерть и смертельные увечья — план реализации",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-12-13",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/game-map-plan-01.md",
-                    "title": "План: набор карт игры в play-режиме",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-12-07",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/game-plan-49-mass-npc-translate.md",
-                    "title": "План 49 — массовый перевод НПС на ревизию игры",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-11-20",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/game-plan-51-battle-sheets-performance.md",
-                    "title": "План 51 — производительность чтения состава боя",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-12-01",
-                    "hasStatus": true
-                },
-                {
                     "path": "docs/tr/game-roadmap.md",
                     "title": "Нарезка Roleplay/Game",
                     "kind": "plan",
@@ -3803,6 +3831,30 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-12-06",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-10-fog-of-war.md",
+                    "title": "План: туман войны батлграунда",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-18",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-death-plan-01.md",
+                    "title": "Смерть и смертельные увечья — план реализации",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-18",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-map-plan-01.md",
+                    "title": "План: набор карт игры в play-режиме",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-18",
                     "hasStatus": true
                 },
                 {
@@ -4158,11 +4210,27 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/game-plan-49-mass-npc-translate.md",
+                    "title": "План 49 — массовый перевод НПС на ревизию игры",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-18",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/game-plan-50-npc-folders.md",
                     "title": "План 50 — папки NPC в игре и выбор НПС в инициативе",
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-11-27",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-plan-51-battle-sheets-performance.md",
+                    "title": "План 51 — производительность чтения состава боя",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-18",
                     "hasStatus": true
                 },
                 {
@@ -4516,30 +4584,6 @@
             ],
             "plans": [
                 {
-                    "path": "docs/tr/map-plan-03.md",
-                    "title": "Карты: библиотеки и папки",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-12-01",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/map-plan-04.md",
-                    "title": "Карты: связанные карты и окрестности Аустана",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-12-08",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/map-plan-05.md",
-                    "title": "Карты: утоптанная земля у поселений",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-12-07",
-                    "hasStatus": true
-                },
-                {
                     "path": "docs/tr/spatial-roadmap.md",
                     "title": "Пространственный слой: карты, локации сцен, сцены",
                     "kind": "plan",
@@ -4561,6 +4605,30 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-11-16",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/map-plan-03.md",
+                    "title": "Карты: библиотеки и папки",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-18",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/map-plan-04.md",
+                    "title": "Карты: связанные карты и окрестности Аустана",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-18",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/map-plan-05.md",
+                    "title": "Карты: утоптанная земля у поселений",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-18",
                     "hasStatus": true
                 }
             ]
@@ -4866,14 +4934,6 @@
                     "hasStatus": true
                 },
                 {
-                    "path": "docs/tr/spell-real-plan-24-effects-and-instruments.md",
-                    "title": "План M24 — эффекты заклинаний и магические инструменты",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-12-06",
-                    "hasStatus": true
-                },
-                {
                     "path": "docs/tr/spell-real-plan-25-scene-distance.md",
                     "title": "План M25 — дистанция и площадь заклинаний по запущенной сцене",
                     "kind": "plan",
@@ -4895,6 +4955,14 @@
                     "kind": "plan",
                     "state": "ЧАСТИЧНО",
                     "date": "2026-09-13",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/rule-content-plan-03-senses.md",
+                    "title": "C2 — обсуждение: чувства и освещение",
+                    "kind": "plan",
+                    "state": "ЧАСТИЧНО",
+                    "date": "2026-12-16",
                     "hasStatus": true
                 },
                 {
@@ -5007,14 +5075,6 @@
                     "kind": "plan",
                     "state": "ЧАСТИЧНО",
                     "date": "2026-09-07",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/rule-content-plan-03-senses.md",
-                    "title": "C2 — обсуждение: чувства и освещение",
-                    "kind": "plan",
-                    "state": "ОТЛОЖЕН",
-                    "date": null,
                     "hasStatus": true
                 },
                 {
@@ -5327,6 +5387,14 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-11-17",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/spell-real-plan-24-effects-and-instruments.md",
+                    "title": "План M24 — эффекты заклинаний и магические инструменты",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-18",
                     "hasStatus": true
                 },
                 {

@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 467,
-        "plans": 332,
+        "documents": 472,
+        "plans": 337,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 367,
+            "tr": 372,
             "tz": 2
         },
         "byZoneState": {
@@ -71,13 +71,13 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 223,
-                "В РАБОТЕ": 28,
-                "ПЛАН": 25,
-                "ЧАСТИЧНО": 46,
+                "СДЕЛАНО": 238,
+                "В РАБОТЕ": 19,
+                "ПЛАН": 27,
+                "ЧАСТИЧНО": 44,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
-                "ОТЛОЖЕН": 4
+                "ОТЛОЖЕН": 3
             },
             "tz": {
                 "нет": 1,
@@ -87,11 +87,11 @@
         "byState": {
             "СНИМОК": 70,
             "нет": 60,
-            "СДЕЛАНО": 225,
-            "ПЛАН": 29,
-            "В РАБОТЕ": 29,
-            "ОТЛОЖЕН": 7,
-            "ЧАСТИЧНО": 46,
+            "СДЕЛАНО": 240,
+            "ПЛАН": 31,
+            "В РАБОТЕ": 20,
+            "ОТЛОЖЕН": 6,
+            "ЧАСТИЧНО": 44,
             "ОТМЕНЁН": 1
         }
     },
@@ -241,19 +241,19 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 72,
+            "docs": 73,
             "state": {
                 "СНИМОК": 4,
-                "В РАБОТЕ": 7,
-                "СДЕЛАНО": 55,
+                "В РАБОТЕ": 3,
+                "СДЕЛАНО": 60,
                 "ПЛАН": 1,
                 "ЧАСТИЧНО": 3,
                 "ОТМЕНЁН": 1,
                 "нет": 1
             },
             "layer": {
-                "PHP": 62,
-                "VUE": 31,
+                "PHP": 63,
+                "VUE": 32,
                 "МОК": 15
             }
         },
@@ -270,8 +270,8 @@
         "Roleplay/Map": {
             "docs": 6,
             "state": {
-                "СДЕЛАНО": 2,
-                "В РАБОТЕ": 4
+                "СДЕЛАНО": 5,
+                "В РАБОТЕ": 1
             },
             "layer": {
                 "PHP": 6,
@@ -295,12 +295,12 @@
             "docs": 70,
             "state": {
                 "нет": 3,
-                "СДЕЛАНО": 37,
-                "ЧАСТИЧНО": 15,
-                "ОТЛОЖЕН": 3,
+                "СДЕЛАНО": 38,
+                "ЧАСТИЧНО": 16,
                 "ПЛАН": 6,
+                "ОТЛОЖЕН": 2,
                 "СНИМОК": 1,
-                "В РАБОТЕ": 5
+                "В РАБОТЕ": 4
             },
             "layer": {
                 "VUE": 35,
@@ -340,21 +340,21 @@
             }
         },
         "—": {
-            "docs": 197,
+            "docs": 201,
             "state": {
                 "СНИМОК": 62,
                 "нет": 49,
-                "СДЕЛАНО": 44,
-                "ПЛАН": 19,
-                "В РАБОТЕ": 9,
+                "СДЕЛАНО": 50,
+                "ПЛАН": 21,
+                "В РАБОТЕ": 8,
                 "ОТЛОЖЕН": 4,
-                "ЧАСТИЧНО": 10
+                "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 59,
+                "PHP": 63,
                 "НИГДЕ": 8,
-                "VUE": 66,
-                "МОК": 48
+                "VUE": 70,
+                "МОК": 52
             }
         }
     },
@@ -2347,6 +2347,8 @@
                 "docs/tr/cards-plan-07-chat-log.md",
                 "docs/tr/cards-plan-08-rules.md",
                 "docs/tr/cards-plan-09-second-ruleset.md",
+                "docs/tr/cards-plan-10-hot-seat.md",
+                "docs/tr/cards-plan-11-play-board.md",
                 "docs/tr/cards-roadmap.md",
                 "docs/tr/cards-worklog.md",
                 "docs/tr/character-plan-01.md",
@@ -2665,6 +2667,7 @@
                 "docs/tr/game-battleground-plan-07-reaction-window.md",
                 "docs/tr/game-battleground-plan-08-strike-window-stability.md",
                 "docs/tr/game-battleground-plan-09-awaiting-hints.md",
+                "docs/tr/game-battleground-plan-10-fog-of-war.md",
                 "docs/tr/scene-plan-11-play-performance.md"
             ]
         },
@@ -2717,17 +2720,17 @@
             "title": "Концепт «Бестиарий» — существа и экземпляры существа",
             "zone": "tr",
             "kind": "canon",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~ — концепт согласован 2026-11-19; B1–B5 реализованы 2026-11-21,",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — концепт согласован 2026-11-19; B1–B5 реализованы 2026-11-21,",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-11-19",
-            "bytes": 41669,
+            "date": "2026-12-18",
+            "bytes": 41640,
             "lines": 331,
             "modules": [],
             "linksCount": 20,
@@ -3138,7 +3141,9 @@
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/cards-plan-10-hot-seat.md"
+            ]
         },
         {
             "path": "docs/tr/cards-plan-05-tools.md",
@@ -3160,7 +3165,9 @@
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/cards-plan-10-hot-seat.md"
+            ]
         },
         {
             "path": "docs/tr/cards-plan-06-sse.md",
@@ -3181,7 +3188,9 @@
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/cards-plan-10-hot-seat.md"
+            ]
         },
         {
             "path": "docs/tr/cards-plan-07-chat-log.md",
@@ -3202,7 +3211,9 @@
             "modules": [],
             "linksCount": 6,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/cards-plan-10-hot-seat.md"
+            ]
         },
         {
             "path": "docs/tr/cards-plan-08-rules.md",
@@ -3225,7 +3236,8 @@
             "linksCount": 5,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/cards-plan-09-second-ruleset.md"
+                "docs/tr/cards-plan-09-second-ruleset.md",
+                "docs/tr/cards-plan-10-hot-seat.md"
             ]
         },
         {
@@ -3248,7 +3260,81 @@
             "modules": [],
             "linksCount": 7,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/cards-plan-10-hot-seat.md"
+            ]
+        },
+        {
+            "path": "docs/tr/cards-plan-10-hot-seat.md",
+            "title": "План шага 10 — хот-сит столы: один пользователь за несколькими стульями",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-16.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-16",
+            "bytes": 110684,
+            "lines": 267,
+            "modules": [],
+            "linksCount": 11,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/cards-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/cards-plan-11-play-board.md",
+            "title": "План шага 11 — игровая доска стола",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~ — реализация на ручной проверке, 2026-12-17.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-17",
+            "bytes": 120028,
+            "lines": 330,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/cards-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/cards-plan-12-show-hand-claims.md",
+            "title": "План шага 12 — показ руки и заявки на показанную карту",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~ — реализовано, ожидает ручной проверки, 2026-12-18.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-18",
+            "bytes": 12071,
+            "lines": 98,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/cards-roadmap.md"
+            ]
         },
         {
             "path": "docs/tr/cards-roadmap.md",
@@ -3265,10 +3351,10 @@
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 57540,
-            "lines": 152,
+            "bytes": 63251,
+            "lines": 167,
             "modules": [],
-            "linksCount": 11,
+            "linksCount": 14,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
@@ -3283,6 +3369,8 @@
                 "docs/tr/cards-plan-07-chat-log.md",
                 "docs/tr/cards-plan-08-rules.md",
                 "docs/tr/cards-plan-09-second-ruleset.md",
+                "docs/tr/cards-plan-10-hot-seat.md",
+                "docs/tr/cards-plan-11-play-board.md",
                 "docs/tr/cards-worklog.md"
             ]
         },
@@ -3297,8 +3385,8 @@
             "layers": [],
             "basis": null,
             "date": null,
-            "bytes": 17308,
-            "lines": 104,
+            "bytes": 37293,
+            "lines": 125,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
@@ -4289,10 +4377,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 70077,
-            "lines": 179,
+            "bytes": 72712,
+            "lines": 180,
             "modules": [],
-            "linksCount": 25,
+            "linksCount": 26,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
@@ -4603,6 +4691,31 @@
             ]
         },
         {
+            "path": "docs/tr/game-battleground-plan-10-fog-of-war.md",
+            "title": "План: туман войны батлграунда",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — первый срез реализован и проверен вручную",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-18",
+            "bytes": 16770,
+            "lines": 144,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 1,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/decisions.md"
+            ]
+        },
+        {
             "path": "docs/tr/game-combat-readiness.md",
             "title": "Готовность боевой модели Game",
             "zone": "tr",
@@ -4643,8 +4756,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-13",
-            "bytes": 31701,
-            "lines": 596,
+            "bytes": 33019,
+            "lines": 609,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -4660,18 +4773,18 @@
             "title": "Смерть и смертельные увечья — план реализации",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-13 — реализовано и опубликовано в ревизии 131;",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — ревизия 135 (чувства у смерти и потери",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-13",
-            "bytes": 66479,
-            "lines": 1071,
+            "date": "2026-12-18",
+            "bytes": 68195,
+            "lines": 1087,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -4686,17 +4799,17 @@
             "title": "План: набор карт игры в play-режиме",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-07 — реализовано, ждёт ручной проверки и полного гейта.",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — реализовано; проверено вручную.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-07",
-            "bytes": 31463,
+            "date": "2026-12-18",
+            "bytes": 31428,
             "lines": 492,
             "modules": [
                 "Roleplay/Game"
@@ -4720,7 +4833,7 @@
             ],
             "basis": null,
             "date": "2026-10-04",
-            "bytes": 19605,
+            "bytes": 20048,
             "lines": 200,
             "modules": [
                 "Roleplay/Game"
@@ -6030,17 +6143,17 @@
             "title": "План 49 — массовый перевод НПС на ревизию игры",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-11-20 — PHP, HTTP, API/мок, Vue и диагностика пропусков реализованы; локальная самопроверка зелёная, ручная проверка UI и полный гейт впереди",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — PHP, HTTP, API/мок, Vue и диагностика пропусков реализованы; проверено вручную.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-11-20",
-            "bytes": 64766,
+            "date": "2026-12-18",
+            "bytes": 64667,
             "lines": 591,
             "modules": [
                 "Roleplay/Game"
@@ -6085,15 +6198,15 @@
             "title": "План 51 — производительность чтения состава боя",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-01 — P0a и P0b сделаны: срез ревизии грузится",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — P0a и P0b сделаны: срез ревизии грузится",
             "layers": [
                 "PHP"
             ],
             "basis": "PHP",
-            "date": "2026-12-01",
-            "bytes": 20536,
+            "date": "2026-12-18",
+            "bytes": 20625,
             "lines": 261,
             "modules": [
                 "Roleplay/Game"
@@ -6140,7 +6253,7 @@
             "layers": [],
             "basis": null,
             "date": "2026-10-05",
-            "bytes": 59932,
+            "bytes": 59938,
             "lines": 536,
             "modules": [
                 "Roleplay/Game"
@@ -6259,7 +6372,7 @@
             ],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 31805,
+            "bytes": 32745,
             "lines": 254,
             "modules": [
                 "Roleplay/Game"
@@ -6553,17 +6666,17 @@
             "title": "G8 — Раскатка и закрытие линии Грогхаар",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-04 — аудит PHP-контракта и проверка слайса 110 выполнены; ручные проверки выявили неподключённый покупной каталог (112), сломанные требования у автоматических trait-черт (113–114) и неверную форму рогов (инструмент, M24); исправления 112–114 сделаны, M24 зафиксирован планом; закрытие ждёт реализации M24, повторной ручной проверки и полного прогона.",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — аудит PHP-контракта и проверка слайса 110 выполнены; ручные проверки выявили неподключённый покупной каталог (112), сломанные требования у автоматических trait-черт (113–114) и неверную форму рогов (инструмент, M24); исправления 112–114 сделаны, M24 закрыт (ревизии 116–117), проверено вручную.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-04",
-            "bytes": 46437,
+            "date": "2026-12-18",
+            "bytes": 46338,
             "lines": 296,
             "modules": [],
             "linksCount": 0,
@@ -6575,17 +6688,17 @@
             "title": "G9 — Когти и оружие в руке",
             "zone": "tr",
             "kind": "plan",
-            "state": "ЧАСТИЧНО",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ЧАСТИЧНО~, 2026-12-06 — ревизия 119 опубликована; ждёт ручной проверки и полного прогона.",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — ревизия 119 опубликована; проверено вручную.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-06",
-            "bytes": 18217,
+            "date": "2026-12-18",
+            "bytes": 18177,
             "lines": 130,
             "modules": [],
             "linksCount": 0,
@@ -6600,17 +6713,17 @@
             "title": "G10 — Кровные черты Дарграна Блюта",
             "zone": "tr",
             "kind": "plan",
-            "state": "ЧАСТИЧНО",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ЧАСТИЧНО~, 2026-12-06 — ревизия 120 опубликована; ждёт ручной проверки и полного прогона.",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — ревизия 120 опубликована; проверено вручную.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-06",
-            "bytes": 19086,
+            "date": "2026-12-18",
+            "bytes": 19046,
             "lines": 181,
             "modules": [],
             "linksCount": 0,
@@ -6624,17 +6737,17 @@
             "title": "G11 — Энергия родословной",
             "zone": "tr",
             "kind": "plan",
-            "state": "ЧАСТИЧНО",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ЧАСТИЧНО~, 2026-12-06 — ревизия 121 опубликована; ждёт ручной проверки и полного прогона.",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — ревизия 121 опубликована; проверено вручную.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-06",
-            "bytes": 24461,
+            "date": "2026-12-18",
+            "bytes": 24421,
             "lines": 230,
             "modules": [],
             "linksCount": 0,
@@ -6648,18 +6761,18 @@
             "title": "Нарезка расы «Грогхаар» (дракониды)",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~ — нарезка создана 2026-12-01; G0 реализован в моках и опубликован ревизией 101.",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — нарезка создана 2026-12-01; G0–G11 реализованы (ревизии 101–121) и проверены вручную. Лор/Кодекс, мужская моделька и редактура описаний — отдельные задачи вне линии.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-01",
-            "bytes": 38190,
-            "lines": 139,
+            "date": "2026-12-18",
+            "bytes": 38875,
+            "lines": 140,
             "modules": [],
             "linksCount": 1,
             "brokenLinks": [],
@@ -7404,17 +7517,17 @@
             "title": "Карты: библиотеки и папки",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-01 — библиотеки карт, дерево папок и цепочка видимости; ручная проверка впереди.",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — библиотеки карт, дерево папок и цепочка видимости; проверено вручную.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-01",
-            "bytes": 4279,
+            "date": "2026-12-18",
+            "bytes": 4267,
             "lines": 69,
             "modules": [
                 "Roleplay/Map"
@@ -7428,17 +7541,17 @@
             "title": "Карты: связанные карты и окрестности Аустана",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-08 — засев, подложка чащи, мягкие тени, край карты, мировой кэш панорамы, русла рек; лес переведён на мелкую густую крону, кроны и штампы сортируются общей глубиной; поселение-штамп связано с узлом и редактируется как один объект; у засева появились режим теней и отступ от лент; шов террейна смешивается клочьями вместо обводки, полигон не меняется; ручная проверка впереди.",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — засев, подложка чащи, мягкие тени, край карты, мировой кэш панорамы, русла рек; лес переведён на мелкую густую крону, кроны и штампы сортируются общей глубиной; поселение-штамп связано с узлом и редактируется как один объект; у засева появились режим теней и отступ от лент; шов террейна смешивается клочьями вместо обводки, полигон не меняется; проверено вручную.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-08",
-            "bytes": 73006,
+            "date": "2026-12-18",
+            "bytes": 72994,
             "lines": 662,
             "modules": [
                 "Roleplay/Map"
@@ -7452,17 +7565,17 @@
             "title": "Карты: утоптанная земля у поселений",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-07 — площадка грунта по контуру штампа, флаг в штампе и шаблоне ассета; контур сведён к ручкам Безье, есть автоподбор по силуэту; земля и тень вынесены в отдельные контуры; ручная проверка впереди.",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18 — площадка грунта по контуру штампа, флаг в штампе и шаблоне ассета; контур сведён к ручкам Безье, есть автоподбор по силуэту; земля и тень вынесены в отдельные контуры; проверено вручную.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-07",
-            "bytes": 11940,
+            "date": "2026-12-18",
+            "bytes": 11928,
             "lines": 125,
             "modules": [
                 "Roleplay/Map"
@@ -8188,6 +8301,7 @@
                 "docs/tr/cards-plan-07-chat-log.md",
                 "docs/tr/cards-plan-08-rules.md",
                 "docs/tr/cards-plan-09-second-ruleset.md",
+                "docs/tr/cards-plan-10-hot-seat.md",
                 "docs/tr/cards-roadmap.md",
                 "docs/tr/character-plan-02.md",
                 "docs/tr/character-plan-03.md",
@@ -8515,14 +8629,14 @@
             "title": "C2 — обсуждение: чувства и освещение",
             "zone": "tr",
             "kind": "plan",
-            "state": "ОТЛОЖЕН",
+            "state": "ЧАСТИЧНО",
             "stateSource": "token",
-            "statusRaw": "~ОТЛОЖЕН~ — `DEFERRED`. Спека и лист есть; **Game чувства не читает, в текущий релиз не входит.**",
+            "statusRaw": "~ЧАСТИЧНО~, 2026-12-16 — спека, лист и чтение точных чувств для",
             "layers": [],
             "basis": null,
-            "date": null,
-            "bytes": 2586,
-            "lines": 45,
+            "date": "2026-12-16",
+            "bytes": 2674,
+            "lines": 46,
             "modules": [
                 "Roleplay/Rule"
             ],
@@ -9517,7 +9631,7 @@
             ],
             "basis": null,
             "date": "2026-09-05",
-            "bytes": 9870,
+            "bytes": 10079,
             "lines": 147,
             "modules": [
                 "Roleplay/RuleSpace"
@@ -9961,8 +10075,8 @@
             ],
             "basis": "МОК",
             "date": "2026-11-17",
-            "bytes": 86287,
-            "lines": 876,
+            "bytes": 89072,
+            "lines": 900,
             "modules": [
                 "Roleplay/Scene"
             ],
@@ -11518,17 +11632,17 @@
             "title": "План M24 — эффекты заклинаний и магические инструменты",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-06. Решения по форме приняты: единый список",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-18. Решения по форме приняты: единый список",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-06",
-            "bytes": 59294,
+            "date": "2026-12-18",
+            "bytes": 59282,
             "lines": 771,
             "modules": [
                 "Roleplay/Rule"
@@ -11611,8 +11725,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-09",
-            "bytes": 54222,
-            "lines": 526,
+            "bytes": 54470,
+            "lines": 527,
             "modules": [
                 "Roleplay/Rule"
             ],
@@ -12159,6 +12273,28 @@
             ]
         },
         {
+            "path": "docs/tr/theme-roadmap.md",
+            "title": "Роудмап: система тем PowerScale",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — роудмап, 2026-12-20.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-20",
+            "bytes": 41001,
+            "lines": 385,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
             "path": "docs/tr/ui-system.md",
             "title": "Интерфейс, уведомления и frontend-решения",
             "zone": "tr",
@@ -12172,7 +12308,7 @@
             ],
             "basis": null,
             "date": null,
-            "bytes": 10882,
+            "bytes": 11483,
             "lines": 82,
             "modules": [
                 "Core/UI"
@@ -12185,6 +12321,8 @@
                 "docs/tr/cards-plan-00-navigation.md",
                 "docs/tr/cards-plan-08-rules.md",
                 "docs/tr/cards-plan-09-second-ruleset.md",
+                "docs/tr/cards-plan-10-hot-seat.md",
+                "docs/tr/cards-plan-11-play-board.md",
                 "docs/tr/cards-roadmap.md",
                 "docs/tr/cards-worklog.md",
                 "docs/tr/core-ui-navigation-plan-01.md",
