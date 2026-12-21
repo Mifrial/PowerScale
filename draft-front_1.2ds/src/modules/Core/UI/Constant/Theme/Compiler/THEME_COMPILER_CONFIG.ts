@@ -10,7 +10,7 @@ export const THEME_COMPILER_CONFIG: ThemeCompilerConfig = {
   primaryContainerRatio: 0.15,
   surfaceVariantRatio: 0.06,
   secondaryMix: 0.2,
-  borderMix: 0.3,
+  borderMix: 0.08,
   borderStep: 0.02,
   borderStrongExtra: 0.15,
   dividerRatio: 0.5,

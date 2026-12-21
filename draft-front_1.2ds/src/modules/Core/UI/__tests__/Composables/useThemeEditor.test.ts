@@ -120,7 +120,7 @@ describe('useThemeEditor', () => {
   });
 
   it('duplicateTheme сравнивает канонический seed и исключает редактируемую тему', () => {
-    const twin = userTheme(3, 'Дубль', { ...builtin('fairy').seeds, primary: '#BD1577' });
+    const twin = userTheme(3, 'Дубль', { ...builtin('fairy').seeds, primary: '#D60069' });
     const create = createEditor({ themes: [twin] });
     expect(create.duplicateTheme.value?.id).toBe(3);
 

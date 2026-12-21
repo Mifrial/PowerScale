@@ -15,7 +15,8 @@ import { CANON_THEME_FIXTURES } from '@/modules/Core/UI/__tests__/Service/Theme/
 const CANON_THRESHOLDS: ContrastThresholds = {
   text: 4.5,
   largeText: 3,
-  border: 3,
+  border: 1.4,
+  borderStrong: 3,
   onSurface: 7,
   scrollbar: 1.5,
 };
@@ -68,8 +69,8 @@ const CANON_CONTRAST_PAIRS: [SemanticToken, SemanticToken, number][] = [
   ['success', 'surface', CANON_THRESHOLDS.largeText],
   ['info', 'surface', CANON_THRESHOLDS.largeText],
   ['border', 'surface', CANON_THRESHOLDS.border],
-  ['border-strong', 'surface', CANON_THRESHOLDS.border],
-  ['focus-ring', 'background', CANON_THRESHOLDS.border],
+  ['border-strong', 'surface', CANON_THRESHOLDS.borderStrong],
+  ['focus-ring', 'background', CANON_THRESHOLDS.borderStrong],
   ['on-surface-inverse', 'surface-inverse', CANON_THRESHOLDS.text],
 ];
 
@@ -244,7 +245,7 @@ describe('ThemeCompiler', () => {
       {
         name: 'низкий контраст primary/surface',
         seeds: withSeed({ primary: '#b0b0b0', surface: '#fafafa' }),
-        message: /primary\/surface|Контраст/,
+        message: /primary\/surface|border-strong\/surface|Контраст/,
       },
       {
         name: 'среднесерый surface',

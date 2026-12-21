@@ -169,7 +169,7 @@ function setInnateParameter(ruleCode: string, code: string, value: number | { ba
 .purchase-cell {
   min-width: 44px;
   padding: 3px 8px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-border-strong));
   border-radius: 6px;
   background: transparent;
   cursor: pointer;

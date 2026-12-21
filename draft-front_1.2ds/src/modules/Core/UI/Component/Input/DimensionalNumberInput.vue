@@ -52,7 +52,7 @@ function updateSize(val: number | null) {
       flex: 1 1 auto;
       min-width: 0;
       position: relative;
-      border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+      border: 1px solid rgb(var(--v-theme-border-strong));
       border-radius: 4px;
       padding: 8px 8px 4px;
     "

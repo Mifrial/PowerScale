@@ -152,7 +152,7 @@ function resetToAuto(): void {
   width: 44px;
   height: 40px;
   padding: 2px;
-  border: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: thin solid rgb(var(--v-theme-border-strong));
   border-radius: 4px;
   background: transparent;
   cursor: pointer;

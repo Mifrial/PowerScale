@@ -44,12 +44,12 @@ describe('ColorMathService', () => {
       expect(colorMath.getContrast('#000000', '#ffffff')).toBeCloseTo(21, 10);
     });
 
-    it('fairy primary на surface ≈ 5.44', () => {
-      expect(colorMath.getContrast('#bd1577', '#fdf2f8')).toBeCloseTo(5.44, 2);
+    it('fairy primary на surface ≈ 4.91', () => {
+      expect(colorMath.getContrast('#d60069', '#fff7fb')).toBeCloseTo(4.91, 2);
     });
 
     it('симметричен', () => {
-      expect(colorMath.getContrast('#bd1577', '#fdf2f8')).toBe(colorMath.getContrast('#fdf2f8', '#bd1577'));
+      expect(colorMath.getContrast('#d60069', '#fff7fb')).toBe(colorMath.getContrast('#fff7fb', '#d60069'));
     });
   });
 

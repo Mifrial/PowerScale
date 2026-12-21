@@ -74,40 +74,40 @@ function budget(themesCount: number): number {
 }
 
 describe('CSS-бюджет темы', () => {
-  it('старт: 7 блоков, один :root, CSS в budget(7)', () => {
+  it('старт: 8 блоков, один :root, CSS в budget(8)', () => {
     const vuetify = createVuetifyFor(createManager());
     const css = cssOf(vuetify);
-    expect(blockRefs(css)).toHaveLength(7);
+    expect(blockRefs(css)).toHaveLength(8);
     expect([...css.matchAll(/:root \{/g)]).toHaveLength(1);
-    expect(css.length).toBeLessThanOrEqual(budget(7));
+    expect(css.length).toBeLessThanOrEqual(budget(8));
   });
 
-  it('применение кастомной темы: n=8, бюджет и маргинальная стоимость', () => {
+  it('применение кастомной темы: n=9, бюджет и маргинальная стоимость', () => {
     const manager = createManager();
     const vuetify = createVuetifyFor(manager);
-    const css7 = cssOf(vuetify).length;
+    const cssBase = cssOf(vuetify).length;
     manager.applyTheme(vuetify.theme, USER_THEMES[0].ref);
-    const css8 = cssOf(vuetify).length;
-    expect(blockRefs(cssOf(vuetify))).toHaveLength(8);
-    expect(css8).toBeLessThanOrEqual(budget(8));
-    expect(css8 - css7).toBeLessThanOrEqual(THEME_AUDIT_BUDGETS.marginalPerTheme);
+    const css9 = cssOf(vuetify).length;
+    expect(blockRefs(cssOf(vuetify))).toHaveLength(9);
+    expect(css9).toBeLessThanOrEqual(budget(9));
+    expect(css9 - cssBase).toBeLessThanOrEqual(THEME_AUDIT_BUDGETS.marginalPerTheme);
   });
 
-  it('предпросмотр редактора: n=9 проходит budget(9), а не 7-темный порог', () => {
+  it('предпросмотр редактора: n=10 проходит budget(10), а не 8-темный порог', () => {
     const manager = createManager();
     const vuetify = createVuetifyFor(manager);
     manager.applyTheme(vuetify.theme, USER_THEMES[0].ref);
     manager.applyPreview(vuetify.theme, compiler.compile(USER_THEMES[0].seeds));
     const css = cssOf(vuetify);
-    expect(blockRefs(css)).toHaveLength(9);
-    expect(css.length).toBeGreaterThan(budget(7));
-    expect(css.length).toBeLessThanOrEqual(budget(9));
+    expect(blockRefs(css)).toHaveLength(10);
+    expect(css.length).toBeGreaterThan(budget(8));
+    expect(css.length).toBeLessThanOrEqual(budget(10));
   });
 
-  it('стресс: 27 тем в бюджете, по одному блоку на тему, маргинально ≤ 4600', () => {
+  it('стресс: 28 тем в бюджете, по одному блоку на тему, маргинально ≤ 4600', () => {
     const manager = createManager();
     const vuetify = createVuetifyFor(manager);
-    const css7 = cssOf(vuetify).length;
+    const cssBase = cssOf(vuetify).length;
     for (const theme of USER_THEMES) {
       manager.applyTheme(vuetify.theme, theme.ref);
     }
@@ -118,7 +118,7 @@ describe('CSS-бюджет темы', () => {
       ...BUILTIN_THEMES.map((theme) => theme.ref),
       ...USER_THEMES.map((theme) => theme.ref),
     ];
-    expect(refs).toHaveLength(27);
+    expect(refs).toHaveLength(28);
     expect(new Set(refs).size).toBe(refs.length);
     for (const ref of expectedRefs) {
       expect(
@@ -126,8 +126,8 @@ describe('CSS-бюджет темы', () => {
         ref,
       ).toHaveLength(1);
     }
-    expect(css.length).toBeLessThanOrEqual(budget(27));
-    expect((css.length - css7) / USER_THEMES.length).toBeLessThanOrEqual(THEME_AUDIT_BUDGETS.marginalPerTheme);
+    expect(css.length).toBeLessThanOrEqual(budget(28));
+    expect((css.length - cssBase) / USER_THEMES.length).toBeLessThanOrEqual(THEME_AUDIT_BUDGETS.marginalPerTheme);
   });
 
   it('повторное применение той же темы не растит CSS', () => {
@@ -142,7 +142,7 @@ describe('CSS-бюджет темы', () => {
   it('тема в реестре, но не применённая, не добавляет блока', () => {
     const vuetify = createVuetifyFor(createManager());
     const refs = blockRefs(cssOf(vuetify));
-    expect(refs).toHaveLength(7);
+    expect(refs).toHaveLength(8);
     for (const theme of USER_THEMES) {
       expect(refs).not.toContain(theme.ref);
     }

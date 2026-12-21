@@ -151,11 +151,9 @@ function onSettingsApply(items: PickerItem[]) {
   cursor: pointer;
   transition: border-color 0.15s;
 }
-.filter-bar:hover {
-  border-color: rgb(var(--v-theme-border-strong));
-}
+.filter-bar:hover,
 .filter-bar--open {
-  border-color: rgb(var(--v-theme-primary));
+  border-color: rgb(var(--v-theme-primary-container));
 }
 .filter-bar__input {
   border: none;

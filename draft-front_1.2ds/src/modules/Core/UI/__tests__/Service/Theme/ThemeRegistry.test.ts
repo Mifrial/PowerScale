@@ -16,10 +16,10 @@ function createTheme(ref: string, builtIn = false): AppTheme {
 }
 
 describe('ThemeRegistry', () => {
-  it('содержит пять встроенных тем канона, light отсутствует, глобальный дефолт — fairy', () => {
+  it('содержит шесть встроенных тем канона, light отсутствует, глобальный дефолт — fairy', () => {
     const registry = new ThemeRegistry(BUILTIN_THEMES, RESERVED_THEME_REFS);
     expect(registry.list().map((theme) => theme.ref)).toEqual(CANON_THEME_FIXTURES.map((fixture) => fixture.ref));
-    expect(registry.list()).toHaveLength(5);
+    expect(registry.list()).toHaveLength(6);
     expect(registry.has('fairy')).toBe(true);
     expect(registry.has('light')).toBe(false);
     expect(GLOBAL_DEFAULT_THEME_REF).toBe('fairy');
@@ -69,7 +69,7 @@ describe('ThemeRegistry', () => {
     const registry = new ThemeRegistry(BUILTIN_THEMES, RESERVED_THEME_REFS);
     const listed = registry.list() as AppTheme[];
     listed.pop();
-    expect(registry.list()).toHaveLength(5);
+    expect(registry.list()).toHaveLength(6);
   });
 
   describe('replaceUserThemes', () => {
@@ -83,7 +83,7 @@ describe('ThemeRegistry', () => {
       expect(registry.has('user-1')).toBe(false);
       expect(registry.has('user-2')).toBe(false);
       expect(registry.has('user-3')).toBe(true);
-      expect(registry.list().filter((theme) => theme.builtIn)).toHaveLength(5);
+      expect(registry.list().filter((theme) => theme.builtIn)).toHaveLength(6);
     });
 
     it('идемпотентна при повторной замене и принимает пустой список', () => {

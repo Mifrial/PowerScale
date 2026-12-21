@@ -12,10 +12,10 @@ import { classifyContrastEntries, classifyThemeApplied } from './probes.mjs';
 
 describe('WCAG-числа канона (§4.3 theme-system.md)', () => {
   const canons = [
-    ['#bd1577', '#fdf2f8', 5.44],
-    ['#bd1577', '#f9dcec', 4.66],
+    ['#d60069', '#fff7fb', 4.91],
+    ['#d60069', '#fdebf3', 4.52],
     ['#ff7ac8', '#201320', 7.55],
-    ['#1565a8', '#f2f8fd', 5.67],
+    ['#1867c0', '#f0f5fa', 5.12],
     ['#6f5119', '#f3e8cd', 6.01],
     ['#8ab4ff', '#141a26', 8.34],
   ];
@@ -27,7 +27,7 @@ describe('WCAG-числа канона (§4.3 theme-system.md)', () => {
 
   it('чёрный/белый = 21 и порядок не важен', () => {
     assert.equal(roundContrast(contrastRatio('#000000', '#ffffff')), 21);
-    assert.equal(contrastRatio('#bd1577', '#fdf2f8'), contrastRatio('#fdf2f8', '#bd1577'));
+    assert.equal(contrastRatio('#d60069', '#fff7fb'), contrastRatio('#fff7fb', '#d60069'));
   });
 
   it('яркость белого 1, чёрного 0', () => {
@@ -39,7 +39,7 @@ describe('WCAG-числа канона (§4.3 theme-system.md)', () => {
 describe('разбор цветов', () => {
   it('hex в трёх и шести знаках', () => {
     assert.deepEqual(parseHex('#fff'), { r: 255, g: 255, b: 255, a: 1 });
-    assert.deepEqual(parseHex('#bd1577'), { r: 189, g: 21, b: 119, a: 1 });
+    assert.deepEqual(parseHex('#d60069'), { r: 214, g: 0, b: 105, a: 1 });
   });
 
   it('rgb и rgba', () => {

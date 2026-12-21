@@ -51,7 +51,7 @@ export class ThemeCompiler {
     let onSurface = this.colorMath.pickAccessibleOn(surface, primary, this.thresholds.onSurface, this.config);
     onSurface = this.ensureContrast(onSurface, surfaceRaised, this.thresholds.text, 'on-surface/surface-raised');
 
-    const borders = this.deriveBorders(surface, onSurface);
+    const borders = this.deriveBorders(surface, primary);
 
     const onPrimary = this.colorMath.pickAccessibleOn(primary, primary, this.thresholds.text, this.config);
     const primaryHover = this.derivePrimaryHover(primary, onPrimary, mode);
@@ -82,7 +82,7 @@ export class ThemeCompiler {
 
     const scrollbar = this.deriveScrollbar(surface, primary);
     const focusRing =
-      this.colorMath.getContrast(primary, background) >= this.thresholds.border ? primary : onBackground;
+      this.colorMath.getContrast(primary, background) >= this.thresholds.borderStrong ? primary : onBackground;
     const scrim = this.config.scrimColor;
     const shadowColor = this.colorMath.mix(this.config.darkExtreme, primary, this.config.shadowPrimaryMix);
 
@@ -218,21 +218,36 @@ export class ThemeCompiler {
     );
   }
 
-  private deriveBorders(surface: string, onSurface: string): { border: string; borderStrong: string; divider: string } {
+  /**
+   * Границы структурные — мягкий оттенок primary поверх surface (порог border 1.4:1),
+   * интерактивные контуры (border-strong, focus-ring) обязаны держать 3:1.
+   * Обе границы идут по одной оси surface → primary, поэтому strong темнее/заметнее border.
+   */
+  private deriveBorders(surface: string, primary: string): { border: string; borderStrong: string; divider: string } {
     let ratio = this.config.borderMix;
-    let border = this.colorMath.mix(surface, onSurface, ratio);
+    let border = this.colorMath.mix(surface, primary, ratio);
     while (this.colorMath.getContrast(border, surface) < this.thresholds.border && ratio < 1) {
       ratio = Math.min(1, ratio + this.config.borderStep);
-      border = this.colorMath.mix(surface, onSurface, ratio);
+      border = this.colorMath.mix(surface, primary, ratio);
     }
     if (this.colorMath.getContrast(border, surface) < this.thresholds.border) {
       throw new Error(`border/surface: контраст ниже ${this.thresholds.border}`);
     }
 
+    let strongRatio = Math.min(1, ratio + this.config.borderStrongExtra);
+    let borderStrong = this.colorMath.mix(surface, primary, strongRatio);
+    while (this.colorMath.getContrast(borderStrong, surface) < this.thresholds.borderStrong && strongRatio < 1) {
+      strongRatio = Math.min(1, strongRatio + this.config.borderStep);
+      borderStrong = this.colorMath.mix(surface, primary, strongRatio);
+    }
+    if (this.colorMath.getContrast(borderStrong, surface) < this.thresholds.borderStrong) {
+      throw new Error(`border-strong/surface: контраст ниже ${this.thresholds.borderStrong}`);
+    }
+
     return {
       border,
-      borderStrong: this.colorMath.mix(surface, onSurface, Math.min(1, ratio + this.config.borderStrongExtra)),
-      divider: this.colorMath.mix(surface, onSurface, ratio * this.config.dividerRatio),
+      borderStrong,
+      divider: this.colorMath.mix(surface, primary, ratio * this.config.dividerRatio),
     };
   }
 

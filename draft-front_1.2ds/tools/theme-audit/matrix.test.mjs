@@ -50,11 +50,11 @@ describe('матрица', () => {
     assert.equal(resolveMockUser(byName('Home'), 1), 1);
   });
 
-  it('шесть тем по умолчанию: пять встроенных канона + тёмная кастомная', () => {
-    assert.equal(DEFAULT_THEMES.length, 6);
-    assert.deepEqual(DEFAULT_THEMES.slice(0, 5), Object.keys(BUILTIN_THEME_MODES));
-    assert.equal(new Set(DEFAULT_THEMES).size, 6);
-    assert.ok(DEFAULT_THEMES[5].startsWith('user-'));
+  it('семь тем по умолчанию: шесть встроенных канона + тёмная кастомная', () => {
+    assert.equal(DEFAULT_THEMES.length, 7);
+    assert.deepEqual(DEFAULT_THEMES.slice(0, 6), Object.keys(BUILTIN_THEME_MODES));
+    assert.equal(new Set(DEFAULT_THEMES).size, 7);
+    assert.ok(DEFAULT_THEMES[6].startsWith('user-'));
   });
 
   it('два обязательных viewport-а', () => {

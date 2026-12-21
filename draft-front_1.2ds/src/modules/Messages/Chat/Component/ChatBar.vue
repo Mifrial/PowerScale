@@ -39,7 +39,7 @@ function handleChatClick(id: number) {
           class="flex-shrink-0"
           :title="ch.name"
           :aria-label="ch.name"
-          :color="ch.id === store.activeChatId ? getChatColor(ch.type) : 'default'"
+          :color="ch.id === store.activeChatId ? getChatColor(ch.type) : 'on-surface-variant'"
           @click="handleChatClick(ch.id)"
         >
           <v-badge v-if="ch.unreadCount > 0" :content="ch.unreadCount" color="error" size="x-small" dot>

@@ -1,4 +1,4 @@
-# План шага 4 — пять встроенных тем и переключатель
+# План шага 4 — шесть встроенных тем и переключатель
 
 **Статус:** ~СДЕЛАНО~ — шаг 4 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-20.
 
@@ -6,7 +6,7 @@
 
 **Опираться на:** ~VUE~ — канон [`theme-system.md`](theme-system.md) (обязательно §3 токены, §4 контраст, §5 деривация, §7 модель темы, §9 хранение, §10 доставка, §11–12 аудит и правила применения), роудмап [`theme-roadmap.md`](theme-roadmap.md) (шаг 4 в §3, seed-таблица §2.6, гейты §5, риски §6), планы шагов 2–3 [`theme-plan-02-engine.md`](theme-plan-02-engine.md) и [`theme-plan-03-token-migration.md`](theme-plan-03-token-migration.md), фактическое состояние `draft-front_1.2ds` (Vuetify 3.12.11, движок `Core/UI/Theme`, ратчет `tools/theme-ratchet/`), правила [`frontend-rules.md`](../../draft-front_1.2ds/frontend-rules.md) §2, §3, §8. ~НЕ ОСНОВА~ — `docs/specs/` без прямой ссылки; контентная палитра `Map`/`Scene`/`CardPreview`/`StandeePreview` как источник UI-цветов; текущая Vue-реализация карточного стола (вне скоупа роудмапа, отдельная сессия).
 
-Цель шага: довести движок до единственного источника истины. Компилятор шага 2 становится тем, что реально применяется в рантайме; legacy-слой и переходная тема `light` удаляются; реестр встроенных тем становится пятёркой канона `fairy`, `shasui`, `ice-kingdom`, `gobus`, `orkhan`; все пять тем проходят параметрические контрастные тесты и доступны из UI-переключателя в профиле и DEV-галереи предпросмотра.
+Цель шага: довести движок до единственного источника истины. Компилятор шага 2 становится тем, что реально применяется в рантайме; legacy-слой и переходная тема `light` удаляются; реестр встроенных тем становится шестёркой канона `fairy`, `shasui`, `ice-kingdom`, `gobus`, `orkhan`, `ordinary`; все шесть тем проходят параметрические контрастные тесты и доступны из UI-переключателя в профиле и DEV-галереи предпросмотра.
 
 ---
 
@@ -15,14 +15,14 @@
 | Входит | Не входит |
 |---|---|
 | Удаление `LEGACY_THEME_DEFINITIONS` и переходной фикстуры эффективной темы; компилятор как источник истины | Бэкенд `Core/Theme`, синхронизация тем с аккаунтом (шаги 5–6) |
-| Пять встроенных тем по seed-таблице канона §2.6; удаление переходной темы `light` | Темы по страницам, резолвер назначений и `CardTable -> orkhan` (шаг 7) |
-| Параметрическая проверка контраста всех пар §4.2–4.3 по пяти темам, светлым и тёмным | Редактор пользовательской темы (шаг 8) |
+| Шесть встроенных тем по seed-таблице канона §2.6; удаление переходной темы `light` | Темы по страницам, резолвер назначений и `CardTable -> orkhan` (шаг 7) |
+| Параметрическая проверка контраста всех пар §4.2–4.3 по шести темам, светлым и тёмным | Редактор пользовательской темы (шаг 8) |
 | Аудит тёмных режимов: тени, overlay/scrim, иконки, изображения; аудит R4-оверлеев со `removeWhen` шага 4 | Контентная палитра как отдельный трек (шаг 10) |
 | UI-переключатель темы в профиле (локально, без бэкенда) и DEV-галерея предпросмотра | Публикация/обмен темами, быстрый переключатель в топбаре (открытые вопросы роудмапа §7) |
 | Правка allowlist ратчета по итогам аудита | `draft-front_1.2ds/src/modules/Cards/CardTable/**` |
 | | Правки `docs/tr/ui-system.md`, doc-index, канона и роудмапа (делает менеджер) |
 
-Отдельно: dev-сервер фронтенда запускает пользователь, агент его не запускает и не трогает. Рабочее дерево содержит изменения параллельных сессий — читать только. `composer docs-map`/`docs-check` в шаге не запускаются. Код `Cards/CardTable/**` не меняется, но глобальные изменения (`border-opacity: 1`, `.v-overlay__scrim`, shadow-переменные, пять тем) влияют и на него: read-only визуальная проверка входит в §10, полноценная проверка стола — в его отдельной сессии.
+Отдельно: dev-сервер фронтенда запускает пользователь, агент его не запускает и не трогает. Рабочее дерево содержит изменения параллельных сессий — читать только. `composer docs-map`/`docs-check` в шаге не запускаются. Код `Cards/CardTable/**` не меняется, но глобальные изменения (`border-opacity: 1`, `.v-overlay__scrim`, shadow-переменные, шесть тем) влияют и на него: read-only визуальная проверка входит в §10, полноценная проверка стола — в его отдельной сессии.
 
 ---
 
@@ -30,15 +30,15 @@
 
 1. **Компилятор становится источником истины полностью.** `ThemeManager.getDefinition` больше не ищет эквивалент в legacy-слое, а компилирует seed (с кэшем в памяти). `LEGACY_THEME_DEFINITIONS.ts` удаляется целиком вместе с импортами в `plugins/vuetify.ts`, `themeManager.ts` и тестах.
 2. **`plugins/vuetify.ts` регистрирует скомпилированные встроенные темы при создании Vuetify.** `defaultTheme` остаётся `fairy`, но `fairy` обязана существовать к моменту `app.use(vuetify)`: `genCssVariables` в Vuetify 3.12.11 падает на `undefined`-теме. Новый `ThemeManager.getBuiltInDefinitions()` возвращает `Record<string, ThemeDefinition>` из зарегистрированных встроенных тем через тот же кэш `getDefinition`.
-3. **Переходная фикстура эффективной темы удаляется, а не обновляется.** `__tests__/Service/Theme/vuetifyThemeSnapshot.ts` снимает эффективные `computedThemes.light`/`fairy` и фрагмент `:root` legacy-слоя. После удаления legacy и темы `light` она проверяет несуществующее состояние. Взамен — параметрические проверки пяти встроенных тем на реальном `createVuetify` (имя, доставленные токены, служебные переменные), без снимка целиком.
+3. **Переходная фикстура эффективной темы удаляется, а не обновляется.** `__tests__/Service/Theme/vuetifyThemeSnapshot.ts` снимает эффективные `computedThemes.light`/`fairy` и фрагмент `:root` legacy-слоя. После удаления legacy и темы `light` она проверяет несуществующее состояние. Взамен — параметрические проверки шести встроенных тем на реальном `createVuetify` (имя, доставленные токены, служебные переменные), без снимка целиком.
 4. **`light` уходит из реестра встроенных тем, но остаётся зарезервированным именем.** `RESERVED_THEME_REFS` остаётся `['system', 'light', 'dark']`: `light` и `dark` — базовые темы Vuetify, с которыми `ThemeManager` сливает тему пользователя (`ensureRegistered`), и пользовательская тема не должна занимать эти имена. Комментарий в константе фиксирует это.
 5. **Пять тем хранятся в одном реестре `BUILTIN_THEMES.ts`** как `AppTheme[]` с seed из канона §2.6 и названиями из роудмапа §0: Фейская, Шасуи, Ледяное королевство, Гобус, Орхан. Порядок массива — порядок канона.
 6. **Колонка `on-primary` seed-таблицы не является seed.** `ThemeSeeds` не содержит `on-primary`; компилятор выводит его по максимальному контрасту. Значения канона (чистые белый/чёрный) — ориентир: `pickAccessibleOn` строит тонированные кандидаты и при необходимости сдвигает их до порога, поэтому точный результат проверяется контрастом, а не равенством таблице.
 7. **Параметрические тесты шага 2 не переписываются, а переиспользуют единый канонический фикстур-набор.** Пять seed-наборов выносятся в `__tests__/Service/Theme/canonThemeFixtures.ts` (`CANON_THEME_FIXTURES`, один экспорт) и используются `ThemeCompiler.test.ts` (контраст) и `ThemeRegistry.test.ts` (состав реестра совпадает с каноном). Так реестр и тест компилятора не расходятся молча.
-8. **Контрастный тест обязан покрывать все пары канона §4.3**, а не только те, что уже были: все `on-<family>/<family>` и `on-*-container/*-container`, `primary`/`secondary` к `surface` и `background`, `on-background/background`, `on-surface/surface` и `on-surface/background`, `on-surface-variant` к `surface` и `surface-variant`, `border`/`border-strong`/`focus-ring`, `on-surface-inverse/surface-inverse`, `on-primary/primary-hover`. Дополнительно для пяти встроенных тем проверяется `error|warning|success|info/surface ≥ 4.5` (текстовая роль): текущие seed и `FEEDBACK_COLORS` дают минимум 5.27, порог 3 канона остаётся нижней границей компилятора.
-9. **`on-info` исправляется самим включением компилятора.** В legacy-слое Vuetify автогенерировал `on-info` (`#fff`, контраст ≈3.6 к `#ff00a8` и ≈3.1 к `#2196F3`). Скомпилированная тема задаёт `on-info` явно через `pickAccessibleOn`; отдельной правки `GameChatTab.vue:103` не требуется, но пара `on-info/info ≥ 4.5` проверяется по всем пяти темам.
+8. **Контрастный тест обязан покрывать все пары канона §4.3**, а не только те, что уже были: все `on-<family>/<family>` и `on-*-container/*-container`, `primary`/`secondary` к `surface` и `background`, `on-background/background`, `on-surface/surface` и `on-surface/background`, `on-surface-variant` к `surface` и `surface-variant`, `border`/`border-strong`/`focus-ring`, `on-surface-inverse/surface-inverse`, `on-primary/primary-hover`. Дополнительно для шести встроенных тем проверяется `error|warning|success|info/surface ≥ 4.5` (текстовая роль): текущие seed и `FEEDBACK_COLORS` дают минимум 5.27, порог 3 канона остаётся нижней границей компилятора.
+9. **`on-info` исправляется самим включением компилятора.** В legacy-слое Vuetify автогенерировал `on-info` (`#fff`, контраст ≈3.6 к `#ff00a8` и ≈3.1 к `#2196F3`). Скомпилированная тема задаёт `on-info` явно через `pickAccessibleOn`; отдельной правки `GameChatTab.vue:103` не требуется, но пара `on-info/info ≥ 4.5` проверяется по всем шести темам.
 10. **R4-оверлеи со `removeWhen` шага 4 проходят аудит и мигрируют на семантические токены.** Правило разделяет два случая. **Read-only HUD** (текст и нативные элементы, без Vuetify-контролов): `SceneCanvas` legend/levels, `ScenePerfOverlay` → `surface-inverse`/`on-surface-inverse` с alpha; границы и hover внутри inverse-панели — `rgba(var(--v-theme-on-surface-inverse), …)`, не `border`; предупреждающий HUD — `warning-container`/`on-warning-container`. **HUD с Vuetify-контролами**: `SceneOverlayControls` (`v-btn`), `ScenePreviewActorPanel` (`v-chip`, `SceneDistanceField`), панель `SceneFxLabPage` (`v-select`/`v-slider`/`v-btn`) → обычная `surface`/`on-surface`, потому что дети Vuetify берут `on-*` от темы страницы, а не от фона родителя. Страничный хром (`SceneEditorSurface`, `SceneFxLabPage`) следует обычной теме; вода-переключатель в `SceneEditorSurface` — интерактивный Vuetify-контрол, а не read-only HUD, поэтому следует теме. Причина: это DOM-хром вокруг контента (канон §1), а не контент; фиксированный тёмный хром не читается в светлой теме и не проверяется контрастом.
-11. **`border-opacity: 1` сохраняется, но Vuetify-потребители аудируются.** Значение 1 нужно для 3:1 интерактивных границ (канон §4.2, §10). При этом Vuetify использует ту же переменную не только как границу, но и как opacity декоративных элементов. Решение: оставить 1 для структурных внешних границ (`VCard`, `VSheet`, `VTable`-рамка, `VList`, `VChip`, `VBtn` outlined, `VExpansionPanel`, `VNavigationDrawer`, `VBottomNavigation`), но переопределить разделители, треки и overlay: `VDivider` → `divider`; `VProgressLinear__background`/`__buffer` и `VProgressCircular`-трек → `.12`; строки `VTable`/`VDataTable` и линию `VTimeline` → `divider`; overlay активной `v-pagination` → `var(--v-activated-opacity, .12)`. `VSkeletonLoader` в приложении не используется и фиксируется риском. Точных строк `rgba(var(--v-border-color), var(--v-border-opacity))` — 90 в 53 файлах, 91-я — `FilterBar.vue:155` с `0.7`; все классифицируются по роли (структурная граница остаётся, разделитель уходит на `divider` или явную alpha).
+11. **`border-opacity: 1` сохраняется, но Vuetify-потребители аудируются.** Значение 1 нужно для мягкого порога `border` (1.4:1; канон §4.2, §10), а контуры интерактивных контролов идут через непрозрачный `border-strong` (3:1). При этом Vuetify использует ту же переменную не только как границу, но и как opacity декоративных элементов. Решение: оставить 1 для структурных внешних границ (`VCard`, `VSheet`, `VTable`-рамка, `VList`, `VChip`, `VBtn` outlined, `VExpansionPanel`, `VNavigationDrawer`, `VBottomNavigation`), но переопределить разделители, треки и overlay: `VDivider` → `divider`; `VProgressLinear__background`/`__buffer` и `VProgressCircular`-трек → `.12`; строки `VTable`/`VDataTable` и линию `VTimeline` → `divider`; overlay активной `v-pagination` → `var(--v-activated-opacity, .12)`. `VSkeletonLoader` в приложении не используется и фиксируется риском. Точных строк `rgba(var(--v-border-color), var(--v-border-opacity))` — 90 в 53 файлах, 91-я — `FilterBar.vue:155` с `0.7`; все классифицируются по роли (структурная граница остаётся, разделитель уходит на `divider` или явную alpha).
 12. **Служебные переменные Vuetify в `global.css` исправляются: `--v-shadow-color` и `--v-focus-ring-color` приходят RGB-триплетом, а не цветом.** `genCssVariables` (Vuetify 3.12.11) парсит любое строковое значение, начинающееся с `#`, и печатает `r, g, b`. Поэтому `color-mix(… var(--v-shadow-color) …)` и `outline: 2px solid var(--v-focus-ring-color)` невалидны. Правильно: `rgb(var(--v-shadow-color, var(--v-theme-on-surface)))` и `rgb(var(--v-focus-ring-color, var(--v-theme-primary)))`.
 13. **`COMPILER_VERSION` увеличивается 1 → 2.** Формулы не меняются, но меняется источник палитры (legacy → компилятор) и кэш шага 3 хранит legacy `background`/`activeRef: light`; старый кэш обязан инвалидироваться до появления раннего фона шага 6. Дальнейшая доводка seed или констант компилятора в этом шаге тоже требует версии 2 (или выше).
 14. **Переключатель в профиле регистрируется в `main.ts`, а не в `Core/User/init.ts`.** `registerProfileSection` — точка расширения хоста `Core/User`; `Core/UI` не может импортировать `Core/User` (Core — фундамент), поэтому композиция делается в composition root, как и предписывает `frontend-rules.md` §2. Секция использует `useAppTheme` и пишет выбор в локальный кэш `guest` до шага 6.
@@ -55,7 +55,7 @@
 - `src/modules/Core/UI/Service/Theme/ThemeManager.ts` (124 строки): конструктор `(registry, storage, compiler, resolver, equivalentDefinitions)`; `getDefinition` сначала возвращает legacy-эквивалент, потом компилирует; `applyTheme` сливает новые темы с базовой `light`/`dark`; `normalizeRef` откатывает неизвестный ref к `fairy`.
 - `src/modules/Core/UI/Service/Instance/themeManager.ts`: синглтон передаёт `LEGACY_THEME_DEFINITIONS` пятым аргументом.
 - `src/main.ts`: порядок `app.use(vuetify)` → `themeManager.applyInitial` → `router.afterEach` → `app.use(router)` → `mount`; DEV-блок `window.__appTheme` (`list`/`get`/`set`).
-- `ThemeCompiler` (394 строки) реализует полную деривацию 39 токенов, фиксированные feedback-семейства и внутреннюю проверку контраста. Он уже сейчас принимает все пять seed-тем канона: `npx vitest run src/modules/Core/UI/__tests__/Service/Theme/ThemeCompiler.test.ts` — 95 тестов зелёные (2026-12-20).
+- `ThemeCompiler` (394 строки) реализует полную деривацию 39 токенов, фиксированные feedback-семейства и внутреннюю проверку контраста. Он уже сейчас принимает все шесть seed-тем канона: `npx vitest run src/modules/Core/UI/__tests__/Service/Theme/ThemeCompiler.test.ts` — 95 тестов зелёные (2026-12-20).
 - `ThemeManager.test.ts` сравнивает эффективные `computedThemes.light`/`fairy` и `:root` с `VUETIFY_THEME_SNAPSHOT` (`vuetifyThemeSnapshot.ts`, шапка `// TODO(step 4): удалить вместе с LEGACY_THEME_DEFINITIONS`).
 
 ### 3.2 Реестр, хранение и потребители `light`
@@ -89,7 +89,7 @@
 
 ---
 
-## 4. Реестр пяти встроенных тем
+## 4. Реестр шести встроенных тем
 
 ### 4.1 Seed-таблица
 
@@ -97,11 +97,12 @@
 
 | ref | title | mode | primary | surface | secondary | tint |
 |---|---|---|---|---|---|---|
-| `fairy` | Фейская | light | `#bd1577` | `#fdf2f8` | `#7b4bb7` | `#f9dcec` |
+| `fairy` | Фейская | light | `#d60069` | `#fff7fb` | `#9a46a0` | `#fdebf3` |
 | `shasui` | Шасуи | dark | `#ff7ac8` | `#201320` | `#b388ff` | `#120a11` |
-| `ice-kingdom` | Ледяное королевство | light | `#1565a8` | `#f2f8fd` | `#2a6f8f` | `#dcecf8` |
+| `ice-kingdom` | Ледяное королевство | light | `#1867c0` | `#f0f5fa` | `#2a6f8f` | `#fbfdff` |
 | `gobus` | Гобус | light | `#6f5119` | `#f3e8cd` | `#4c6029` | `#e9d9b5` |
 | `orkhan` | Орхан | dark | `#8ab4ff` | `#141a26` | `#d9b36a` | `#0b0f17` |
+| `ordinary` | Обыденность | light | `#1867c0` | `#fafafa` | `#2b6f9c` | `#fcfcfc` |
 
 `on-primary` из канона (чистые белый для `fairy`/`ice-kingdom`/`gobus`, чёрный для `shasui`/`orkhan`) — ориентир, а не поле seed и не точное ожидаемое значение: `pickAccessibleOn` строит тонированные кандидаты и при необходимости сдвигает их до порога. Результат проверяется контрастом `on-primary/primary ≥ 4.5`, а не равенством таблице. `schemaVersion` берётся из `CURRENT_SEED_SCHEMA_VERSION` (1).
 
@@ -154,8 +155,8 @@ getDefinition(ref): ThemeDefinition  // normalize → cache → registry → com
 `vuetifyThemeSnapshot.ts` удаляется. Взамен в `ThemeManager.test.ts`:
 
 1. `createVuetify({ theme: { defaultTheme: 'fairy', themes: manager.getBuiltInDefinitions() } })`;
-2. `theme.themes.value` содержит `fairy`, `shasui`, `ice-kingdom`, `gobus`, `orkhan` плюс базовые `light`/`dark`;
-3. параметрически по пяти темам: `applyTheme` выставляет имя, `computedThemes[ref].dark === (mode === 'dark')`, `computedThemes[ref].colors.primary` равен `themeCompiler.compile(seeds).colors.primary`, присутствуют служебные ключи базовой темы (`surface-light`, `high-emphasis-opacity`);
+2. `theme.themes.value` содержит `fairy`, `shasui`, `ice-kingdom`, `gobus`, `orkhan`, `ordinary` плюс базовые `light`/`dark`;
+3. параметрически по шести темам: `applyTheme` выставляет имя, `computedThemes[ref].dark === (mode === 'dark')`, `computedThemes[ref].colors.primary` равен `themeCompiler.compile(seeds).colors.primary`, присутствуют служебные ключи базовой темы (`surface-light`, `high-emphasis-opacity`);
 4. `computedThemes[ref].colors` не содержит ключей вне 39 канонических токенов и allowlist Vuetify §3.4 (служебные `surface-bright`, `surface-light`, `primary-darken-1`, `secondary-darken-1`; автогенерируемые `on-*` без собственного токена; `theme-kbd`/`theme-on-kbd`/`theme-code`/`theme-on-code`);
 5. сгенерированный `:root` содержит `--v-border-opacity: 1`, все 37 `--v-theme-*` токенов из `ThemeColors` (39 канонических минус `focus-ring`/`shadow-color`) и `--v-border-color`/`--v-shadow-color`/`--v-focus-ring-color` в виде триплетов `r, g, b` (регрессия к §7.6);
 6. в `theme.styles.value` есть блок `.v-theme--<ref>` с тем же набором `--v-theme-*` и `color-scheme` по `dark`.
@@ -169,9 +170,9 @@ getDefinition(ref): ThemeDefinition  // normalize → cache → registry → com
 | Файл | Изменение |
 |---|---|
 | `BUILTIN_THEMES.ts` | запись `light` удалена |
-| `ThemeRegistry.test.ts` | список пяти ref, `has('light') === false`, длина 5 |
+| `ThemeRegistry.test.ts` | список шести ref, `has('light') === false`, длина 6 |
 | `ThemeManager.test.ts` | сценарии на `gobus`/`orkhan`/`shasui`/`ice-kingdom`; `light` добавлен в кейс «неизвестный ref → fairy» |
-| `useAppTheme.test.ts` | `applyTheme('gobus')` вместо `light`; список тем — пять |
+| `useAppTheme.test.ts` | `applyTheme('gobus')` вместо `light`; список тем — шесть |
 | `ThemeStorage.test.ts` | round-trip с `gobus` вместо `light`; `light`/`dark` остаются мусором в `last-active` |
 | `RESERVED_THEME_REFS.ts` | значения не меняются, добавлен комментарий |
 | `plugins/vuetify.ts` | legacy-определение `light` больше не регистрируется; базовая Vuetify `light` остаётся |
@@ -187,7 +188,7 @@ getDefinition(ref): ThemeDefinition  // normalize → cache → registry → com
 - `ThemeMode`, `'light'`/`'dark'` как режимы и базовые темы Vuetify.
 - `ThemeStorage` с ключами гостя/пользователя и отказом от `system`.
 - `ThemeResolver` (четыре уровня) без изменений: карты страниц появятся в шаге 7.
-- `window.__appTheme`: после шага 4 `list()` возвращает пять тем, `set('light')` нормализует в `fairy`.
+- `window.__appTheme`: после шага 4 `list()` возвращает шесть тем, `set('light')` нормализует в `fairy`.
 - `focus-ring`/`shadow-color` в `variables` (не в `colors`).
 
 ---
@@ -209,14 +210,15 @@ getDefinition(ref): ThemeDefinition  // normalize → cache → registry → com
 | `on-surface-inverse/surface-inverse` | 4.5 | §3.2, §4.3 |
 | `primary/surface`, `primary/background`, `secondary/surface`, `secondary/background` | 4.5 | §3.2, §4.3 |
 | `error/surface`, `warning/surface`, `success/surface`, `info/surface` | 3 (компилятор) + 4.5 (тест текстовой роли) | §4.3 |
-| `border/surface`, `border-strong/surface`, `focus-ring/background` | 3 | §3.2, §4.2 |
+| `border/surface` | 1.4 | §3.2, §4.2 |
+| `border-strong/surface`, `focus-ring/background` | 3 | §3.2, §4.2 |
 | `divider/surface` | относительная: `divider < border` | §3.2, §6.4 плана 2 |
 
 Инварианты дополнительно: `surface-raised` светлее `surface`; в тёмной теме производный зазор `surface/background` 4–8 % (или явный tint); `scrollbar` в коридоре `[1.5, контраст primary/surface]`; `dark === (mode === 'dark')`; детерминизм и отсутствие мутации seed.
 
-### 6.2 Параметризация по пяти темам
+### 6.2 Параметризация по шести темам
 
-`ThemeCompiler.test.ts` гоняет `describe.each(CANON_THEME_FIXTURES)` — пять тем канона, 3 светлых и 2 тёмных, плюс локальные граничные фикстуры (`minimal-light`, `minimal-dark`, `far-tint-dark`, `surface-boundary-light`, `surface-boundary-dark`). Для каждой темы проверяются: 39 доставленных токенов (37 `colors` + `focus-ring`/`shadow-color` в `variables`), формат `#rrggbb`, `dark`, все пары §6.1, `divider < border`, `surface-raised`, зазор фона, `scrollbar`, детерминизм.
+`ThemeCompiler.test.ts` гоняет `describe.each(CANON_THEME_FIXTURES)` — шесть тем канона, 3 светлых и 2 тёмных, плюс локальные граничные фикстуры (`minimal-light`, `minimal-dark`, `far-tint-dark`, `surface-boundary-light`, `surface-boundary-dark`). Для каждой темы проверяются: 39 доставленных токенов (37 `colors` + `focus-ring`/`shadow-color` в `variables`), формат `#rrggbb`, `dark`, все пары §6.1, `divider < border`, `surface-raised`, зазор фона, `scrollbar`, детерминизм.
 
 Негативные кейсы не меняются: невалидный `mode`, отсутствие `primary`/`surface`, чужой `schemaVersion`, битый hex, лишний ключ, чистые `#ffffff`/`#000000` в `surface`/`tint`, низкий контраст `primary/surface`, среднесерый `surface`.
 
@@ -237,7 +239,7 @@ getDefinition(ref): ThemeDefinition  // normalize → cache → registry → com
 
 ### 7.1 R4-записи шага 4: файлы и решения
 
-Все пути — от `draft-front_1.2ds`. Классификация: **read-only HUD** (только текст и нативные элементы) → `surface-inverse`/`on-surface-inverse`; **HUD с Vuetify-контролами** → обычная `surface`/`on-surface`, потому что дети Vuetify берут `on-*` от темы страницы, а не от фона родителя; **страничный хром** → `background`/`surface`/`on-surface`. В inverse-панелях границы и hover задаются `rgba(var(--v-theme-on-surface-inverse), …)`, а не токеном `border` (его 3:1 гарантирован только к `surface`); предупреждения — `warning-container`/`on-warning-container`, ошибки — `error-container`/`on-error-container`.
+Все пути — от `draft-front_1.2ds`. Классификация: **read-only HUD** (только текст и нативные элементы) → `surface-inverse`/`on-surface-inverse`; **HUD с Vuetify-контролами** → обычная `surface`/`on-surface`, потому что дети Vuetify берут `on-*` от темы страницы, а не от фона родителя; **страничный хром** → `background`/`surface`/`on-surface`. В inverse-панелях границы и hover задаются `rgba(var(--v-theme-on-surface-inverse), …)`, а не токеном `border` (его порог 1.4:1 и `border-strong` 3:1 гарантированы только к `surface`); предупреждения — `warning-container`/`on-warning-container`, ошибки — `error-container`/`on-error-container`.
 
 | Файл | Записи allowlist | Сейчас | Решение шага 4 | Итог allowlist |
 |---|---|---|---|---|
@@ -277,10 +279,10 @@ getDefinition(ref): ThemeDefinition  // normalize → cache → registry → com
 | Потребитель Vuetify | Где/сколько | Решение |
 |---|---|---|
 | `VProgressLinear` (`__background`, `__buffer`) | 31 использование вне `CardTable` | Явный override: `.v-progress-linear__background, .v-progress-linear__buffer { opacity: .12; }` — трек не сливается с indeterminate-полосой |
-| `VCard` `border` | 31 | Структурная внешняя граница: оставить 1 (solid `border`, 3:1); визуальная проверка в галерее |
+| `VCard` `border` | 31 | Структурная внешняя граница: оставить 1 (`border` — мягкий, 1.4:1); визуальная проверка в галерее |
 | `VSheet` `border` | 14 | Структурная внешняя граница: оставить 1 |
 | `VTable`/`VDataTable` | 16 таблиц вне `CardTable` | Внешнюю рамку/шапку оставить на `border`; строки и разделители — `rgb(var(--v-theme-divider))` (`.v-table .v-table__wrapper > table > tbody > tr > td`, `thead > tr > th`) |
-| `VBtn` (outlined) | массово | Оставить 1: граница кнопки — интерактивная, 3:1 полезен |
+| `VBtn` (outlined) | массово | Оставить 1 на `--v-border-color`: Vuetify-компоненты следуют мягкому `border`; контуры кастомных интерактивных контролов переведены на `border-strong` (3:1) |
 | `VBtn` overlay активной `v-pagination` | 7 `v-pagination` | Override: `.v-pagination .v-pagination__item--is-active .v-btn__overlay { opacity: var(--v-activated-opacity, .12); }` |
 | `VTimeline` | 2 | Линия/разделитель → `rgb(var(--v-theme-divider))` |
 | `VDivider` | 87, ни одного с `color` | Override: `.v-divider:not([class*='text-']) { opacity: 1; border-color: rgb(var(--v-theme-divider)); }`; цветной `color`-проп сохраняется |
@@ -288,7 +290,7 @@ getDefinition(ref): ThemeDefinition  // normalize → cache → registry → com
 | `VList`/`VListItem`, `VChip`, `VExpansionPanel`, `VNavigationDrawer`, `VBottomNavigation` | — | Оставить 1: структурные границы; визуальный аудит |
 | `.border*`-утилита | 51 | Оставить 1 для структурной границы; где нужна тонкая линия — `.border-divider` или явная alpha |
 | `VSkeletonLoader` | не используется | Риск: при появлении нужен локальный opacity-override, иначе кости станут сплошного цвета `on-surface` |
-| `rgba(var(--v-border-color), var(--v-border-opacity))` в коде | 90 строк + `FilterBar.vue:155` с `0.7`, 53 файла | Классифицировать по роли: структурная граница карточки/поля остаётся; тонкий разделитель → `rgb(var(--v-theme-divider))` или явная alpha. Крупные файлы: `InventoryItemRow.vue` 13, `EditorAbilityRow.vue` 5, `EditorStageRail.vue` 4, `NotesPage.vue` 4 |
+| `rgba(var(--v-border-color), var(--v-border-opacity))` в коде | структурные потребители + 12 интерактивных контролов | Структурные карточки/панели/превью/свотчи остаются на мягком `border`; интерактивные контролы (`LightButton`, `DimensionalNumberInput`, `DimensionalNumberField`, `ThemeColorField`, `CharacteristicsTab`, `EditorInnateMatrix`, `EditorAbilityRow.__add`, `EditorStageRail__index`, `ItemModifierPickerDialog`, `MapSymbolPanel`, `RichTextEditor`, `RuleDescriptionEditor`) переведены на `rgb(var(--v-theme-border-strong))`. `FilterBar` — структурный контейнер: мягкая граница и деликатный hover на `primary-container`; попап фильтра — тень `elevation="8"` вместо `variant="outlined"` (чёрный `currentColor`). Тонкие разделители — `divider` или явная alpha |
 
 Критерий приёмки: в галерее и на основных страницах нет «тяжёлых» линий у чипов/списков/таблиц; `v-divider` не ярче `border`; трек `v-progress-linear` не сливается с полосой; активная страница пагинации не залита сплошным overlay; у интерактивных элементов граница видна.
 
@@ -367,7 +369,7 @@ Core/UI/Composables/useThemePreview.ts              // activeTheme + compiled pa
 
 - Кнопка «Галерея темы» показывается в `ThemeProfileSection` только при `import.meta.env.DEV`; `ThemeGalleryDialog` подключается через `import.meta.env.DEV ? defineAsyncComponent(...) : null`, чтобы production-бандл не содержал компонент. Это статический guard; фактическая проверка отсутствия галереи в production-бандле делается при релизной сборке пользователем (шаг 9), потому что `vite build` в этом шаге не запускается.
 - Диалог закрывается по Esc (нативное поведение `VDialog`) и явной кнопкой закрытия с `aria-label="Закрыть галерею"`; focus trap и возврат фокуса обеспечивает `VDialog`.
-- Внутри: селектор пяти тем, все 39 токенов (37 цветов + `focus-ring`/`shadow-color` из `variables`), образцы `v-btn` (все варианты), `v-text-field`, `v-card` (elevation 0/4/8 и `border`), `v-sheet border`, `v-alert` error/warning/success/info, `v-chip`, `v-tabs`, `v-table` (шапка и строки), `v-list`, `v-expansion-panels`, `v-progress-circular`, `v-progress-linear` (determinate/indeterminate), `v-skeleton-loader`, `v-divider`, `v-pagination`, `v-timeline`, `v-menu` (дефолтная и цветная поверхность), `v-dialog` (дефолтная и цветная поверхность), `v-snackbar`, `v-tooltip`, `v-badge`, `.border*`-утилита, иконки на цветных фонах, аватар-заглушка изображения.
+- Внутри: селектор шести тем, все 39 токенов (37 цветов + `focus-ring`/`shadow-color` из `variables`), образцы `v-btn` (все варианты), `v-text-field`, `v-card` (elevation 0/4/8 и `border`), `v-sheet border`, `v-alert` error/warning/success/info, `v-chip`, `v-tabs`, `v-table` (шапка и строки), `v-list`, `v-expansion-panels`, `v-progress-circular`, `v-progress-linear` (determinate/indeterminate), `v-skeleton-loader`, `v-divider`, `v-pagination`, `v-timeline`, `v-menu` (дефолтная и цветная поверхность), `v-dialog` (дефолтная и цветная поверхность), `v-snackbar`, `v-tooltip`, `v-badge`, `.border*`-утилита, иконки на цветных фонах, аватар-заглушка изображения.
 - Секции галереи повторяют пункты аудита §7: «границы и border-opacity», «тени и elevation», «overlay/scrim», «`surface-raised` и меню/диалоги», «иконки», «изображения».
 - Логика: `useThemePreview` возвращает `{ activeRef, activeTheme, themes, applyTheme, palette }`; `palette` — `computed(() => themeCompiler.compile(activeTheme.seeds))`, собранный в `ThemePalette` (39 токенов). В `.vue` нет расчётов, только рендер.
 - Галерея не участвует в разрешении темы страницы и не использует `v-theme-provider`: она меняет глобальную тему через тот же `ThemeManager`, что и профиль.
@@ -379,9 +381,9 @@ Core/UI/Composables/useThemePreview.ts              // activeTheme + compiled pa
 | Файл | Что проверяется |
 |---|---|
 | `Core/UI/__tests__/Service/Theme/ThemeCompiler.test.ts` | Пять тем из `CANON_THEME_FIXTURES` + граничные фикстуры: 39 токенов, формат, `dark`, все пары §6.1, `divider < border`, `surface-raised`, зазор фона, `scrollbar`, детерминизм; негативные seed |
-| `Core/UI/__tests__/Service/Theme/ThemeRegistry.test.ts` | Ровно пять встроенных ref в порядке канона; `light` отсутствует; seed каждой темы равен `CANON_THEME_FIXTURES`; дубликат/формат/резерв; `fairy` нельзя удалить; `list` не мутирует; длина 5 |
-| `Core/UI/__tests__/Service/Theme/ThemeManager.test.ts` | `getBuiltInDefinitions` даёт пять тем; параметрически по пяти: `applyTheme` меняет имя, `dark`-флаг, скомпилированные цвета, служебные ключи базовой темы; ключи `computedThemes[ref].colors` в пределах канона + allowlist §3.4; в `:root` `--v-border-opacity: 1`, все 37 `--v-theme-*` и триплеты `--v-shadow-color`/`--v-focus-ring-color`; блок `.v-theme--<ref>`; неизвестные ref (`system`, `dark`, `light`, `unknown`) → `fairy`; initial из кэша; кэш пишется; `applyForRoute` не сбрасывает выбор; повторное применение не вызывает `change`; merge пользовательской темы со служебными ключами; откат пользовательской темы |
-| `Core/UI/__tests__/Composables/useAppTheme.test.ts` | `activeRef`/`activeTheme`/`themes` (пять); `applyTheme('gobus')` меняет и сохраняет; неизвестный ref → `fairy`; `localStorage` чистится |
+| `Core/UI/__tests__/Service/Theme/ThemeRegistry.test.ts` | Ровно шесть встроенных ref в порядке канона; `light` отсутствует; seed каждой темы равен `CANON_THEME_FIXTURES`; дубликат/формат/резерв; `fairy` нельзя удалить; `list` не мутирует; длина 6 |
+| `Core/UI/__tests__/Service/Theme/ThemeManager.test.ts` | `getBuiltInDefinitions` даёт шесть тем; параметрически по шести: `applyTheme` меняет имя, `dark`-флаг, скомпилированные цвета, служебные ключи базовой темы; ключи `computedThemes[ref].colors` в пределах канона + allowlist §3.4; в `:root` `--v-border-opacity: 1`, все 37 `--v-theme-*` и триплеты `--v-shadow-color`/`--v-focus-ring-color`; блок `.v-theme--<ref>`; неизвестные ref (`system`, `dark`, `light`, `unknown`) → `fairy`; initial из кэша; кэш пишется; `applyForRoute` не сбрасывает выбор; повторное применение не вызывает `change`; merge пользовательской темы со служебными ключами; откат пользовательской темы |
+| `Core/UI/__tests__/Composables/useAppTheme.test.ts` | `activeRef`/`activeTheme`/`themes` (шесть); `applyTheme('gobus')` меняет и сохраняет; неизвестный ref → `fairy`; `localStorage` чистится |
 | `Core/UI/__tests__/Service/Theme/ThemeStorage.test.ts` | round-trip `guest`/`user-12` на реальном встроенном ref; мусор и `light`/`dark` в `last-active`; чужая `compilerVersion`; битый JSON |
 | `Core/UI/__tests__/Service/Theme/ThemeResolver.test.ts` | Без изменений: четыре уровня, `routeName === undefined`, пустые карты |
 
@@ -391,7 +393,7 @@ Core/UI/Composables/useThemePreview.ts              // activeTheme + compiled pa
 
 ## 10. Ручной smoke
 
-Dev-сервер запускает пользователь. Переключение — новый селектор в профиле или `window.__appTheme.set('<ref>')`. Для каждой из пяти тем (`fairy`, `shasui`, `ice-kingdom`, `gobus`, `orkhan`) пройти:
+Dev-сервер запускает пользователь. Переключение — новый селектор в профиле или `window.__appTheme.set('<ref>')`. Для каждой из шести тем (`fairy`, `shasui`, `ice-kingdom`, `gobus`, `orkhan`, `ordinary`) пройти:
 
 | Экран | Что проверять |
 |---|---|
@@ -403,7 +405,7 @@ Dev-сервер запускает пользователь. Переключе
 | Игра/сессия/чат | `GameChatTab` бейдж `info/on-info`; диалоги; меню |
 | Scene/Map | `SceneCanvas` HUD, `ScenePerfOverlay`, `SceneEditorSurface` (включая воду-переключатель), `SceneOverlayControls`, `ScenePreviewActorPanel`, `SceneFxLabPage` |
 | Cards (наборы/колоды) | превью не перекрашены, хром читается |
-| CardTable (read-only) | глобальные overrides (`border-opacity`, `.v-overlay__scrim`, shadow-переменные, пять тем) не ломают стол; код не меняется, полноценная проверка — отдельная сессия |
+| CardTable (read-only) | глобальные overrides (`border-opacity`, `.v-overlay__scrim`, shadow-переменные, шесть тем) не ломают стол; код не меняется, полноценная проверка — отдельная сессия |
 | Галерея | все токены/компоненты, границы, `v-progress-linear`, `v-pagination`, строки `v-table`, `v-timeline`, `surface-raised` в меню/диалоге, тени, overlay, иконки, изображения; Esc и кнопка закрытия закрывают диалог |
 | Клавиатура | Tab по интерактивным элементам: видимый `focus-visible`; Enter/Space на карточках темы и кнопках; Esc в галерее |
 | Изображения/аватары | не перекрашены, подписи и рамки читаются |
@@ -421,31 +423,31 @@ Dev-сервер запускает пользователь. Переключе
 | # | Этап | Работа | Команда | Зелёный результат |
 |---|---|---|---|---|
 | 1 | Baseline | Ничего не менять: зафиксировать текущие числа ратчета (41 запись), 91 строку `--v-border-color` (90 точных + 1 с `0.7`) и зелёные тесты темы | `cd draft-front_1.2ds && npm run theme:ratchet && npx vitest run src/modules/Core/UI/__tests__/Service/Theme src/modules/Core/UI/__tests__/Composables/useAppTheme.test.ts` | Ratchet зелёный, тесты темы зелёные; baseline записан в отчёт |
-| 2 | Реестр, legacy, `light`, `COMPILER_VERSION=2` | Пять тем в `BUILTIN_THEMES`; удалить `LEGACY_THEME_DEFINITIONS` и `vuetifyThemeSnapshot`; обновить `ThemeManager`, синглтон, `plugins/vuetify.ts`, тесты; bump версии | `npx vitest run src/modules/Core/UI/__tests__/Service/Theme src/modules/Core/UI/__tests__/Composables/useAppTheme.test.ts && npx vue-tsc --noEmit` | Нет импортов legacy; пять тем; тесты и типы зелёные |
+| 2 | Реестр, legacy, `light`, `COMPILER_VERSION=2` | Пять тем в `BUILTIN_THEMES`; удалить `LEGACY_THEME_DEFINITIONS` и `vuetifyThemeSnapshot`; обновить `ThemeManager`, синглтон, `plugins/vuetify.ts`, тесты; bump версии | `npx vitest run src/modules/Core/UI/__tests__/Service/Theme src/modules/Core/UI/__tests__/Composables/useAppTheme.test.ts && npx vue-tsc --noEmit` | Нет импортов legacy; шесть тем; тесты и типы зелёные |
 | 3 | `global.css` и `border-opacity` | `rgb()`-обёртки; `.v-divider`; `.v-overlay__scrim`; треки `v-progress-linear`/`v-progress-circular`; строки `v-table`; overlay `v-pagination`; `v-timeline`; потребитель `surface-raised` | `npx vitest run src/modules/Core/UI/__tests__/Service/Theme/ThemeManager.test.ts && npm run theme:ratchet && npx vue-tsc --noEmit` | Новых сырых цветов нет, ratchet зелёный, тема-тесты зелёные; smoke оболочки и профиля |
 | 4 | R4-оверлеи по файлам | По одному файлу из §7.1: миграция и правка allowlist; после каждого файла — ратчет | `npm run theme:ratchet` после каждого файла | 0 нарушений, 0 устаревших; после всех — 32 записи; smoke Scene/Map |
 | 5 | Переключатель в профиле | `ThemeProfileSection`/`ThemeOptionCard`, регистрация в `main.ts`, доступность из §8.1 | `npm run theme:ratchet && npx vue-tsc --noEmit && npm run lint:check && npm run format:check` | Команды зелёные; выбор темы работает и переживает reload (guest-кэш) |
 | 6 | DEV-галерея | `ThemeGalleryDialog`/`ThemeTokenSwatches`/`ThemeComponentSamples`/`useThemePreview`, DEV-guard | `npm run theme:ratchet && npx vue-tsc --noEmit && npm run lint:check && npm run format:check` | Команды зелёные; в DEV галерея открывается, в production-ветке нет статического импорта (проверка бандла — при релизной сборке) |
-| 7 | Smoke и гейт | Матрица §10 по пяти темам; финальные проверки | `npm run theme:ratchet && npm run theme:ratchet:test && npx vue-tsc --noEmit && npm run lint:check && npm run format:check && npx vitest run src/modules/Core/UI/__tests__/Service/Theme src/modules/Core/UI/__tests__/Composables/useAppTheme.test.ts` | Все полосы зелёные; пользователю предложен полный прогон |
+| 7 | Smoke и гейт | Матрица §10 по шести темам; финальные проверки | `npm run theme:ratchet && npm run theme:ratchet:test && npx vue-tsc --noEmit && npm run lint:check && npm run format:check && npx vitest run src/modules/Core/UI/__tests__/Service/Theme src/modules/Core/UI/__tests__/Composables/useAppTheme.test.ts` | Все полосы зелёные; пользователю предложен полный прогон |
 
 ### 11.2 Чеклист
 
-- [ ] `BUILTIN_THEMES` содержит пять тем канона с названиями §0; `light` удалена.
+- [ ] `BUILTIN_THEMES` содержит шесть тем канона с названиями §0; `light` удалена.
 - [ ] `LEGACY_THEME_DEFINITIONS.ts` удалён; импортов и пятого аргумента `ThemeManager` нет.
 - [ ] `plugins/vuetify.ts` регистрирует `themeManager.getBuiltInDefinitions()`; `defaultTheme` — `fairy`.
-- [ ] `vuetifyThemeSnapshot.ts` удалён; `ThemeManager.test.ts` проверяет пять тем на реальном Vuetify без снимка.
+- [ ] `vuetifyThemeSnapshot.ts` удалён; `ThemeManager.test.ts` проверяет шесть тем на реальном Vuetify без снимка.
 - [ ] `COMPILER_VERSION` увеличен до 2 с комментарием причины.
 - [ ] Все тесты, использовавшие `light` как тему приложения, переведены на встроенные темы; `light` проверяется как неизвестный ref → `fairy`.
 - [ ] `RESERVED_THEME_REFS` сохраняет `light`/`dark` с комментарием; `ThemeStorage` не ломается на старом кэше.
-- [ ] `CONTRAST_PAIRS` покрывает все пары §6.1; пять тем проходят контраст в светлом и тёмном режиме; `error…info/surface ≥ 4.5` для встроенных.
-- [ ] `on-info/info ≥ 4.5` во всех пяти темах; бейдж в `GameChatTab` читается.
+- [ ] `CONTRAST_PAIRS` покрывает все пары §6.1; шесть тем проходят контраст в светлом и тёмном режиме; `error…info/surface ≥ 4.5` для встроенных.
+- [ ] `on-info/info ≥ 4.5` во всех шести темах; бейдж в `GameChatTab` читается.
 - [ ] `global.css`: `rgb()`-обёртки для `--v-shadow-color`/`--v-focus-ring-color`; `v-divider`-override; `.v-overlay__scrim` на `scrim`; треки `v-progress-linear`/`v-progress-circular`, строки `v-table`, overlay `v-pagination`, `v-timeline`; потребитель `surface-raised` для меню/диалогов.
 - [ ] R4-записи шага 4 закрыты: 9 удалены, `SceneCanvas` style-hex обновлена до 1 (R2, шаг 10); `npm run theme:ratchet` зелёный; в allowlist 32 записи, все с полями.
 - [ ] `border-opacity: 1` аудит §7.5 пройден: `v-divider`, `v-progress-linear`, `v-progress-circular`, строки `v-table`/`v-data-table`, `v-pagination`, `v-timeline`, `v-card`/`v-sheet border`, `.border*`, чипы, списки, кнопки; `v-skeleton-loader` отмечен риском.
 - [ ] 90 точных строк `rgba(var(--v-border-color), var(--v-border-opacity))` + `FilterBar.vue:155` с `0.7` классифицированы: структурные границы остались, разделители переведены на `divider` или явную alpha.
 - [ ] `ThemeProfileSection`/`ThemeOptionCard` созданы как доступные кнопки (`aria-pressed`, Enter/Space, focus-visible, выбранное состояние иконкой и текстом); секция зарегистрирована в `main.ts`; выбор работает и переживает reload (guest-кэш).
 - [ ] DEV-галерея доступна из профиля только в DEV, закрывается Esc и кнопкой, не имеет статического импорта в production-ветке; фактическая проверка бандла — при релизной сборке.
-- [ ] Ручной smoke §10 пройден по каждой из пяти тем.
+- [ ] Ручной smoke §10 пройден по каждой из шести тем.
 - [ ] `npx vue-tsc --noEmit`, `npm run lint:check`, `npm run format:check`, точечный `npx vitest` зелёные.
 - [ ] `Cards/CardTable/**`, бэкенд, `ui-system.md`, doc-index, канон и роудмап не менялись; read-only smoke CardTable из §10 пройден.
 

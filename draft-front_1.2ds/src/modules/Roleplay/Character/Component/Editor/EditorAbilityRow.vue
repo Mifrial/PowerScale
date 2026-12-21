@@ -1144,7 +1144,7 @@ function stepLabel(param: EditorAbilityParameter): string {
   align-items: flex-end;
   gap: 8px;
   padding: 8px;
-  border: 1px dashed rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px dashed rgb(var(--v-theme-border-strong));
   border-radius: 6px;
 }
 

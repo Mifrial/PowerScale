@@ -244,7 +244,7 @@ onBeforeUnmount(() => editor.value?.destroy());
 
 <style scoped>
 .rich-text-editor {
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-border-strong));
   border-radius: 4px;
 }
 

@@ -34,7 +34,7 @@ export const CONTRAST_PAIRS: readonly (readonly [SemanticToken, SemanticToken, n
   ['success', 'surface', CONTRAST_THRESHOLDS.largeText],
   ['info', 'surface', CONTRAST_THRESHOLDS.largeText],
   ['border', 'surface', CONTRAST_THRESHOLDS.border],
-  ['border-strong', 'surface', CONTRAST_THRESHOLDS.border],
-  ['focus-ring', 'background', CONTRAST_THRESHOLDS.border],
+  ['border-strong', 'surface', CONTRAST_THRESHOLDS.borderStrong],
+  ['focus-ring', 'background', CONTRAST_THRESHOLDS.borderStrong],
   ['on-surface-inverse', 'surface-inverse', CONTRAST_THRESHOLDS.text],
 ];

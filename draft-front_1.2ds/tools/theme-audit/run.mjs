@@ -254,7 +254,7 @@ function printHelp() {
       '  --base-url <url>      адрес dev-сервера (по умолчанию ' + DEFAULT_BASE_URL + ')',
       '  --chrome <path>       путь к Chrome (env THEME_AUDIT_CHROME, по умолчанию ' + DEFAULT_CHROME + ')',
       '  --chrome-args <args>  дополнительные аргументы Chrome как есть (env THEME_AUDIT_CHROME_ARGS)',
-      '  --themes <refs>       список через запятую (по умолчанию 5 встроенных + user-2)',
+      '  --themes <refs>       список через запятую (по умолчанию 6 встроенных + user-2)',
       '  --pages core|all|...  набор страниц или имена через запятую',
       '  --viewports <list>    desktop,mobile (по умолчанию оба)',
       '  --out <dir>           точный каталог артефактов; без него ' + DEFAULT_OUT_ROOT + '/<timestamp>',
@@ -265,7 +265,7 @@ function printHelp() {
         ')',
       '  --headed              показать окно Chrome: ручной логин один раз, cookies переносятся в прогоны',
       '  --states              прогонять состояния-диалоги профиля',
-      '  --stress              стресс 20 тем: CSS, first-apply и p95(27) против p95(7)',
+      '  --stress              стресс 20 тем: CSS, first-apply и p95(28) против p95(8)',
       '  --skip-screenshots    без PNG (быстрее, manifest сохраняется)',
       '  --settle-ms <ms>      тихий период после стабильной темы (по умолчанию ' + DEFAULT_SETTLE_MS + ')',
       '  --help, -h            эта справка',
@@ -684,11 +684,11 @@ async function auditStates(page, pageEntry, context, { mockUser, viewport, lastT
 
 function buildFlashScenarios(compilerVersion) {
   const dark = { compilerVersion, activeRef: 'orkhan', background: '#0b0f17' };
-  const light = { compilerVersion, activeRef: 'fairy', background: '#fdf2f8' };
+  const light = { compilerVersion, activeRef: 'fairy', background: '#fdebf3' };
 
   return [
     { id: 'valid-dark', entry: dark, expectedInline: 'rgb(11, 15, 23)' },
-    { id: 'valid-light', entry: light, expectedInline: 'rgb(253, 242, 248)' },
+    { id: 'valid-light', entry: light, expectedInline: 'rgb(253, 235, 243)' },
     {
       id: 'stale-compiler-version',
       entry: { ...dark, compilerVersion: compilerVersion + 1 },
@@ -785,7 +785,7 @@ async function runStress(browser, { options, budgets, compilerVersion }) {
       entry: {
         compilerVersion,
         activeRef: 'fairy',
-        background: '#fdf2f8',
+        background: '#fdebf3',
         themes: themes.map(({ ref, title, seeds }) => ({ ref, title, seeds })),
       },
     });
@@ -811,17 +811,17 @@ async function runStress(browser, { options, budgets, compilerVersion }) {
     const after = await page.evaluate(readCssFacts);
     const stressChange = await measureChangeSet(page, STRESS_CYCLE_REFS);
     const p95Stress = percentile(stressChange.durations, 0.95);
-    const budget7 = checkCssSize({ cssSize: before.cssSize, themesCount: before.themeBlocks, budgets });
-    const budget27 = checkCssSize({ cssSize: after.cssSize, themesCount: after.themeBlocks, budgets });
+    const budget8 = checkCssSize({ cssSize: before.cssSize, themesCount: before.themeBlocks, budgets });
+    const budget28 = checkCssSize({ cssSize: after.cssSize, themesCount: after.themeBlocks, budgets });
     const changeCheck = checkChangeCost(summarizeDurations(stressChange.durations));
     const relative = checkRelativeChangeCost({ p95Base, p95Stress });
     const firstApply = summarizeDurations(firstApplications.durations);
     const firstApplyOk = firstApply.median === null || firstApply.median <= CHANGE_COST_LIMITS.firstApplyMedianMs;
     const hardFailures = [
-      ...(before.themeBlocks === 7 ? [] : [`до применения ${before.themeBlocks} блоков, ожидалось 7`]),
-      ...(after.themeBlocks === 27 ? [] : [`после применения ${after.themeBlocks} блоков, ожидалось 27`]),
-      ...(budget7.ok ? [] : [`CSS ${before.cssSize} > budget(7) = ${budget7.limit}`]),
-      ...(budget27.ok ? [] : [`CSS ${after.cssSize} > budget(27) = ${budget27.limit}`]),
+      ...(before.themeBlocks === 8 ? [] : [`до применения ${before.themeBlocks} блоков, ожидалось 8`]),
+      ...(after.themeBlocks === 28 ? [] : [`после применения ${after.themeBlocks} блоков, ожидалось 28`]),
+      ...(budget8.ok ? [] : [`CSS ${before.cssSize} > budget(8) = ${budget8.limit}`]),
+      ...(budget28.ok ? [] : [`CSS ${after.cssSize} > budget(28) = ${budget28.limit}`]),
       ...changeCheck.problems.map((problem) => `change(): ${problem}`),
       ...relative.problems,
       ...(firstApplyOk
@@ -835,8 +835,8 @@ async function runStress(browser, { options, budgets, compilerVersion }) {
     return {
       themes: themes.map((theme) => theme.ref),
       css: {
-        before: { ...before, budget: budget7 },
-        after: { ...after, budget: budget27 },
+        before: { ...before, budget: budget8 },
+        after: { ...after, budget: budget28 },
       },
       change: {
         base: { ...summarizeDurations(baseChange.durations), p95: p95Base },
@@ -867,8 +867,8 @@ function printSummary(manifest) {
   if (css) write(`CSS: ${css}`);
   if (summary.change) {
     write(
-      `change(): n=7 медиана ${ms(summary.change.base.median)}, p95 ${ms(summary.change.base.p95)}; ` +
-        `n=27 медиана ${ms(summary.change.stress.median)}, p95 ${ms(summary.change.stress.p95)}; ` +
+      `change(): n=8 медиана ${ms(summary.change.base.median)}, p95 ${ms(summary.change.base.p95)}; ` +
+        `n=28 медиана ${ms(summary.change.stress.median)}, p95 ${ms(summary.change.stress.p95)}; ` +
         `отношение ${summary.change.ratio?.toFixed(2) ?? '—'}`,
     );
   }

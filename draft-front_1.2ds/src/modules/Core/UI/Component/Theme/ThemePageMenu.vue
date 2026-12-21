@@ -80,10 +80,9 @@ async function resetPageTheme(): Promise<void> {
         <v-icon>mdi-palette-outline</v-icon>
       </v-btn>
     </template>
-    <v-card class="theme-page-menu" min-width="280">
+    <v-card class="theme-page-menu" min-width="280" border elevation="8">
       <div class="theme-page-menu__head">
-        <span class="theme-page-menu__title">{{ pageTitle }}</span>
-        <span class="theme-page-menu__hint">Тема страницы</span>
+        <span class="theme-page-menu__title">Тема страницы</span>
       </div>
       <v-divider />
       <div v-if="!store.isAccountLoaded" class="theme-page-menu__guest" aria-live="polite">
@@ -121,17 +120,10 @@ async function resetPageTheme(): Promise<void> {
 
 <style scoped>
 .theme-page-menu__head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   padding: 12px 16px;
 }
 .theme-page-menu__title {
   font-weight: 600;
-}
-.theme-page-menu__hint {
-  color: rgb(var(--v-theme-on-surface-variant));
-  font-size: 0.75rem;
 }
 .theme-page-menu__guest {
   padding: 12px 16px;

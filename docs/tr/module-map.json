@@ -1872,19 +1872,19 @@
             "dependedOnBy": [],
             "plans": [
                 {
-                    "path": "docs/tr/theme-plan-09-final-audit.md",
-                    "title": "План шага 9 — финальный аудит и гейт",
-                    "kind": "plan",
-                    "state": "ПЛАН",
-                    "date": "2026-12-21",
-                    "hasStatus": true
-                },
-                {
                     "path": "docs/tr/theme-roadmap.md",
                     "title": "Роудмап: система тем PowerScale",
                     "kind": "plan",
                     "state": "ПЛАН",
                     "date": "2026-12-20",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-plan-09-final-audit.md",
+                    "title": "План шага 9 — финальный аудит и гейт",
+                    "kind": "plan",
+                    "state": "ЧАСТИЧНО",
+                    "date": "2026-12-21",
                     "hasStatus": true
                 },
                 {
@@ -1913,7 +1913,7 @@
                 },
                 {
                     "path": "docs/tr/theme-plan-04-builtin-themes.md",
-                    "title": "План шага 4 — пять встроенных тем и переключатель",
+                    "title": "План шага 4 — шесть встроенных тем и переключатель",
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-12-20",

@@ -3326,8 +3326,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-17",
-            "bytes": 120028,
-            "lines": 330,
+            "bytes": 121979,
+            "lines": 331,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
@@ -3408,8 +3408,8 @@
             "layers": [],
             "basis": null,
             "date": null,
-            "bytes": 37293,
-            "lines": 125,
+            "bytes": 40477,
+            "lines": 128,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
@@ -12336,8 +12336,8 @@
             ],
             "basis": "НЕ ОСНОВА",
             "date": "2026-12-20",
-            "bytes": 60238,
-            "lines": 651,
+            "bytes": 60344,
+            "lines": 652,
             "modules": [
                 "Core/Theme"
             ],
@@ -12377,7 +12377,7 @@
         },
         {
             "path": "docs/tr/theme-plan-04-builtin-themes.md",
-            "title": "План шага 4 — пять встроенных тем и переключатель",
+            "title": "План шага 4 — шесть встроенных тем и переключатель",
             "zone": "tr",
             "kind": "plan",
             "state": "СДЕЛАНО",
@@ -12388,8 +12388,8 @@
             ],
             "basis": "НЕ ОСНОВА",
             "date": "2026-12-20",
-            "bytes": 74280,
-            "lines": 500,
+            "bytes": 75352,
+            "lines": 502,
             "modules": [
                 "Core/Theme"
             ],
@@ -12492,7 +12492,7 @@
             ],
             "basis": "PHP",
             "date": "2026-12-21",
-            "bytes": 80050,
+            "bytes": 80067,
             "lines": 624,
             "modules": [
                 "Core/Theme"
@@ -12516,7 +12516,7 @@
             ],
             "basis": "PHP",
             "date": "2026-12-21",
-            "bytes": 75540,
+            "bytes": 75562,
             "lines": 594,
             "modules": [
                 "Core/Theme"
@@ -12540,8 +12540,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-20",
-            "bytes": 41001,
-            "lines": 385,
+            "bytes": 41362,
+            "lines": 387,
             "modules": [
                 "Core/Theme"
             ],
@@ -12574,8 +12574,8 @@
             ],
             "basis": null,
             "date": "2026-12-20",
-            "bytes": 56786,
-            "lines": 563,
+            "bytes": 58598,
+            "lines": 565,
             "modules": [
                 "Core/Theme"
             ],

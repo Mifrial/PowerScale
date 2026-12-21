@@ -330,8 +330,9 @@ describe('ThemeProfileSection', () => {
     const group = container.querySelector('[role="group"]');
     expect(group?.getAttribute('aria-label')).toBe('Тема по умолчанию');
     const options = cards(container);
-    expect(options).toHaveLength(5);
+    expect(options).toHaveLength(6);
     expect(options.map((card) => card.getAttribute('aria-pressed'))).toEqual([
+      'false',
       'false',
       'false',
       'false',

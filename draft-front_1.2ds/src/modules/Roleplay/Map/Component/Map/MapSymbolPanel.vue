@@ -461,7 +461,7 @@ function setSpacing(value: number | number[]): void {
   flex-direction: column;
   overflow: hidden;
   padding: 0;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-border-strong));
   border-radius: 4px;
   background: rgba(var(--v-theme-surface-variant), 0.35);
   cursor: pointer;

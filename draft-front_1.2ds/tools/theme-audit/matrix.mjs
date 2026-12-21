@@ -25,6 +25,7 @@ export const BUILTIN_THEME_MODES = {
   'ice-kingdom': 'light',
   gobus: 'light',
   orkhan: 'dark',
+  ordinary: 'light',
 };
 
 /** Тёмная фикстура пользователя 1 (`Mock/mockThemes.ts`); ref должен быть [a-z0-9-]+. */
@@ -36,10 +37,18 @@ export const DEFAULT_CARD_TABLE_PATH = '/cards/tables/1';
 /** Селекторы лиц карт стола (read-only): задолженность стола фиксируется, но не гейтится. */
 export const CARD_TABLE_FACE_SELECTORS = ['.card-tile__face', '.card-tile__back', '.card-tile'];
 
-export const DEFAULT_THEMES = ['fairy', 'shasui', 'ice-kingdom', 'gobus', 'orkhan', DEFAULT_CUSTOM_THEME_REF];
+export const DEFAULT_THEMES = [
+  'fairy',
+  'shasui',
+  'ice-kingdom',
+  'gobus',
+  'orkhan',
+  'ordinary',
+  DEFAULT_CUSTOM_THEME_REF,
+];
 
 /** Цикл относительного замера `change()`: только встроенные темы одной операции. */
-export const STRESS_CYCLE_REFS = ['fairy', 'shasui', 'ice-kingdom', 'gobus', 'orkhan'];
+export const STRESS_CYCLE_REFS = ['fairy', 'shasui', 'ice-kingdom', 'gobus', 'orkhan', 'ordinary'];
 
 /**
  * Seed-ы для 20 стресс-тем guest-кэша: копии стартовых seed-ов встроенных тем.
@@ -47,11 +56,12 @@ export const STRESS_CYCLE_REFS = ['fairy', 'shasui', 'ice-kingdom', 'gobus', 'or
  * а не конкретную палитру; невалидный seed проявится ошибкой компиляции в прогоне.
  */
 export const STRESS_THEME_SEEDS = [
-  { schemaVersion: 1, mode: 'light', primary: '#bd1577', surface: '#fdf2f8', secondary: '#7b4bb7', tint: '#f9dcec' },
+  { schemaVersion: 1, mode: 'light', primary: '#d60069', surface: '#fff7fb', secondary: '#9a46a0', tint: '#fdebf3' },
   { schemaVersion: 1, mode: 'dark', primary: '#ff7ac8', surface: '#201320', secondary: '#b388ff', tint: '#120a11' },
-  { schemaVersion: 1, mode: 'light', primary: '#1565a8', surface: '#f2f8fd', secondary: '#2a6f8f', tint: '#dcecf8' },
+  { schemaVersion: 1, mode: 'light', primary: '#1867c0', surface: '#f0f5fa', secondary: '#2a6f8f', tint: '#fbfdff' },
   { schemaVersion: 1, mode: 'light', primary: '#6f5119', surface: '#f3e8cd', secondary: '#4c6029', tint: '#e9d9b5' },
   { schemaVersion: 1, mode: 'dark', primary: '#8ab4ff', surface: '#141a26', secondary: '#d9b36a', tint: '#0b0f17' },
+  { schemaVersion: 1, mode: 'light', primary: '#1867c0', surface: '#fafafa', secondary: '#2b6f9c', tint: '#fcfcfc' },
 ];
 
 const PAGE = (name, path, extra = {}) => ({ name, path, ...extra });

@@ -139,7 +139,7 @@ afterEach(() => {
 });
 
 describe('ThemeGalleryDialog', () => {
-  it('открывается fullscreen-диалогом с заголовком и доступным селектором пяти тем', () => {
+  it('открывается fullscreen-диалогом с заголовком и доступным селектором шести тем', () => {
     const container = mountGallery();
     expect(container.querySelector('.dialog-stub')).not.toBeNull();
     expect(container.textContent).toContain('Галерея темы');
@@ -152,6 +152,7 @@ describe('ThemeGalleryDialog', () => {
       'Ледяное королевство',
       'Гобус',
       'Орхан',
+      'Обыденность',
     ]);
     expect(select?.value).toBe('fairy');
   });

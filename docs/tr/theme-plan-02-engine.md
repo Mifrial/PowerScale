@@ -323,10 +323,10 @@ Allowlist `on-*` после этого: генерируются `on-surface-rai
 | `primaryContainerRatio` | `0.15` | доля primary в `primary-container` |
 | `surfaceVariantRatio` | `0.06` | доля primary в `surface-variant` |
 | `secondaryMix` | `0.20` | примесь крайнего тона к primary, если `secondary` не задан |
-| `borderMix` | `0.30` | стартовая доля `on-surface` в `border` |
-| `borderStep` | `0.02` | шаг усиления `border` до 3:1 |
-| `borderStrongExtra` | `0.15` | добавка к доле для `border-strong` |
-| `dividerRatio` | `0.50` | divider как доля `borderMix` |
+| `borderMix` | `0.08` | стартовая доля `primary` в `border` (ось `surface → primary`) |
+| `borderStep` | `0.02` | шаг усиления `border` до 1.4:1 и `border-strong` до 3:1 |
+| `borderStrongExtra` | `0.15` | добавка к доле `border` для старта `border-strong` |
+| `dividerRatio` | `0.50` | divider как доля итоговой доли `border` |
 | `feedbackContainerRatio` | `0.15` | доля семейства в `*-container` |
 | `scrollbarMix` | `0.35` | стартовая доля primary в `scrollbar` |
 | `scrollbarMixStep` | `0.05` | шаг подбора видимости scrollbar |
@@ -338,7 +338,7 @@ Allowlist `on-*` после этого: генерируются `on-surface-rai
 | `lightExtreme` | `#ffffff` | светлый край для смесей и кандидатов |
 | `darkExtreme` | `#000000` | тёмный край для смесей и кандидатов |
 
-`CONTRAST_THRESHOLDS` (`Dto/Theme/ContrastThresholds.ts`): `text: 4.5`, `largeText: 3`, `border: 3`, `onSurface: 7`, `scrollbar: 1.5`.
+`CONTRAST_THRESHOLDS` (`Dto/Theme/ContrastThresholds.ts`): `text: 4.5`, `largeText: 3`, `border: 1.4`, `borderStrong: 3`, `onSurface: 7`, `scrollbar: 1.5`.
 
 `FEEDBACK_COLORS` (`Dto/Theme/FeedbackPalette.ts` — `Record<ThemeMode, Record<FeedbackFamily, string>>`):
 
@@ -366,11 +366,11 @@ compile(seeds: ThemeSeeds): CompiledTheme
 - Не мутирует входной объект.
 - Возвращает `CompiledTheme` с обязательными `colors`/`variables`; в `ThemeManager` он присваивается `ThemeDefinition`.
 - `colors` содержит 37 токенов, `variables` — `border-color`, `border-opacity: 1`, `focus-ring-color`, `shadow-color`. `shadow-color` не становится самостоятельным цветом Vuetify (канон §10).
-- `border-opacity: 1` обязателен: иначе эффективная граница = `rgba(border, 0.12)` и 3:1 недостижимы. `global.css:2` держит `--v-border-opacity: 0.12`; шаг 2 не меняет вид, потому что компилятор к встроенным не применяется, а шаг 3 при миграции убирает эту локальную переменную (чеклист).
+- `border-opacity: 1` обязателен: иначе эффективная структурная граница = `rgba(border, 0.12)` и мягкий порог 1.4:1 недостижим. `global.css:2` держит `--v-border-opacity: 0.12`; шаг 2 не меняет вид, потому что компилятор к встроенным не применяется, а шаг 3 при миграции убирает эту локальную переменную (чеклист).
 
 ### 6.2 Порядок деривации
 
-Порядок в целом совпадает с каноном §5.4, но `on-surface` вычисляется до границ: канон §5.2 определяет `border = mix(surface, on-surface, t_b)`, а порядок §5.4 ставит все `on-*` после границ. Разрешение: нормализация seed → поверхности (`background`, `surface`, `surface-raised`, `surface-variant`, `surface-inverse`) → `primary`/`secondary` → **`on-surface`** (зависит только от `surface`/`surface-raised`) → границы от `on-surface` → `on-primary`, `primary-hover` (клампится по `on-primary`), `primary-container` → feedback-семейства и их контейнеры → остальные `on-*` → служебные → проверка контраста → `CompiledTheme`. Отклонение от буквального порядка §5.4 фиксируется здесь и меняет `COMPILER_VERSION` как обычная правка деривации.
+Порядок в целом совпадает с каноном §5.4: нормализация seed → поверхности (`background`, `surface`, `surface-raised`, `surface-variant`, `surface-inverse`) → `primary`/`secondary` → **`on-surface`** (зависит только от `surface`/`surface-raised`) → границы `border`/`border-strong`/`divider` от `surface → primary` → `on-primary`, `primary-hover` (клампится по `on-primary`), `primary-container` → feedback-семейства и их контейнеры → остальные `on-*` → служебные (`focus-ring` проверяется порогом `borderStrong`) → проверка контраста → `CompiledTheme`. Изменение формул и констант границ меняет `COMPILER_VERSION`.
 
 ### 6.3 Формулы
 
@@ -386,21 +386,21 @@ compile(seeds: ThemeSeeds): CompiledTheme
 | `primary` | seed |
 | `secondary` | seed, иначе `mix(primary, mode === 'light' ? darkExtreme : lightExtreme, secondaryMix)` |
 | `on-surface` | `pickAccessibleOn(surface, primary, onSurface)`; затем сдвиг к крайнему тону, пока `surface-raised` не даст 4.5 |
-| `border` | `mix(surface, on-surface, t)`, `t` стартует с `borderMix` и растёт на `borderStep`, пока контраст к surface `< border`-порога |
-| `border-strong` | `mix(surface, on-surface, min(1, tBorder + borderStrongExtra))` |
-| `divider` | `mix(surface, on-surface, tBorder × dividerRatio)` |
+| `border` | `mix(surface, primary, t)`, `t` стартует с `borderMix` и растёт на `borderStep`, пока контраст к surface `< border`-порога (1.4:1) |
+| `border-strong` | `mix(surface, primary, t)`, `t` стартует с `min(1, tBorder + borderStrongExtra)` и растёт на `borderStep`, пока контраст к surface `< borderStrong`-порога (3:1) |
+| `divider` | `mix(surface, primary, tBorder × dividerRatio)` |
 | `on-primary` | `pickAccessibleOn(primary, primary, text)` |
 | `primary-hover` | `shiftLightness(primary, ±primaryHoverDelta)`; сдвиг уменьшается на `primaryHoverStep`, пока `on-primary/primary-hover < text`; при нуле берётся `primary` |
 | `primary-container` | `mix(surface, primary, primaryContainerRatio)` |
 | `error`/`warning`/`success`/`info` | фиксированные константы `FEEDBACK_COLORS[mode]` |
 | `*-container` | `mix(surface, family, feedbackContainerRatio)` |
 | `scrollbar` | `mix(surface, primary, t)`: `t` стартует с `scrollbarMix`, уменьшается, пока `contrast(scrollbar, surface) > contrast(primary, surface)`, затем растёт, пока `< scrollbar`-порога; без решения — ошибка |
-| `focus-ring` | `primary`, если `contrast(primary, background) ≥ border`-порога, иначе `on-background` |
+| `focus-ring` | `primary`, если `contrast(primary, background) ≥ borderStrong`-порога, иначе `on-background` |
 | `scrim` | `scrimColor` (всегда с `--v-scrim-opacity`) |
 | `shadow-color` | `mix(darkExtreme, primary, shadowPrimaryMix)` |
 | остальные `on-*` | `pickAccessibleOn(поверхность, hue семьи, порог)` |
 
-Крайний тон для сдвигов и кандидатов берётся из `lightExtreme`/`darkExtreme`; для границ осью служит `on-surface`, а не крайний тон. Все числа и цвета таблицы приходят из `THEME_COMPILER_CONFIG`, в `Service/Theme/*` нет собственных конфигурационных литералов. Алгоритмические коэффициенты WCAG/HSL (например, `0.03928`, `12.92`, `0.2126`) остаются реализацией зафиксированной каноном формулы §4.1 и конфигом темы не являются.
+Крайний тон для сдвигов и кандидатов берётся из `lightExtreme`/`darkExtreme`; осью границ служит `surface → primary`. Все числа и цвета таблицы приходят из `THEME_COMPILER_CONFIG`, в `Service/Theme/*` нет собственных конфигурационных литералов. Алгоритмические коэффициенты WCAG/HSL (например, `0.03928`, `12.92`, `0.2126`) остаются реализацией зафиксированной каноном формулы §4.1 и конфигом темы не являются.
 
 ### 6.4 Выбор `on-*` и пороги
 
@@ -423,7 +423,8 @@ compile(seeds: ThemeSeeds): CompiledTheme
 | `on-surface-variant/surface`, `on-surface-variant/surface-variant` | 4.5 |
 | `primary/surface`, `primary/background`, `secondary/surface`, `secondary/background` | 4.5 |
 | `error/surface`, `warning/surface`, `success/surface`, `info/surface` | 3 (индикатор; текст проверяется через `on-*`) |
-| `border/surface` (эффективная граница с `border-opacity: 1`), `border-strong/surface`, `focus-ring/background` | 3 |
+| `border/surface` (эффективная граница с `border-opacity: 1`) | 1.4 |
+| `border-strong/surface`, `focus-ring/background` | 3 |
 | `on-surface-inverse/surface-inverse` | 4.5 |
 
 Дополнительные инварианты: `divider` слабее `border`; в тёмной теме зазор background/surface (HSL) 4–8 % для производного фона; `surface-raised` светлее `surface`; `contrast(scrollbar, surface) ≤ contrast(primary, surface)` и `≥ scrollbar`-порога.
@@ -455,10 +456,10 @@ class ThemeRegistry {
 
 | ref | title | mode | primary | surface | secondary | tint |
 |---|---|---|---|---|---|---|
-| `fairy` | Фейская | light | `#bd1577` | `#fdf2f8` | `#7b4bb7` | `#f9dcec` |
+| `fairy` | Фейская | light | `#d60069` | `#fff7fb` | `#9a46a0` | `#fdebf3` |
 | `light` | Светлая | light | `#1565c0` | `#fafafa` | `#757575` | — |
 
-Реестр содержит целевые seed: `fairy` уже канонический из [`theme-system.md` §4.3](theme-system.md); `light` — переходная тема того же голубого семейства с чуть более тёмным primary, чтобы seed был контрастен к `#fafafa`. Это не снимок текущих Vuetify-цветов (`fairy` здесь `#bd1577`, а не legacy `#ff00ac`; `light` — `#1565c0`/`#fafafa`, а не `#1976D2`/`#FFFFFF`). Визуальную эквивалентность шага 2 даёт не реестр, а `LEGACY_THEME_DEFINITIONS`; шаг 4 удаляет legacy-слой и `light`, оставляя пять тем канона. `GLOBAL_DEFAULT_THEME_REF = 'fairy'`. `RESERVED_THEME_REFS = ['system', 'light', 'dark']` действует для не-встроенных тем; встроенная `light` регистрируется через конструктор.
+Реестр содержит целевые seed: `fairy` уже канонический из [`theme-system.md` §4.3](theme-system.md); `light` — переходная тема того же голубого семейства с чуть более тёмным primary, чтобы seed был контрастен к `#fafafa`. Это не снимок текущих Vuetify-цветов (в текущей редакции `fairy` здесь `#d60069`, а не legacy `#ff00ac`; `light` — `#1565c0`/`#fafafa`, а не `#1976D2`/`#FFFFFF`). Визуальную эквивалентность шага 2 даёт не реестр, а `LEGACY_THEME_DEFINITIONS`; шаг 4 удаляет legacy-слой и `light`, оставляя пять тем канона. `GLOBAL_DEFAULT_THEME_REF = 'fairy'`. `RESERVED_THEME_REFS = ['system', 'light', 'dark']` действует для не-встроенных тем; встроенная `light` регистрируется через конструктор.
 
 ### 7.2 `ThemeManager`
 
@@ -568,7 +569,7 @@ app.mount('#app');
 
 | Файл | Кейсы |
 |---|---|
-| `__tests__/Service/Theme/ColorMathService.test.ts` | `parseHex`: валидный/невалидный, нормализация регистра; `contrast('#000000','#ffffff') = 21`; `contrast('#bd1577','#fdf2f8') ≈ 5.44`; `mix` на концах и в середине; `shiftLightness` сохраняет hue и клампит; `pickAccessibleOn` достигает порога и бросает на среднесерой поверхности |
+| `__tests__/Service/Theme/ColorMathService.test.ts` | `parseHex`: валидный/невалидный, нормализация регистра; `contrast('#000000','#ffffff') = 21`; `contrast('#d60069','#fff7fb') ≈ 4.91`; `mix` на концах и в середине; `shiftLightness` сохраняет hue и клампит; `pickAccessibleOn` достигает порога и бросает на среднесерой поверхности |
 | `__tests__/Service/Theme/ThemeCompiler.test.ts` | Параметрически по seed-таблицам ([`theme-system.md` §4.3](theme-system.md): пять тем + минимальные light/dark без secondary/tint + далёкий tint + surface на границе допустимого): 39 токенов доставлены (37 colors + focus-ring/shadow-color в variables), формат `#rrggbb`, `dark === (mode === 'dark')`, все пары §6.4, `divider < border`, зазор dark-background для производного фона (явный tint отдельно), `surface-raised` светлее, `scrollbar` в коридоре видимости, детерминизм, отсутствие мутации seed. Негативные: невалидный `mode`, отсутствие `primary`/`surface`, `schemaVersion`, битый hex, лишний ключ, чистый `#ffffff`/`#000000` в surface/tint, низкий контраст primary/surface, среднесерый surface. `on-*`: белый primary → тёмный on, чёрный primary → светлый on; `on-primary/primary-hover` держит 4.5. Family-цвета feedback не зависят от primary и дают ≥3 к surface |
 | `__tests__/Service/Theme/ThemeRegistry.test.ts` | Встроенные `light`/`fairy`, дефолт `fairy`, регистрация `user-12`, дубликат, `user:12`/`System`, резерв `system`/`dark`/`light` для не-встроенных, удаление пользовательской и запрет удаления встроенной |
 | `__tests__/Service/Theme/ThemeStorage.test.ts` | round-trip guest и `user-12` изолированно; битый JSON; чужая `compilerVersion`; неверная форма; `activeRef: 'system'` отвергается; `last-active` round-trip, `system`/мусор → `guest`; исключение storage не пробрасывается; `localStorage.clear()` в `beforeEach`/`afterEach` |

@@ -54,8 +54,8 @@
 
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
-| [theme-plan-09-final-audit.md](../../theme-plan-09-final-audit.md) | план | `~ПЛАН~` | 2026-12-21 |
 | [theme-roadmap.md](../../theme-roadmap.md) | план | `~ПЛАН~` | 2026-12-20 |
+| [theme-plan-09-final-audit.md](../../theme-plan-09-final-audit.md) | план | `~ЧАСТИЧНО~` | 2026-12-21 |
 | [theme-plan-01-tokens-canon.md](../../theme-plan-01-tokens-canon.md) | план | `~СДЕЛАНО~` | 2026-12-20 |
 | [theme-plan-02-engine.md](../../theme-plan-02-engine.md) | план | `~СДЕЛАНО~` | 2026-12-20 |
 | [theme-plan-03-token-migration.md](../../theme-plan-03-token-migration.md) | план | `~СДЕЛАНО~` | 2026-12-20 |

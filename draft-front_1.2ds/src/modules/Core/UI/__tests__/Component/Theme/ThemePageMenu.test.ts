@@ -213,7 +213,8 @@ describe('ThemePageMenu', () => {
     await nextTick();
 
     const content = container.querySelector('.menu-stub__content');
-    expect(content?.textContent).toContain('Главная');
+    expect(content?.textContent).toContain('Тема страницы');
+    expect(content?.textContent).not.toContain('Главная');
     expect(content?.textContent).toContain('Фейская');
     expect(content?.textContent).toContain('Орхан');
   });

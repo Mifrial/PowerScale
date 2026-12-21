@@ -30,7 +30,7 @@ function handlerComponent(type: string): Component | undefined {
 </script>
 
 <template>
-  <v-card variant="outlined" class="filter-popup" rounded="lg">
+  <v-card class="filter-popup" rounded="lg" elevation="8">
     <v-card-text class="d-flex flex-column ga-0 pa-3">
       <div class="d-flex align-center mb-1">
         <span class="text-caption text-medium-emphasis">Поля фильтра</span>

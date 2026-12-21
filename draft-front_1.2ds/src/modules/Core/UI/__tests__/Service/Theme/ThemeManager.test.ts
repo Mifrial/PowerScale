@@ -127,16 +127,16 @@ describe('ThemeManager', () => {
     vi.restoreAllMocks();
   });
 
-  it('getBuiltInDefinitions отдаёт пять встроенных тем в порядке канона', () => {
+  it('getBuiltInDefinitions отдаёт шесть встроенных тем в порядке канона', () => {
     const manager = createManager();
     expect(Object.keys(manager.getBuiltInDefinitions())).toEqual(CANON_THEME_FIXTURES.map((fixture) => fixture.ref));
   });
 
   describe('эффективная тема на реальном Vuetify', () => {
-    it('регистрирует пять встроенных тем плюс базовые light/dark', () => {
+    it('регистрирует шесть встроенных тем плюс базовые light/dark', () => {
       const vuetify = createVuetifyFor(createManager());
       const refs = Object.keys(vuetify.theme.themes.value);
-      expect(refs).toHaveLength(7);
+      expect(refs).toHaveLength(8);
       expect(refs).toEqual(
         expect.arrayContaining([...CANON_THEME_FIXTURES.map((fixture) => fixture.ref), 'light', 'dark']),
       );

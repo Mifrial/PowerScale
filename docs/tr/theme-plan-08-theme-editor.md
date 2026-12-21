@@ -57,7 +57,7 @@
 - `Core/UI/Service/Theme/ThemeCompiler.ts` (394 строки):
   - `compile(seeds)` (L26) сам нормализует seed: белый список `SEED_KEYS`, `schemaVersion`, `mode`, `#RRGGBB`, запрет чистых `#ffffff`/`#000000` в `surface`/`tint` для соответствующего режима (`normalizeSeeds`, L132).
   - Деривация: `background` (L195–213), `surface-raised`, `surface-variant`, `surface-inverse`, `secondary` (если не задан), `border`/`border-strong`/`divider`, `primary-hover`, `primary-container`, фиксированные семейства feedback, все `on-*` через `pickAccessibleOn`, `scrollbar`, `focus-ring`, `shadow-color`.
-  - `assertPaletteContrast` (L345–394) бросает обычный `Error` с русским текстом на первом нарушении; список из 30 пар (L346–377) включает `on-*`, контейнеры, `on-surface/surface` и `/background` (7), `primary/surface`, `primary/background`, `secondary/surface`, `secondary/background` (4.5), `error…info/surface` (3), `border/surface`, `border-strong/surface`, `focus-ring/background` (3), `on-surface-inverse/surface-inverse`; отдельно требует `divider` слабее `border`.
+  - `assertPaletteContrast` (L345–394) бросает обычный `Error` с русским текстом на первом нарушении; список из 30 пар (L346–377) включает `on-*`, контейнеры, `on-surface/surface` и `/background` (7), `primary/surface`, `primary/background`, `secondary/surface`, `secondary/background` (4.5), `error…info/surface` (3), `border/surface` (1.4), `border-strong/surface` и `focus-ring/background` (3), `on-surface-inverse/surface-inverse`; отдельно требует `divider` слабее `border`.
   - `ensureContrast` (L329) и `ColorMathService.pickAccessibleOn` (L95–109) после 20 сдвигов бросают «Не удалось подобрать…».
   - Ошибки не структурированы: это строки, а не поля. Парсить их для UI нельзя.
 - `Core/UI/Service/Theme/ThemeSeedsValidator.ts` (73 строки): проверяет только форму — объект, белый список ключей, `schemaVersion === 1`, `mode` из перечисления, `primary`/`surface` обязательны, `secondary`/`tint` опциональны, каждый цвет строго `#RRGGBB`; бросает `ThemeApiError('THEME_INVALID', …)`. Регистр hex сохраняет, контраст не проверяет.
@@ -389,7 +389,7 @@ Emits: `update:modelValue`, `save: [{ title: string; seeds: ThemeSeeds }]`.
 
 `background` для светлой темы — `tint ?? surface`, для тёмной — по правилу `resolveBackground` компилятора.
 
-Производные инварианты (окончательно решает компилятор): `on-primary/primary`, `on-secondary/secondary`, `on-surface/surface` и `/background` ≥ 7, `on-background/background` ≥ 7, `on-surface-variant/surface` ≥ 4.5, контейнеры и `on-*-container` ≥ 4.5, `border`/`border-strong`/`focus-ring` ≥ 3, `on-surface-inverse/surface-inverse` ≥ 4.5, `divider` слабее `border`.
+Производные инварианты (окончательно решает компилятор): `on-primary/primary`, `on-secondary/secondary`, `on-surface/surface` и `/background` ≥ 7, `on-background/background` ≥ 7, `on-surface-variant/surface` ≥ 4.5, контейнеры и `on-*-container` ≥ 4.5, `border` ≥ 1.4, `border-strong`/`focus-ring` ≥ 3, `on-surface-inverse/surface-inverse` ≥ 4.5, `divider` слабее `border`.
 
 Предупреждения (не блокируют сохранение):
 

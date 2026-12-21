@@ -52,6 +52,7 @@ describe('useAppTheme', () => {
       'ice-kingdom',
       'gobus',
       'orkhan',
+      'ordinary',
     ]);
   });
 

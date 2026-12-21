@@ -20,7 +20,7 @@
 - **Тема** — полный разрешённый набор значений токенов плюс режим (`light`/`dark`).
 - **Seed** — минимальный набор входных цветов темы (`ThemeSeeds`, §7), из которого компилятор выводит все токены.
 - **Компилятор** (`compileTheme`) — детерминированная функция `ThemeSeeds -> ThemeDefinition`; её формулы версионируются `compilerVersion` (§5.4).
-- **Встроенная тема** (`builtIn: true`) — тема, поставляемая в коде (`fairy`, `shasui`, `ice-kingdom`, `gobus`, `orkhan`).
+- **Встроенная тема** (`builtIn: true`) — тема, поставляемая в коде (`fairy`, `shasui`, `ice-kingdom`, `gobus`, `orkhan`, `ordinary`).
 - **Тема пользователя** — seed-JSON в БД, `ref = user-<id>` (`<id>` — `user_theme.id`), компилируется на клиенте.
 - **Страница** — маршрут приложения; ключ назначения темы — `route.name`.
 - **UI-хром** и **контент** — граница §1.
@@ -55,8 +55,8 @@
 | `surface-raised` | база | приподнятая поверхность | меню, попапы, диалоги над `surface` | `on-surface` | — | `on-surface/surface-raised` |
 | `surface-inverse` | база | инверсная поверхность | snackbar, tooltip, badge | `on-surface-inverse` | — | `on-surface-inverse/surface-inverse` |
 | `on-surface-inverse` | база | текст и иконки на инверсной поверхности | snackbar, tooltip, badge | `surface-inverse` | — | `on-surface-inverse/surface-inverse` ≥ 4.5:1 |
-| `border` | границы | обычная граница | инпуты, карточки, панели | — | `--v-border-color` | `border/surface` ≥ 3:1 |
-| `border-strong` | границы | сильная граница | outline интерактивных элементов | — | `outline` | `border-strong/surface` ≥ 3:1 |
+| `border` | границы | мягкая структурная граница | карточки, панели, структурные контейнеры, декоративные границы | — | `--v-border-color` | `border/surface` ≥ 1.4:1 |
+| `border-strong` | границы | контрастная граница интерактивных элементов | кастомные кнопки, кликабельные ячейки, поля ввода, контуры интерактивных элементов | — | `outline` | `border-strong/surface` ≥ 3:1 |
 | `divider` | границы | разделитель, слабее `border` | `v-divider`, границы строк | — | `divider` | `divider/surface` при видимой границе |
 | `primary` | действие | основное действие и акцент | кнопки, ссылки, активные вкладки, иконки | `on-primary` | `primary` | `primary/surface`, `primary/background` |
 | `on-primary` | действие | текст и иконки на `primary` | кнопки | `primary` | `on-primary` (авто) | `on-primary/primary` ≥ 4.5:1 |
@@ -90,7 +90,7 @@
 
 - camelCase-имена токенов (`primaryLight`, `primaryDark`) запрещены; это legacy-имена только на время миграции (§6).
 - `accent` не токен: в UI-хроме он означает `secondary`. Контентные `accentColor` остаются в контентной палитре.
-- `on-surface-muted` не вводится. Ослабленный текст делается через `on-surface`/`on-surface-variant` и существующие opacity-переменные (`--v-text-medium-opacity`, `--v-text-disabled-opacity`); 799 использований `text-medium-emphasis` не мигрируются.
+- `on-surface-muted` не вводится. Ослабленный текст делается через `on-surface`/`on-surface-variant` и существующие opacity-переменные (`--v-text-medium-opacity` = 0.72, `--v-text-disabled-opacity` = 0.38 в `global.css`); 799 использований `text-medium-emphasis` не мигрируются.
 - Новые `on-*` вместо opacity-переменных не вводятся.
 - Material-цвета вне темы (`deep-purple`, `grey`, `indigo`, `orange`, `teal` и т.п.) запрещены в UI-хроме.
 - `color="medium-emphasis"` запрещён: это opacity-утилита, а не цвет темы; использовать класс `text-medium-emphasis` или `on-surface-variant`.
@@ -137,13 +137,14 @@ const contrast = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return ((hi + 0.05) / (lo + 0.05)).toFixed(2);
 };
-console.log(contrast('#bd1577', '#fdf2f8')); // 5.44
+console.log(contrast('#d60069', '#fff7fb')); // 4.91
 ```
 
 ### 4.2 Пороги
 
 - Текст: ≥ 4.5:1.
-- Крупный текст, иконки и границы интерактивных элементов: ≥ 3:1.
+- Крупный текст, иконки и границы интерактивных элементов (`border-strong`, `focus-ring`): ≥ 3:1.
+- Структурная граница `border` — мягкий декоративный контур: ≥ 1.4:1; интерактивные контролы используют `border-strong`, а не `border`.
 - `on-background/background` ≥ 7:1; `on-surface` к `surface` и `background`: ≥ 7:1.
 - `on-surface-variant`: ≥ 4.5:1.
 
@@ -153,7 +154,7 @@ console.log(contrast('#bd1577', '#fdf2f8')); // 5.44
 - `error/surface`, `warning/surface`, `success/surface`, `info/surface` (≥ 3:1 как индикатор; ≥ 4.5:1 как текст).
 - `primary/surface`, `primary/background`, `secondary/surface`, `secondary/background`.
 - `on-background/background`, `on-surface/background`, `on-surface-variant/surface`.
-- `border/surface` ≥ 3:1, `focus-ring/background` ≥ 3:1.
+- `border/surface` ≥ 1.4:1, `border-strong/surface` ≥ 3:1, `focus-ring/background` ≥ 3:1.
 - `divider/surface` при видимой границе.
 - `on-surface-inverse/surface-inverse`.
 
@@ -161,11 +162,12 @@ console.log(contrast('#bd1577', '#fdf2f8')); // 5.44
 
 | Тема | Режим | Primary | Surface | Secondary | Tint | primary/surface | primary/tint | secondary/surface | secondary/tint | on-primary/primary |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `fairy` | light | `#bd1577` | `#fdf2f8` | `#7b4bb7` | `#f9dcec` | 5.44 | 4.66 | 5.44 | 4.66 | 5.94 |
+| `fairy` | light | `#d60069` | `#fff7fb` | `#9a46a0` | `#fdebf3` | 4.91 | 4.52 | 5.31 | 4.88 | 5.17 |
 | `shasui` | dark | `#ff7ac8` | `#201320` | `#b388ff` | `#120a11` | 7.55 | 8.23 | 6.71 | 7.32 | 8.87 |
-| `ice-kingdom` | light | `#1565a8` | `#f2f8fd` | `#2a6f8f` | `#dcecf8` | 5.67 | 5.03 | 5.21 | 4.62 | 6.07 |
+| `ice-kingdom` | light | `#1867c0` | `#f0f5fa` | `#2a6f8f` | `#fbfdff` | 5.12 | 5.51 | 5.08 | 5.46 | 5.61 |
 | `gobus` | light | `#6f5119` | `#f3e8cd` | `#4c6029` | `#e9d9b5` | 6.01 | 5.25 | 5.72 | 5.00 | 7.32 |
 | `orkhan` | dark | `#8ab4ff` | `#141a26` | `#d9b36a` | `#0b0f17` | 8.34 | 9.18 | 8.80 | 9.69 | 10.05 |
+| `ordinary` | light | `#1867c0` | `#fafafa` | `#2b6f9c` | `#fcfcfc` | 5.38 | 5.47 | 5.22 | 5.31 | 5.61 |
 
 `on-primary` в таблице — стартовый выбор максимального контраста: белый для светлых тем, чёрный для тёмных. Финальный `on-*` выбирает компилятор по §5.2. Значения seed стартовые: их доводка и проверка уже выведенных токенов — шаг 4.
 
@@ -183,7 +185,7 @@ console.log(contrast('#bd1577', '#fdf2f8')); // 5.44
 - `shiftLightness(color, delta)` — перевод в HSL, `l' = clamp(l + delta, 0, 1)`, hue и saturation не меняются, обратно в sRGB.
 - `primary-hover = shiftLightness(primary, ±δ)` — сдвиг от поверхности: в светлой теме темнее, в тёмной светлее.
 - `primary-container = mix(surface, primary, 0.10–0.20)` (доля `primary`; эквивалентно `mix(primary, surface, 0.80–0.90)`). `on-primary-container` выбирается по правилу `on-*`.
-- `border = mix(surface, on-surface, t_b)`, `divider = mix(surface, on-surface, t_d)`, причём `0 < t_d < t_b`; `border` обязан достигать ≥ 3:1 к `surface`.
+- `border = mix(surface, primary, t_b)`, `border-strong = mix(surface, primary, t_s)`, `divider = mix(surface, primary, t_d)`, причём `0 < t_d < t_b`. `t_b` стартует с `borderMix = 0.08` и растёт шагом `borderStep = 0.02`, пока `border` не достигнет ≥ 1.4:1 к `surface`. `border-strong` стартует с `t_s = min(1, t_b + borderStrongExtra)` (`borderStrongExtra = 0.15`) и растёт тем же шагом, пока не достигнет ≥ 3:1 к `surface`. `divider` берёт `t_d = t_b × dividerRatio` (`dividerRatio = 0.5`), поэтому всегда слабее `border`. Ось границ — `surface → primary`, а не `on-surface`. Структурные границы (в том числе `--v-border-color`) используют `border`; кастомные интерактивные контролы — `border-strong`, их контуры обязаны держать 3:1.
 - `on-*` = выбор максимального контраста из двух тонированных кандидатов (светлого и тёмного, тонированных hue темы, не чистых `#000`/`#fff`) к своей поверхности. Если максимум ниже порога §4.2, светлота кандидата детерминированно сдвигается до порога: пользовательский seed не может сделать текст невидимым.
 - `background = tint ?? surface`. Seed `surface` авторитетен: в тёмной теме зазор 4–8% обеспечивает производный `background` (если `tint` слишком близок к `surface`, компилятор опускает `background`, не меняя `surface`; если `tint` нет, `background` выводится на 4–8% темнее `surface`); `surface-raised = shiftLightness(surface, +δr)`. В светлой теме поверхности берутся из seed.
 - `scrim` — почти чёрный в обеих темах, используется только с альфой (`--v-scrim-opacity`).
@@ -200,11 +202,11 @@ console.log(contrast('#bd1577', '#fdf2f8')); // 5.44
 1. Нормализация и валидация seed.
 2. `background`, `surface` (правило режима), `surface-raised`, `surface-inverse`.
 3. `primary`, `secondary`.
-4. `border`, `border-strong`, `divider`.
+4. `border`, `border-strong`, `divider` (ось `surface → primary`).
 5. `primary-hover`, `primary-container`.
 6. Фиксированные семейства `error`/`warning`/`success`/`info` и их контейнеры.
 7. Все `on-*` пары — после того как готовы все поверхности.
-8. Служебные: `scrim`, `scrollbar`, `focus-ring`, `shadow-color`.
+8. Служебные: `scrim`, `scrollbar`, `focus-ring` (порог `border-strong`), `shadow-color`.
 9. Проверка контраста §4.3: невалидная встроенная тема — ошибка сборки; невалидная пользовательская — отказ с диагностикой и откат к дефолту.
 10. `ThemeDefinition` для Vuetify и запись кэша `{ background, compilerVersion, … }`.
 
@@ -310,7 +312,7 @@ resolveTheme(routeName):
 ### 9.3 Seed-JSON и валидация
 
 ```json
-{ "schemaVersion": 1, "mode": "light", "primary": "#BD1577", "surface": "#FDF2F8", "secondary": "#7B4BB7", "tint": "#F9DCEC" }
+{ "schemaVersion": 1, "mode": "light", "primary": "#D60069", "surface": "#FFF7FB", "secondary": "#9A46A0", "tint": "#FDEBF3" }
 ```
 
 Валидация на бэкенде сверх `JsonField`: строгая форма объекта, белый список ключей `ThemeSeeds`, `mode` из перечисления, цвета только `#RRGGBB`, поддерживаемый `schemaVersion`, лимиты длины, `page_key` по формату route name (`^[A-Za-z][A-Za-z0-9]*$`), `theme_ref` по формату и владению. Произвольные CSS-строки запрещены. Hex принимается в любом регистре и нормализуется к `#RRGGBB` (пример выше — нормализованный вид; `<input type="color">` отдаёт нижний регистр).
@@ -333,7 +335,7 @@ resolveTheme(routeName):
 ## 10. Доставка токенов в Vuetify и CSS
 
 - Цвета UI-хрома доставляются через `themes[...].colors`: для каждого такого токена Vuetify публикует `--v-theme-<token>` (RGB-триплет) в `:root` активной темы.
-- `border` доставляется через `theme.variables['border-color']` (RGB-триплет) вместе с `border-opacity`; opacity-переменные остаются переменными Vuetify.
+- `border` доставляется через `theme.variables['border-color']` (RGB-триплет) вместе с `border-opacity`; opacity-переменные остаются переменными Vuetify. Структурные потребители и Vuetify-компоненты берут `rgb(var(--v-border-color))`/`rgba(var(--v-border-color), var(--v-border-opacity))`, кастомные интерактивные контролы — `rgb(var(--v-theme-border-strong))` (§3.2, §5.2).
 - `scrim`, `scrollbar`, `divider` доставляются как обычные цвета.
 - `shadow-color` не становится самостоятельным цветом Vuetify: он питает `--v-shadow-key-*-opacity` или собственные `box-shadow`-override'ы. Тени Vuetify захардкожены чёрным с opacity-переменными.
 - `focus-ring` и `shadow-color` доставляются CSS-override-слоем (правила `:focus-visible` и теней), а не через локальный `v-theme-provider`.

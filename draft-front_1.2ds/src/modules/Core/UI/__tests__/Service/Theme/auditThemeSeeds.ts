@@ -11,7 +11,7 @@ export const AUDIT_THEME_SEEDS: readonly ThemeSeeds[] = [
   { schemaVersion: 1, mode: 'light', primary: '#bd1577', surface: '#fdf2f8' },
   { schemaVersion: 1, mode: 'dark', primary: '#ff7ac8', surface: '#201320' },
   // 3–4: полные (secondary + tint), светлая и тёмная.
-  { schemaVersion: 1, mode: 'light', primary: '#1565a8', surface: '#f2f8fd', secondary: '#2a6f8f', tint: '#dcecf8' },
+  { schemaVersion: 1, mode: 'light', primary: '#1867c0', surface: '#f0f5fa', secondary: '#2a6f8f', tint: '#fbfdff' },
   { schemaVersion: 1, mode: 'dark', primary: '#8ab4ff', surface: '#141a26', secondary: '#d9b36a', tint: '#0b0f17' },
   // 5–6: около-крайние допустимые поверхности.
   { schemaVersion: 1, mode: 'light', primary: '#7a1f5c', surface: '#fefefe' },

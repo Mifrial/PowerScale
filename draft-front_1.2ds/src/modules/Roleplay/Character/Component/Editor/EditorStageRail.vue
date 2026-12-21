@@ -150,7 +150,7 @@ function selectStage(stageKey: string): void {
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-border-strong));
   border-radius: 50%;
   font-size: 12px;
   font-weight: 600;
