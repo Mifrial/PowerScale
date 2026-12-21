@@ -51,13 +51,33 @@ function iconFor(id: CardTableCardActionId): string {
       </span>
     </template>
     <v-list density="compact" class="card-menu__list">
-      <v-list-item
-        v-for="action in props.actions"
-        :key="action.id"
-        :prepend-icon="iconFor(action.id)"
-        :title="action.label"
-        @click="emit('select', action.id)"
-      />
+      <template v-for="action in props.actions" :key="action.id">
+        <v-menu v-if="action.children?.length" location="end" open-on-hover :close-on-content-click="true">
+          <template #activator="{ props: submenuProps }">
+            <v-list-item
+              v-bind="submenuProps"
+              :prepend-icon="iconFor(action.id)"
+              :title="action.label"
+              append-icon="mdi-chevron-right"
+            />
+          </template>
+          <v-list density="compact" class="card-menu__list">
+            <v-list-item
+              v-for="child in action.children"
+              :key="child.id"
+              :prepend-icon="iconFor(child.id)"
+              :title="child.label"
+              @click="emit('select', child.id)"
+            />
+          </v-list>
+        </v-menu>
+        <v-list-item
+          v-else
+          :prepend-icon="iconFor(action.id)"
+          :title="action.label"
+          @click="emit('select', action.id)"
+        />
+      </template>
     </v-list>
   </v-menu>
 </template>

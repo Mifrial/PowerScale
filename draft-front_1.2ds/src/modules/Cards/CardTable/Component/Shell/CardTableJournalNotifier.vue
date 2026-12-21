@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useChatStore } from '@/modules/Messages/Chat/init';
-import { useCurrentUser } from '@/modules/Core/User/init';
 import { cardTableJournalNoticeService } from '@/modules/Cards/CardTable/Service/Instance/cardTableJournalNoticeService';
 
 const props = withDefaults(
@@ -15,7 +14,6 @@ const props = withDefaults(
 const emit = defineEmits<{ open: [] }>();
 
 const chatStore = useChatStore();
-const { userId } = useCurrentUser();
 const notice = ref('');
 const noticeOpen = ref(false);
 let lastMessageId: number | null = null;
@@ -33,7 +31,7 @@ watch(
   },
   () => {
     const messages = props.chatId === null ? [] : chatStore.messagesOf(props.chatId);
-    const next = cardTableJournalNoticeService.getNext(messages, lastMessageId, userId.value);
+    const next = cardTableJournalNoticeService.getNext(messages, lastMessageId);
     if (next === null) return;
     lastMessageId = next.messageId;
     if (props.paused || next.text === null) return;

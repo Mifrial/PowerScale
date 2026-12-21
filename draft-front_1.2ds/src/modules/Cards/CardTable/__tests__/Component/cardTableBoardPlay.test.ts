@@ -155,8 +155,23 @@ function mountBoard(view: CardTableDetail | Ref<CardTableDetail>, switching?: Re
           h('a', slots.default?.()),
     }),
   );
-  ['v-icon', 'v-text-field', 'v-select', 'v-checkbox', 'v-progress-circular', 'v-progress-linear'].forEach((name) =>
+  ['v-icon', 'v-select', 'v-checkbox', 'v-progress-circular', 'v-progress-linear'].forEach((name) =>
     mounted.component(name, { render: () => null }),
+  );
+  mounted.component(
+    'v-text-field',
+    defineComponent({
+      props: { modelValue: { type: [String, Number], default: '' } },
+      emits: ['update:modelValue'],
+      setup(props, { emit }) {
+        return () =>
+          h('input', {
+            class: 'text-field-stub',
+            value: props.modelValue as string | number,
+            onInput: (event: Event) => emit('update:modelValue', Number((event.target as HTMLInputElement).value)),
+          });
+      },
+    }),
   );
   root = document.createElement('div');
   document.body.appendChild(root);
@@ -451,7 +466,7 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(root!.querySelector('.card-table-board__arrow-hint')).toBeNull();
   });
 
-  it('клик по видимой верхней карте стопки открывает preview только с CardPreview', async () => {
+  it('клик по видимой верхней карте кладбища открывает просмотр зоны', async () => {
     const detail = await mockCardTableApi.getTable(1);
     mountBoard(detail);
     await nextTick();
@@ -461,8 +476,8 @@ describe('CardTableBoard: игровая поверхность', () => {
     face!.dispatchEvent(new Event('click'));
     await nextTick();
 
-    expect(root!.querySelector('.card-preview-stub')).not.toBeNull();
-    expect(root!.querySelector('.dialog-stub .card-tile')).toBeNull();
+    expect(root!.querySelector('.zone-viewer')).not.toBeNull();
+    expect(root!.querySelector('.card-preview-stub')).toBeNull();
   });
 
   it('клик по стопке кладбища открывает просмотр зоны со всеми картами', async () => {
@@ -488,6 +503,36 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(activePile('Колода').querySelector('.pile__hover-hint')).not.toBeNull();
     activePile('Колода').querySelector<HTMLElement>('.pile__top--button')!.dispatchEvent(new Event('click'));
     await vi.waitFor(() => expect(drawTop).toHaveBeenCalledTimes(1));
+  });
+
+  it('«Взять несколько…» берёт указанное число карт по одной', async () => {
+    const detail = await mockCardTableApi.getTable(1);
+    const deck = detail.zones.find((zone) => zone.seatId === 1 && zone.kind === 'deck')!;
+    const count = Math.min(2, deck.count);
+    expect(count).toBeGreaterThan(0);
+    const drawTop = vi.spyOn(mockCardTableApi, 'drawTop');
+    mountBoard(detail);
+    await nextTick();
+
+    activePile('Колода')
+      .querySelector<HTMLElement>('.list-item-stub[data-title="Взять несколько…"]')!
+      .dispatchEvent(new Event('click'));
+    await nextTick();
+
+    const input = root!.querySelector<HTMLInputElement>('.dialog-stub input');
+    expect(input).not.toBeNull();
+    input!.value = String(count);
+    input!.dispatchEvent(new Event('input'));
+    await nextTick();
+    const confirm = Array.from(root!.querySelectorAll<HTMLElement>('.dialog-stub v-btn')).find(
+      (button) => button.textContent?.trim() === 'Взять',
+    );
+    expect(confirm).not.toBeUndefined();
+    confirm!.dispatchEvent(new Event('click'));
+    await nextTick();
+    expect(root!.querySelector('.dialog-stub')).toBeNull();
+
+    await vi.waitFor(() => expect(drawTop).toHaveBeenCalledTimes(count));
   });
 
   it('наведение на колоду показывает рубашку, а взятие открывает вытянутую карту', async () => {
@@ -599,6 +644,26 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(root!.querySelector('.move-dialog')).not.toBeNull();
   });
 
+  it('меню карты: «В кладбище» сразу переносит карту в кладбище', async () => {
+    const detail = await mockCardTableApi.getTable(1);
+    const moveCard = vi.spyOn(mockCardTableApi, 'moveCard');
+    mountBoard(detail);
+    await nextTick();
+
+    const tile = root!.querySelector<HTMLElement>('.seat--active .seat__hand .card-tile')!;
+    tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await nextTick();
+    const graveyard = detail.zones.find((zone) => zone.seatId === 1 && zone.kind === 'graveyard')!;
+    const item = Array.from(tile.querySelectorAll<HTMLElement>('.list-item-stub')).find(
+      (entry) => entry.dataset.title === 'В кладбище',
+    );
+    expect(item).not.toBeUndefined();
+    item!.dispatchEvent(new Event('click'));
+
+    await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1));
+    expect(moveCard.mock.calls[0]![0]).toMatchObject({ targetZoneId: graveyard.id });
+  });
+
   it('drop в руку вызывает moveCard с рассчитанной позицией', async () => {
     const detail = await mockCardTableApi.getTable(1);
     const moveCard = vi.spyOn(mockCardTableApi, 'moveCard');
@@ -614,7 +679,7 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(handDrop!.classList.contains('hand__cards--drop')).toBe(true);
     const event = new Event('drop', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'dataTransfer', {
-      value: { getData: (type: string) => (type === 'text/card-id' ? '4' : ''), dropEffect: 'none' },
+      value: { getData: (type: string) => (type === 'text/card-id' ? '2' : ''), dropEffect: 'none' },
     });
     handDrop!.dispatchEvent(event);
 
@@ -918,6 +983,73 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(
       root!.querySelector('.battlefield__group-grid')!.querySelectorAll(':scope > .battlefield__member'),
     ).toHaveLength(1);
+  });
+
+  it('перетаскивание стопки токенов в другую зону переносит все её карты', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.flatMap((zone) => zone.cards)[0]!;
+    const first = {
+      ...source,
+      id: 9201,
+      zoneId: 992,
+      position: 0,
+      isToken: true,
+      faceUp: true,
+      ownerSeatId: 1,
+      controllerSeatId: 1,
+    };
+    const second = { ...first, id: 9202, position: 1 };
+    const moveCard = vi.spyOn(mockCardTableApi, 'moveCard');
+    mountBoard(withBattlefield(withBattlefield(base, 992, [first, second]), 994, []));
+    await nextTick();
+
+    const zones = root!.querySelectorAll('.seat--active .battlefield__cards');
+    const target = zones[zones.length - 1]!;
+    const over = new Event('dragover', { bubbles: true, cancelable: true });
+    Object.defineProperty(over, 'dataTransfer', { value: { dropEffect: 'none' } });
+    target.dispatchEvent(over);
+    await nextTick();
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, 'dataTransfer', {
+      value: { getData: (type: string) => (type === 'text/card-id' ? String(first.id) : ''), dropEffect: 'none' },
+    });
+    target.dispatchEvent(drop);
+
+    await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(2));
+    expect(moveCard.mock.calls.map((call) => call[0].cardId)).toEqual([first.id, second.id]);
+  });
+
+  it('фишка, покидая поле боя, удаляется, а не переносится', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.flatMap((zone) => zone.cards)[0]!;
+    const token = {
+      ...source,
+      id: 9203,
+      zoneId: 992,
+      position: 0,
+      isToken: true,
+      faceUp: true,
+      ownerSeatId: 1,
+      controllerSeatId: 1,
+    };
+    const moveCard = vi.spyOn(mockCardTableApi, 'moveCard');
+    const deleteToken = vi.spyOn(mockCardTableApi, 'deleteToken');
+    mountBoard(withBattlefield(base, 992, [token]));
+    await nextTick();
+
+    const handDrop = root!.querySelector('.seat--active .hand__cards')!;
+    const over = new Event('dragover', { bubbles: true, cancelable: true });
+    Object.defineProperty(over, 'dataTransfer', { value: { dropEffect: 'none' } });
+    handDrop.dispatchEvent(over);
+    await nextTick();
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, 'dataTransfer', {
+      value: { getData: (type: string) => (type === 'text/card-id' ? String(token.id) : ''), dropEffect: 'none' },
+    });
+    handDrop.dispatchEvent(drop);
+
+    await vi.waitFor(() => expect(deleteToken).toHaveBeenCalledTimes(1));
+    expect(moveCard).not.toHaveBeenCalled();
   });
 
   it('поворот стопки токенов применяется ко всем её экземплярам', async () => {

@@ -105,6 +105,7 @@ const {
   onZoneAction,
   onDrop,
   onDropUnder,
+  drawMany,
   popFromStack,
   stackToGraveyard,
   arrows,
@@ -344,6 +345,7 @@ function onCancelAllOffers(): void {
           @action="onCardAction"
           @drop="onDrop"
           @drop-under="onDropUnder"
+          @draw-many="(count, zone) => drawMany(zone, count)"
           @zone-action="onZoneAction"
           @pop="popFromStack"
           @stack-to-graveyard="stackToGraveyard"

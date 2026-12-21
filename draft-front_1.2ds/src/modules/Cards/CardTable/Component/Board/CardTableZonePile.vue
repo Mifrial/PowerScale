@@ -34,6 +34,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   preview: [card: CardInstanceView, zone: CardTableZone];
   zoneAction: [id: CardTableZoneActionId, zone: CardTableZone];
+  drawMany: [count: number, zone: CardTableZone];
   drop: [cardId: number, zoneId: number, dropIndex: number];
   switchZone: [zone: CardTableZone];
 }>();
@@ -59,10 +60,14 @@ const primaryAction = computed<CardTableZoneActionId>(() => {
   return 'view';
 });
 const drawHintVisible = computed(() => props.zone.kind === 'deck' && primaryAction.value === 'draw');
+// Кладбище и изгнание листаются зоной: верхняя карта не должна открывать одиночный preview.
+const topOpensZone = computed(() => props.zone.kind === 'graveyard' || props.zone.kind === 'exile');
 const canDrop = computed(() => cardTableBoardService.canDropOnZone(props.detail, props.zone, props.currentUserId));
 const canSwitch = computed(() => (props.switchZones?.length ?? 0) > 0);
 const dragOver = ref(false);
 const pileMenuOpen = ref(false);
+const drawOpen = ref(false);
+const drawCount = ref(1);
 const zonePreview = inject(CARD_TABLE_ZONE_PREVIEW_KEY, null);
 const style = computed(
   () =>
@@ -83,6 +88,31 @@ function zoneIcon(id: CardTableZoneActionId): string {
 
 function onPrimary(): void {
   emit('zoneAction', primaryAction.value, props.zone);
+}
+
+function onZoneAction(id: CardTableZoneActionId): void {
+  if (id === 'drawMany') {
+    drawCount.value = Math.min(2, Math.max(1, props.zone.count));
+    drawOpen.value = true;
+
+    return;
+  }
+  emit('zoneAction', id, props.zone);
+}
+
+function confirmDraw(): void {
+  const count = Math.max(1, Math.min(props.zone.count, Math.trunc(drawCount.value) || 1));
+  drawOpen.value = false;
+  emit('drawMany', count, props.zone);
+}
+
+function onTopCard(card: CardInstanceView): void {
+  if (topOpensZone.value) {
+    emit('zoneAction', 'view', props.zone);
+
+    return;
+  }
+  emit('preview', card, props.zone);
 }
 
 function onContextMenu(event: MouseEvent): void {
@@ -163,7 +193,7 @@ function onDrop(event: DragEvent): void {
             size="compact"
             :show-menu="false"
             :readonly="props.readonly"
-            @preview="emit('preview', $event, props.zone)"
+            @preview="onTopCard"
           />
         </div>
         <button
@@ -230,7 +260,7 @@ function onDrop(event: DragEvent): void {
               :key="action.id"
               :prepend-icon="zoneIcon(action.id)"
               :title="action.label"
-              @click="emit('zoneAction', action.id, props.zone)"
+              @click="onZoneAction(action.id)"
             />
           </v-list>
         </v-menu>
@@ -243,6 +273,28 @@ function onDrop(event: DragEvent): void {
         {{ counter.count }}
       </span>
     </div>
+
+    <v-dialog v-model="drawOpen" max-width="320">
+      <v-card class="pile-dialog">
+        <v-card-title>Взять карты</v-card-title>
+        <v-card-text>
+          <v-text-field
+            v-model.number="drawCount"
+            type="number"
+            min="1"
+            :max="props.zone.count"
+            label="Сколько карт"
+            density="compact"
+            hide-details
+          />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="drawOpen = false">Отмена</v-btn>
+          <v-btn color="primary" @click="confirmDraw">Взять</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 

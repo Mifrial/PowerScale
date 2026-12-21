@@ -359,8 +359,13 @@ describe('CardTableBoardService: перемещение и действия', ()
     const detail = runningDetail();
     const field = detail.zones[3]!;
     const faceCard = field.cards[0]!;
-    expect(cardTableBoardService.getCardActions(detail, faceCard, field, 1).map((action) => action.id)).toEqual(
-      expect.arrayContaining(['preview', 'move', 'rotate', 'flip', 'counters', 'overrides', 'copyToken', 'arrow']),
+    const fieldActions = cardTableBoardService.getCardActions(detail, faceCard, field, 1);
+    expect(fieldActions.map((action) => action.id)).toEqual(
+      expect.arrayContaining(['preview', 'rotate', 'flip', 'counters', 'copyToken', 'arrow', 'other']),
+    );
+    expect(fieldActions.map((action) => action.id)).not.toContain('move');
+    expect(fieldActions.find((action) => action.id === 'other')?.children?.map((action) => action.id)).toEqual(
+      expect.arrayContaining(['move', 'overrides']),
     );
     const facedown = makeCard({ id: 11, zoneId: 2, faceUp: false });
     const hand = detail.zones[0]!;
@@ -381,6 +386,7 @@ describe('CardTableBoardService: перемещение и действия', ()
     expect(cardTableBoardService.getZoneActions(detail, ownDeck, 1).map((action) => action.id)).toEqual([
       'view',
       'draw',
+      'drawMany',
       'shuffle',
       'counters',
     ]);

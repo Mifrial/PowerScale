@@ -140,6 +140,10 @@ export class CardTablePresentationService {
         return 'Снять верх в…';
       case 'stackToGraveyard':
         return 'В кладбище';
+      case 'toGraveyard':
+        return 'В кладбище';
+      case 'toExile':
+        return 'В изгнание';
       case 'counters':
         return 'Счётчики…';
       case 'overrides':
@@ -154,6 +158,8 @@ export class CardTablePresentationService {
         return 'Удалить фишку';
       case 'arrow':
         return 'Стрелка';
+      case 'other':
+        return 'Другое';
     }
   }
 
@@ -163,6 +169,8 @@ export class CardTablePresentationService {
         return 'Просмотреть зону';
       case 'draw':
         return 'Взять карту';
+      case 'drawMany':
+        return 'Взять несколько…';
       case 'shuffle':
         return 'Перемешать';
       case 'deal':

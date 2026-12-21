@@ -26,6 +26,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   preview: [card: CardInstanceView, zone: CardTableZone];
   zoneAction: [id: CardTableZoneActionId, zone: CardTableZone];
+  drawMany: [count: number, zone: CardTableZone];
   drop: [cardId: number, zoneId: number, dropIndex: number];
 }>();
 
@@ -87,6 +88,7 @@ function onSwitch(slot: number, zone: CardTableZone): void {
         :switch-zones="orderedZones"
         @preview="(card, target) => emit('preview', card, target)"
         @zone-action="(id, target) => emit('zoneAction', id, target)"
+        @draw-many="(count, target) => emit('drawMany', count, target)"
         @drop="(cardId, zoneId, dropIndex) => emit('drop', cardId, zoneId, dropIndex)"
         @switch-zone="(target) => onSwitch(index, target)"
       />

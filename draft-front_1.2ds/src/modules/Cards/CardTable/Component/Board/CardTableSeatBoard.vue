@@ -28,6 +28,7 @@ const emit = defineEmits<{
   action: [id: CardTableCardActionId, card: CardInstanceView, zone: CardTableZone];
   drop: [cardId: number, zoneId: number, dropIndex: number];
   dropUnder: [cardId: number, targetCardId: number, zoneId: number];
+  drawMany: [count: number, zone: CardTableZone];
   zoneAction: [id: CardTableZoneActionId, zone: CardTableZone];
   pop: [stackZoneId: number, targetZoneId: number];
   stackToGraveyard: [stackZoneId: number, graveyardZoneId: number];
@@ -63,6 +64,7 @@ const emit = defineEmits<{
             :readonly="props.readonly"
             @preview="(card, zone) => emit('preview', card, zone)"
             @zone-action="(id, target) => emit('zoneAction', id, target)"
+            @draw-many="(count, target) => emit('drawMany', count, target)"
             @drop="(cardId, zoneId, dropIndex) => emit('drop', cardId, zoneId, dropIndex)"
           />
           <CardTableSeatInfo

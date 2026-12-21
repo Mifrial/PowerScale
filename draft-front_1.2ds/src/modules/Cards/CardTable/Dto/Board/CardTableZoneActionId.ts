@@ -1,1 +1,1 @@
-export type CardTableZoneActionId = 'view' | 'draw' | 'shuffle' | 'deal' | 'counters';
+export type CardTableZoneActionId = 'view' | 'draw' | 'drawMany' | 'shuffle' | 'deal' | 'counters';

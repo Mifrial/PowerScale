@@ -19,6 +19,7 @@ import { cardTableCardTileService } from '@/modules/Cards/CardTable/Service/Inst
 import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
 import { cardTableGroupService } from '@/modules/Cards/CardTable/Service/Instance/cardTableGroupService';
 import { cardTableLinkService } from '@/modules/Cards/CardTable/Service/Instance/cardTableLinkService';
+import { cardTableTokenService } from '@/modules/Cards/CardTable/Service/Instance/cardTableTokenService';
 import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
 import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
 
@@ -601,7 +602,40 @@ export function useCardTableBoard(
     run(() => getCardTableApi().shuffleDeck(request));
   }
 
+  /**
+   * Берёт несколько карт по одной: каждая команда поднимает версию стола,
+   * поэтому следующая строится от ответа предыдущей.
+   *
+   * @param zone Колода.
+   * @param count Сколько карт взять.
+   */
+  async function drawMany(zone: CardTableZone, count: number): Promise<void> {
+    let current = detail();
+    const total = Math.max(1, Math.trunc(count));
+    for (let index = 0; index < total; index += 1) {
+      const source = findZone(current, zone.id);
+      const hand = cardTableViewService.getOwnZonesByKind(current, currentUserId(), 'hand')[0] ?? null;
+      if (source === null || hand === null) break;
+      if (!cardTableViewService.canDraw(current, source, hand, currentUserId())) break;
+      const request = cardTableCommandService.buildDrawRequest(current, source.id, hand.id);
+      const updated = await mutation.run(current.table.id, () => getCardTableApi().drawTop(request), false);
+      if (updated === null) {
+        if (!mutation.conflict.value) onUpdated(current);
+
+        return;
+      }
+      current = updated;
+    }
+    onUpdated(current);
+  }
+
   function moveCardAt(card: CardInstanceView, target: CardTableZone, position: number, faceUp?: boolean): void {
+    if (cardTableTokenService.shouldDestroyOnMove(card, target)) {
+      const request = cardTableCommandService.buildDeleteTokenRequest(detail(), card.id);
+      run(() => getCardTableApi().deleteToken(request));
+
+      return;
+    }
     const request = cardTableCommandService.buildMoveRequestAt(detail(), card, target, position, faceUp);
     run(() => getCardTableApi().moveCard(request));
   }
@@ -674,7 +708,81 @@ export function useCardTableBoard(
     const sameZone = source.id === target.id;
     const orderedIds = cardTableBoardService.getZoneCards(target).map((entry) => entry.id);
     const position = cardTableBoardService.resolveDropIndex(target, orderedIds, dropIndex, card.id, sameZone);
+    const stack =
+      !sameZone && source.kind === 'battlefield'
+        ? cardTableGroupService
+            .getZoneEntries(detail().links, source)
+            .find((entry) => entry.kind === 'tokens' && entry.card.id === card.id)
+        : undefined;
+    if (stack !== undefined) {
+      void moveTokenStack(
+        stack.card.id,
+        stack.members.map((member) => member.id),
+        target,
+        position,
+      );
+
+      return;
+    }
     moveCardAt(card, target, position);
+  }
+
+  /**
+   * Переносит стопку токенов целиком: карты едут по одной, версия стола
+   * берётся из ответа предыдущей команды, промежуточные ответы не публикуются.
+   *
+   * @param anchorId Карта-якорь.
+   * @param memberIds Остальные карты стопки.
+   * @param target Целевая зона.
+   * @param position Позиция вставки.
+   */
+  async function moveTokenStack(
+    anchorId: number,
+    memberIds: number[],
+    target: CardTableZone,
+    position: number,
+  ): Promise<void> {
+    let current = detail();
+    let nextPosition = position;
+    for (const cardId of [anchorId, ...memberIds]) {
+      const found = findCardWithZone(current, cardId);
+      const zone = findZone(current, target.id);
+      if (found === null || zone === null) break;
+      const updated = await runStackCardMove(current, found.card, zone, Math.min(nextPosition, zone.cards.length));
+      if (updated === null) {
+        if (!mutation.conflict.value) onUpdated(current);
+
+        return;
+      }
+      current = updated;
+      nextPosition += 1;
+    }
+    onUpdated(current);
+  }
+
+  /**
+   * Одна команда переноса карты из стопки: фишка вне поля боя удаляется,
+   * остальные карты переносятся как обычно.
+   *
+   * @param current Актуальное состояние стола.
+   * @param card Карта.
+   * @param zone Целевая зона.
+   * @param position Позиция вставки.
+   */
+  async function runStackCardMove(
+    current: CardTableDetail,
+    card: CardInstanceView,
+    zone: CardTableZone,
+    position: number,
+  ): Promise<CardTableDetail | null> {
+    if (cardTableTokenService.shouldDestroyOnMove(card, zone)) {
+      const request = cardTableCommandService.buildDeleteTokenRequest(current, card.id);
+
+      return mutation.run(current.table.id, () => getCardTableApi().deleteToken(request), false);
+    }
+    const request = cardTableCommandService.buildMoveRequestAt(current, card, zone, position);
+
+    return mutation.run(current.table.id, () => getCardTableApi().moveCard(request), false);
   }
 
   /**
@@ -770,6 +878,22 @@ export function useCardTableBoard(
       case 'links':
         openLinks(card, zone);
         break;
+      case 'toGraveyard':
+      case 'toExile': {
+        const target = cardTableBoardService.getCardDestination(
+          detail(),
+          card,
+          zone,
+          currentUserId(),
+          id === 'toGraveyard' ? 'graveyard' : 'exile',
+        );
+        if (target === null) {
+          setError('Нет доступной зоны для переноса');
+          break;
+        }
+        moveCardAt(card, target, target.cards.length);
+        break;
+      }
       case 'copyToken':
         openToken(card.id);
         break;
@@ -892,6 +1016,7 @@ export function useCardTableBoard(
     onZoneAction,
     onDrop,
     onDropUnder,
+    drawMany,
     popFromStack,
     stackToGraveyard,
     arrows,

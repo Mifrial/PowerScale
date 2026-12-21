@@ -3,4 +3,5 @@ import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/
 export interface CardTableCardAction {
   id: CardTableCardActionId;
   label: string;
+  children?: CardTableCardAction[];
 }

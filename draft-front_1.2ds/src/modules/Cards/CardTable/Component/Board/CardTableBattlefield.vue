@@ -480,6 +480,11 @@ function toggleGroup(entry: CardTableZoneEntry): void {
   --battlefield-card-min: 96px;
 }
 
+/* Пустая зона остаётся удобной целью для перетаскивания, а не полоской в пару пикселей. */
+.battlefield--active .battlefield__cards {
+  min-height: 128px;
+}
+
 .battlefield--opponent .battlefield__zone {
   padding: 0;
 }

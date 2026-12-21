@@ -8,10 +8,13 @@ export type CardTableCardActionId =
   | 'pushToStack'
   | 'popFromStack'
   | 'stackToGraveyard'
+  | 'toGraveyard'
+  | 'toExile'
   | 'counters'
   | 'overrides'
   | 'links'
   | 'copyToken'
   | 'convertToken'
   | 'deleteToken'
-  | 'arrow';
+  | 'arrow'
+  | 'other';

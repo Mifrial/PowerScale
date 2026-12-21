@@ -118,7 +118,10 @@ function isEmpty(): boolean {
       <div
         :ref="(element) => setCardsRef(zone.id, element)"
         class="hand__cards"
-        :class="{ 'hand__cards--drop': isDragOver(zone.id) }"
+        :class="{
+          'hand__cards--drop': isDragOver(zone.id),
+          'hand__cards--empty': zone.cards.length === 0 && extraBacks(zone) === 0,
+        }"
         @dragover="onDragOver($event, zone)"
         @dragleave="onDragLeave($event, zone)"
         @drop="onDrop($event, zone)"
@@ -187,6 +190,11 @@ function isEmpty(): boolean {
 .hand__cards :deep(.card-tile) {
   width: min(var(--tile-width), 100%);
   min-width: 0;
+}
+
+/* Пустая рука остаётся заметной целью для перетаскивания, а не полоской. */
+.hand__cards--empty {
+  min-height: 96px;
 }
 
 .hand__cards--drop {

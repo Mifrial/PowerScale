@@ -314,12 +314,13 @@ export class CardTableBoardService {
     zone: CardTableZone,
     userId: number | null | undefined,
   ): CardTableCardAction[] {
-    const actions: CardTableCardAction[] = [];
+    const available = new Map<CardTableCardActionId, CardTableCardAction>();
     const add = (id: CardTableCardActionId): void => {
-      actions.push({ id, label: cardTablePresentationService.getCardActionLabel(id, card) });
+      if (available.has(id)) return;
+      available.set(id, { id, label: cardTablePresentationService.getCardActionLabel(id, card) });
     };
     if (this.isCardFaceVisible(zone, card)) add('preview');
-    if (detail.table.status !== 'running') return actions;
+    if (detail.table.status !== 'running') return this.orderCardActions(available);
 
     const canAct = cardTableViewService.canActOnCard(detail, card, zone, userId);
     let moveTargets: CardTableMoveTarget[] = [];
@@ -329,6 +330,8 @@ export class CardTableBoardService {
       if (moveTargets.some((target) => target.useStackPush)) add('pushToStack');
       add('rotate');
     }
+    if (this.getCardDestination(detail, card, zone, userId, 'graveyard') !== null) add('toGraveyard');
+    if (this.getCardDestination(detail, card, zone, userId, 'exile') !== null) add('toExile');
     if (cardTableViewService.canFlip(detail, card, zone, userId)) add('flip');
     if (
       zone.kind === 'hand' &&
@@ -358,6 +361,77 @@ export class CardTableBoardService {
     if (cardTableViewService.canDeleteToken(detail, card, zone, userId)) add('deleteToken');
     if (!card.hidden || zone.kind !== 'hand') add('arrow');
 
+    return this.orderCardActions(available);
+  }
+
+  /**
+   * Зона-цель прямого действия «В кладбище»/«В изгнание»: своя доступная зона
+   * нужного вида, отличная от текущей.
+   *
+   * @param detail Состояние стола.
+   * @param card Карта.
+   * @param source Текущая зона карты.
+   * @param userId Актор.
+   * @param kind Вид целевой зоны.
+   */
+  getCardDestination(
+    detail: CardTableDetail,
+    card: CardInstanceView,
+    source: CardTableZone,
+    userId: number | null | undefined,
+    kind: 'graveyard' | 'exile',
+  ): CardTableZone | null {
+    if (!cardTableViewService.canMove(detail, card, source, userId)) return null;
+
+    return (
+      this.sortZones(detail.zones).find(
+        (zone) =>
+          zone.id !== source.id &&
+          zone.kind === kind &&
+          !zone.hidden &&
+          cardTableViewService.canUseZone(detail, zone, userId),
+      ) ?? null
+    );
+  }
+
+  /**
+   * Порядок меню карты: частые действия сверху, остальное — в подменю «Другое».
+   *
+   * @param available Собранные действия по id.
+   */
+  private orderCardActions(available: Map<CardTableCardActionId, CardTableCardAction>): CardTableCardAction[] {
+    const primary: CardTableCardActionId[] = [
+      'preview',
+      'toGraveyard',
+      'toExile',
+      'pushToStack',
+      'rotate',
+      'flip',
+      'playFaceDown',
+      'counters',
+      'copyToken',
+      'arrow',
+      'deleteToken',
+    ];
+    const secondary: CardTableCardActionId[] = [
+      'move',
+      'transfer',
+      'popFromStack',
+      'stackToGraveyard',
+      'overrides',
+      'links',
+      'convertToken',
+    ];
+    const actions = primary.filter((id) => available.has(id)).map((id) => available.get(id) as CardTableCardAction);
+    const children = secondary.filter((id) => available.has(id)).map((id) => available.get(id) as CardTableCardAction);
+    if (children.length > 0) {
+      actions.push({
+        id: 'other',
+        label: cardTablePresentationService.getCardActionLabel('other'),
+        children,
+      });
+    }
+
     return actions;
   }
 
@@ -385,7 +459,10 @@ export class CardTableBoardService {
       return actions;
     }
     const hand = cardTableViewService.getOwnZonesByKind(detail, userId, 'hand')[0] ?? null;
-    if (hand !== null && cardTableViewService.canDraw(detail, zone, hand, userId)) add('draw');
+    if (hand !== null && cardTableViewService.canDraw(detail, zone, hand, userId)) {
+      add('draw');
+      add('drawMany');
+    }
     if (cardTableViewService.canShuffle(detail, zone, userId)) add('shuffle');
     if (this.canDealFromZone(detail, zone, userId)) add('deal');
     if (zone.counters.length > 0 || cardTableViewService.canEditCounter(detail, 'zone', zone.id, userId)) {

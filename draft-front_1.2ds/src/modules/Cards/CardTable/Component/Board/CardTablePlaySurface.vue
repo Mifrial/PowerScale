@@ -25,6 +25,7 @@ const emit = defineEmits<{
   action: [id: CardTableCardActionId, card: CardInstanceView, zone: CardTableZone];
   drop: [cardId: number, zoneId: number, dropIndex: number];
   dropUnder: [cardId: number, targetCardId: number, zoneId: number];
+  drawMany: [count: number, zone: CardTableZone];
   zoneAction: [id: CardTableZoneActionId, zone: CardTableZone];
   pop: [stackZoneId: number, targetZoneId: number];
   stackToGraveyard: [stackZoneId: number, graveyardZoneId: number];
@@ -111,6 +112,7 @@ const emit = defineEmits<{
         @action="(id, card, zone) => emit('action', id, card, zone)"
         @drop="(cardId, zoneId, dropIndex) => emit('drop', cardId, zoneId, dropIndex)"
         @drop-under="(cardId, targetCardId, zoneId) => emit('dropUnder', cardId, targetCardId, zoneId)"
+        @draw-many="(count, zone) => emit('drawMany', count, zone)"
         @zone-action="(id, zone) => emit('zoneAction', id, zone)"
         @pop="(stackId, targetId) => emit('pop', stackId, targetId)"
         @stack-to-graveyard="(stackId, targetId) => emit('stackToGraveyard', stackId, targetId)"

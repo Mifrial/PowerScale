@@ -6,6 +6,7 @@ import type { CardTableZone } from '@/modules/Cards/CardTable/Dto/CardTableZone'
 import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
 import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
 import type { CardTableZoneEntry } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneEntry';
+import { cardTableCardTileService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCardTileService';
 import CardTableCardTile from '@/modules/Cards/CardTable/Component/Board/CardTableCardTile.vue';
 
 const props = withDefaults(
@@ -36,6 +37,12 @@ const badgeTitle = computed(() =>
     : `Карт в группе: ${props.entry.members.length + 1}`,
 );
 const toggleTitle = computed(() => (props.expanded ? 'Свернуть группу' : 'Развернуть группу'));
+const groupTitle = computed(() => {
+  const model = cardTableCardTileService.getTileModelForZone(props.detail, props.zone, props.entry.card);
+  const prefix = props.entry.kind === 'tokens' ? 'Стопка' : 'Группа';
+
+  return `${prefix}: сверху ${model.name}, всего ${props.entry.members.length + 1}`;
+});
 const layers = computed(() => Array.from({ length: Math.min(props.entry.members.length, 2) }, (_, index) => index + 1));
 
 function getLayerStyle(layer: number): CSSProperties {
@@ -44,7 +51,7 @@ function getLayerStyle(layer: number): CSSProperties {
 </script>
 
 <template>
-  <div class="card-group" :data-group-members="memberIds || undefined">
+  <div class="card-group" :data-group-members="memberIds || undefined" :title="groupTitle">
     <span
       v-for="layer in layers"
       :key="layer"

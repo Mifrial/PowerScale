@@ -69,6 +69,16 @@ export class CardTableTokenService {
   }
 
   /**
+   * Фишка не переживает выход с поля боя: такой перенос выполняется удалением.
+   *
+   * @param card Экземпляр.
+   * @param target Целевая зона.
+   */
+  shouldDestroyOnMove(card: Pick<CardInstanceView, 'isToken'>, target: Pick<CardTableZone, 'kind'>): boolean {
+    return card.isToken && target.kind !== 'battlefield';
+  }
+
+  /**
    * Установлен ли маркер уничтожения в конце хода.
    *
    * @param card Экземпляр.
