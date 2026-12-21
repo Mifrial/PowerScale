@@ -35,7 +35,7 @@ function openLogoutDialog(): void {
 <template>
   <v-navigation-drawer :rail="isCollapsed" permanent @click="isCollapsed && expand()">
     <template #prepend>
-      <v-list-item class="px-2 py-3" :active="false" @click="openProfile">
+      <v-list-item class="px-2 py-3" :active="false" :prepend-gap="12" @click="openProfile">
         <template #prepend>
           <UserAvatar :user="currentUser" :size="36" />
         </template>
