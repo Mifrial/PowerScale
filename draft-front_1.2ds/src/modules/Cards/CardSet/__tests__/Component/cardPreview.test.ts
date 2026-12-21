@@ -166,4 +166,21 @@ describe('CardPreview', () => {
     expect(root!.querySelector('.card-preview__full-image img')?.getAttribute('src')).toBe('/api/cards/image/7');
     expect(root!.querySelector('.card-preview__panel')).toBeNull();
   });
+
+  it('рисует фишки героя подписями с количеством', () => {
+    const definition: CardDefinition = {
+      ...typedCreature(),
+      types: ['hero'],
+      fields: {
+        tokens: [
+          { definitionId: 2, count: 1, name: 'Скелет' },
+          { definitionId: 4, count: 3, name: 'Призрак' },
+        ],
+      },
+    };
+    mountPreview(definition);
+
+    expect(root!.textContent).toContain('Скелет ×1');
+    expect(root!.textContent).toContain('Призрак ×3');
+  });
 });

@@ -131,6 +131,60 @@ describe('CardDefinitionFormService', () => {
     expect(tooManyTags.errors['fields.keywords']).toBeDefined();
   });
 
+  it('tokens: список фишек нормализуется и защищён от дублей и лимитов', () => {
+    const dki = manifest('dki');
+    const heroFields = {
+      hp: 10,
+      attack_base: 1,
+      mana_max: 2,
+      leadership_max: 1,
+      abilities: '<p>Умение</p>',
+      xp: '<p>0</p>',
+    };
+    const valid = service.validateCreate(dki, {
+      setId: 1,
+      form: 'typed',
+      types: ['hero'],
+      name: 'Некромант',
+      fields: {
+        ...heroFields,
+        tokens: [
+          { definitionId: 2, count: 1, name: ' Скелет ' },
+          { definitionId: 4, count: 2, name: 'Призрак' },
+        ],
+      },
+      imageId: null,
+    });
+    expect(valid.errors).toEqual({});
+    expect(valid.payload?.fields.tokens).toEqual([
+      { definitionId: 2, count: 1, name: 'Скелет' },
+      { definitionId: 4, count: 2, name: 'Призрак' },
+    ]);
+
+    const invalid = [
+      'not a list',
+      [{ definitionId: 2, count: 0, name: 'Скелет' }],
+      [
+        { definitionId: 2, count: 1, name: 'Скелет' },
+        { definitionId: 2, count: 1, name: 'Дубль' },
+      ],
+      [{ definitionId: 2, count: 1, name: '  ' }],
+      [{ definitionId: 2, count: 1, name: 'Скелет', extra: true }],
+    ];
+    for (const tokens of invalid) {
+      expect(
+        service.validateCreate(dki, {
+          setId: 1,
+          form: 'typed',
+          types: ['hero'],
+          name: 'Некромант',
+          fields: { ...heroFields, tokens },
+          imageId: null,
+        }).errors[`fields.tokens`],
+      ).toBeDefined();
+    }
+  });
+
   it('сохраняет общие значения при смене типов и разрешает прежний неактивный тип', () => {
     const duel = manifest('duel');
     const schema = getTypeSchemaService().resolve(duel, ['fighter']);

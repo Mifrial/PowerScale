@@ -31,6 +31,11 @@ const emit = defineEmits<{ loadError: [fileId: number | null] }>();
     <div v-else-if="props.field.type === 'tags'" class="card-field-value__tags">
       <span v-for="tag in props.field.tags" :key="tag" class="card-field-value__tag">{{ tag }}</span>
     </div>
+    <div v-else-if="props.field.type === 'tokens'" class="card-field-value__tags">
+      <span v-for="token in props.field.tokens" :key="token.definitionId" class="card-field-value__tag">
+        {{ token.name }} ×{{ token.count }}
+      </span>
+    </div>
     <span v-else-if="props.field.type === 'bool'" class="card-field-value__bool">
       <span v-if="props.field.booleanValue" class="card-field-value__tag">{{ props.field.title }}</span>
     </span>

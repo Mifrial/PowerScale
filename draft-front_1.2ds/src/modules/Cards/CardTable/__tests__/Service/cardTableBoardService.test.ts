@@ -442,4 +442,48 @@ describe('CardTableBoardService: перемещение и действия', ()
     const finished = makeDetail({ ...detail, table: { ...detail.table, status: 'finished' } });
     expect(cardTableBoardService.getTokenTargetZones(finished, 1)).toEqual([]);
   });
+
+  it('спека героя: пункты «Создать фишку» из tokens-полей определения', () => {
+    const dkiManifest = rulesetManifests.find((entry) => entry.code === 'dki')?.manifest;
+    if (!dkiManifest) throw new Error('missing dki manifest');
+    const hero = makeCard({
+      id: 11,
+      zoneId: 1,
+      definitionId: 1,
+      definition: {
+        id: 1,
+        setId: 1,
+        ruleset: 'dki',
+        form: 'typed',
+        types: ['hero'],
+        name: 'Некромант',
+        fields: {
+          tokens: [
+            { definitionId: 2, count: 1, name: 'Скелет' },
+            { definitionId: 2, count: 3, name: 'Дубль' },
+            { definitionId: 4, count: 2, name: 'Призрак' },
+          ],
+        },
+        imageId: null,
+        active: true,
+        createdAt: 0,
+        updatedAt: 0,
+      },
+    });
+    const field = makeZone({
+      id: 1,
+      seatId: 1,
+      kind: 'battlefield',
+      title: 'Поле',
+      scope: 'seat',
+      cards: [hero],
+      count: 1,
+    });
+    const detail = makeDetail({ manifest: dkiManifest, seats: [makeSeat()], zones: [field] });
+    const actions = cardTableBoardService.getCardActions(detail, hero, field, 1);
+    const tokenActions = actions.filter((action) => action.id.startsWith('token:'));
+    expect(tokenActions.map((action) => action.id)).toEqual(['token:2', 'token:4']);
+    expect(tokenActions[0]?.label).toContain('Скелет');
+    expect(tokenActions[1]?.label).toContain('Призрак');
+  });
 });

@@ -6,6 +6,10 @@ import type { CardTableSeat } from '@/modules/Cards/CardTable/Dto/CardTableSeat'
 import type { Counter } from '@/modules/Cards/CardTable/Dto/Counter';
 import type { CardTableMoveTarget } from '@/modules/Cards/CardTable/Dto/Board/CardTableMoveTarget';
 import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
+import {
+  getSpecTokenDefinitionId,
+  isSpecTokenActionId,
+} from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
 import type { CardTableArrow } from '@/modules/Cards/CardTable/Dto/Board/CardTableArrow';
 import type { CardTableZoneActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneActionId';
 import type { CardTableDrawTopRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableDrawTopRequest';
@@ -60,6 +64,7 @@ export function useCardTableBoard(
   const transferDeckZoneId = ref<number | null>(null);
   const tokenOpen = ref(false);
   const tokenSourceId = ref<number | null>(null);
+  const tokenDefinitionId = ref<number | null>(null);
   const overrideOpen = ref(false);
   const overrideCardId = ref<number | null>(null);
   const overrideZoneId = ref<number | null>(null);
@@ -405,6 +410,7 @@ export function useCardTableBoard(
   }
 
   function openToken(sourceInstanceId: number | null = null): void {
+    tokenDefinitionId.value = null;
     if (sourceInstanceId !== null) {
       const targets = cardTableBoardService.getTokenTargetZones(detail(), currentUserId());
       const source = findCardWithZone(detail(), sourceInstanceId);
@@ -421,9 +427,34 @@ export function useCardTableBoard(
     tokenOpen.value = true;
   }
 
+  /**
+   * Создание фишки из спеки карты: одно поле боя — сразу, несколько — диалог
+   * с предвыбранным определением.
+   *
+   * @param definitionId Определение фишки.
+   */
+  function openSpecToken(definitionId: number): void {
+    tokenSourceId.value = null;
+    const targets = cardTableBoardService.getTokenTargetZones(detail(), currentUserId());
+    if (targets.length === 0) {
+      setError('Нет доступного поля боя для фишки');
+
+      return;
+    }
+    if (targets.length === 1) {
+      const request = cardTableCommandService.buildCreateTokenRequest(detail(), definitionId, null, targets[0].id);
+      run(() => getCardTableApi().createToken(request));
+
+      return;
+    }
+    tokenDefinitionId.value = definitionId;
+    tokenOpen.value = true;
+  }
+
   function closeToken(): void {
     tokenOpen.value = false;
     tokenSourceId.value = null;
+    tokenDefinitionId.value = null;
   }
 
   function openOverride(card: CardInstanceView, zone: CardTableZone): void {
@@ -837,6 +868,11 @@ export function useCardTableBoard(
   }
 
   function onCardAction(id: CardTableCardActionId, card: CardInstanceView, zone: CardTableZone): void {
+    if (isSpecTokenActionId(id)) {
+      openSpecToken(getSpecTokenDefinitionId(id));
+
+      return;
+    }
     switch (id) {
       case 'preview':
         openPreview(card, zone);
@@ -969,6 +1005,7 @@ export function useCardTableBoard(
     onTransferTarget,
     tokenOpen,
     tokenSourceId,
+    tokenDefinitionId,
     openToken,
     closeToken,
     overrideOpen,

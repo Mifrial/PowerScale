@@ -306,12 +306,19 @@ final class DkiManifest
                 ],
                 ['code' => 'abilities', 'title' => 'Умения', 'type' => 'html', 'required' => true,],
                 ['code' => 'xp', 'title' => 'Опыт', 'type' => 'html', 'required' => true,],
+                [
+                    'code' => 'tokens',
+                    'title' => 'Фишки героя',
+                    'type' => 'tokens',
+                    'required' => false,
+                    'icon' => 'mdi-skull-outline',
+                ],
             ],
             'layout' => [
                 ['slot' => 'headerRight', 'fields' => []],
                 ['slot' => 'art', 'fields' => []],
                 ['slot' => 'typeLine', 'fields' => []],
-                ['slot' => 'body', 'fields' => ['abilities', 'xp']],
+                ['slot' => 'body', 'fields' => ['abilities', 'xp', 'tokens']],
                 ['slot' => 'corner', 'fields' => ['hp', 'attack_base', 'mana_max', 'leadership_max']],
             ],
         ];

@@ -63,6 +63,7 @@ const {
   onTransferTarget,
   tokenOpen,
   tokenSourceId,
+  tokenDefinitionId,
   openToken,
   closeToken,
   overrideOpen,
@@ -405,6 +406,7 @@ function onCancelAllOffers(): void {
       :detail="props.detail"
       :current-user-id="props.currentUserId"
       :initial-source-instance-id="tokenSourceId"
+      :initial-definition-id="tokenDefinitionId"
       @update:model-value="onTokenDialog"
       @updated="emit('updated', $event)"
     />

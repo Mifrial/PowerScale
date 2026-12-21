@@ -15,4 +15,5 @@ enum CardFieldType: string
     case BOOL = 'bool';
     case IMAGE = 'image';
     case HTML = 'html';
+    case TOKENS = 'tokens';
 }

@@ -19,6 +19,8 @@ final class CardDefinitionLimits
 
     public const TAGS_MAX_LENGTH = 64;
 
+    public const TOKENS_MAX_COUNT = 32;
+
     public const DEFAULT_PAGE_LIMIT = 50;
 
     public const MAX_PAGE_LIMIT = 100;

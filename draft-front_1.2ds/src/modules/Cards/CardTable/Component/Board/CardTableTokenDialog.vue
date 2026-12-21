@@ -4,6 +4,7 @@ import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition'
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardTableOverrideInput } from '@/modules/Cards/CardTable/Dto/Request/CardTableOverrideInput';
 import { getCardTableApi } from '@/modules/Cards/CardTable/init';
+import { getCardSetsApi } from '@/modules/Cards/CardSet/init';
 import { useCardTableMutation } from '@/modules/Cards/CardTable/Composables/useCardTableMutation';
 import { cardTableCommandService } from '@/modules/Cards/CardTable/Service/Instance/cardTableCommandService';
 import { cardTableTokenService } from '@/modules/Cards/CardTable/Service/Instance/cardTableTokenService';
@@ -18,6 +19,7 @@ const props = defineProps<{
   detail: CardTableDetail;
   currentUserId: number | null;
   initialSourceInstanceId?: number | null;
+  initialDefinitionId?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -33,6 +35,7 @@ const mutation = useCardTableMutation(
 );
 const mode = ref<'definition' | 'copy'>('definition');
 const pickedDefinition = ref<CardDefinition | null>(null);
+const loadingDefinition = ref(false);
 const sourceInstanceId = ref<number | null>(null);
 const targetZoneId = ref<number | null>(null);
 const destroyAtTurnEnd = ref(false);
@@ -87,6 +90,19 @@ function onPicked(definition: CardDefinition): void {
   pickerOpen.value = false;
 }
 
+async function loadInitialDefinition(id: number): Promise<void> {
+  loadingDefinition.value = true;
+  try {
+    const definition = await getCardSetsApi().getCard(id);
+    if (props.modelValue && props.initialDefinitionId === id) pickedDefinition.value = definition;
+  } catch {
+    mutation.error.value = 'Не удалось загрузить определение фишки';
+    mutation.conflict.value = false;
+  } finally {
+    loadingDefinition.value = false;
+  }
+}
+
 async function createToken(): Promise<void> {
   const definitionId = mode.value === 'definition' && pickedDefinition.value ? pickedDefinition.value.id : null;
   const sourceId = mode.value === 'copy' ? sourceInstanceId.value : null;
@@ -137,9 +153,12 @@ watch(
       const sourceZoneId = copySources.value.find((entry) => entry.card.id === initialSource)?.zone.id;
       const preferred = targetZones.value.find((zone) => zone.id === sourceZoneId);
       if (preferred) targetZoneId.value = preferred.id;
+    } else if (props.initialDefinitionId) {
+      void loadInitialDefinition(props.initialDefinitionId);
     }
     mutation.clearError();
   },
+  { immediate: true },
 );
 
 watch(
@@ -175,7 +194,8 @@ watch(mode, (next) => {
         <v-chip v-if="isInitialSource" size="small" variant="tonal">Копия: {{ initialSourceTitle }}</v-chip>
         <template v-else-if="mode === 'definition'">
           <div class="d-flex align-center ga-2">
-            <v-chip v-if="pickedDefinition" size="small" variant="tonal">{{ pickedDefinition.name }}</v-chip>
+            <v-progress-circular v-if="loadingDefinition" size="20" indeterminate />
+            <v-chip v-else-if="pickedDefinition" size="small" variant="tonal">{{ pickedDefinition.name }}</v-chip>
             <span v-else class="text-caption text-medium-emphasis">Определение не выбрано</span>
             <v-btn size="small" variant="tonal" @click="pickerOpen = true">Выбрать карту</v-btn>
           </div>

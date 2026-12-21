@@ -1096,6 +1096,38 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(root!.querySelector('.token-dialog')).toBeNull();
   });
 
+  it('спека героя: пункт меню создаёт фишку из tokens-поля определения', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!.cards[0]!;
+    const hero: CardInstanceView = {
+      ...source,
+      id: 9501,
+      zoneId: 995,
+      position: 0,
+      definition: {
+        ...source.definition!,
+        types: ['hero'],
+        fields: {
+          ...source.definition!.fields,
+          tokens: [{ definitionId: 2, count: 1, name: 'Скелет-воин' }],
+        },
+      },
+    };
+    const createToken = vi.spyOn(mockCardTableApi, 'createToken');
+    mountBoard(withBattlefield(base, 995, [hero]));
+    await nextTick();
+
+    const tile = root!.querySelector<HTMLElement>('.battlefield .card-tile')!;
+    tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await nextTick();
+    const item = tile.querySelector<HTMLElement>('.list-item-stub[data-title="Создать фишку «Скелет-воин» ×1"]');
+    expect(item).not.toBeNull();
+    item!.dispatchEvent(new Event('click'));
+
+    await vi.waitFor(() => expect(createToken).toHaveBeenCalledTimes(1));
+    expect(createToken.mock.calls[0]![0]).toMatchObject({ definitionId: 2, targetZoneId: 995 });
+  });
+
   it('сброс карты в центр другой карты кладёт её под неё', async () => {
     const base = await mockCardTableApi.getTable(1);
     const source = base.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!.cards;

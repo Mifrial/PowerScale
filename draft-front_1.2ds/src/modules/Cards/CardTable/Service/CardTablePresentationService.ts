@@ -9,6 +9,7 @@ import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDet
 import type { CardLinkKind } from '@/modules/Cards/CardTable/Enum/CardLinkKind';
 import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
 import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
+import { isSpecTokenActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
 import type { CardTableZoneActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneActionId';
 import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
 
@@ -121,6 +122,7 @@ export class CardTablePresentationService {
   }
 
   getCardActionLabel(id: CardTableCardActionId, card?: Pick<CardInstanceView, 'rotated' | 'faceUp'>): string {
+    if (isSpecTokenActionId(id)) return 'Создать фишку';
     switch (id) {
       case 'preview':
         return 'Просмотреть карту';

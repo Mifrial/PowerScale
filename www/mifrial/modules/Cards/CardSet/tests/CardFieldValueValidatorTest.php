@@ -75,6 +75,55 @@ final class CardFieldValueValidatorTest extends TestCase
     }
 
     /**
+     * tokens: список записей о фишках нормализуется и ограничивается.
+     *
+     * @return void
+     */
+    public function testTokensField(): void
+    {
+        $validator = new CardFieldValueValidator(new CardHtmlSanitizer());
+        $field = $this->field(CardFieldType::TOKENS);
+        $token = ['definitionId' => 7, 'count' => 2, 'name' => ' Скелет '];
+        self::assertSame(
+            [['definitionId' => 7, 'count' => 2, 'name' => 'Скелет']],
+            $validator->normalize($field, [$token]),
+        );
+        self::assertSame([], $validator->normalize($field, []));
+        $validator->assertRequired($this->field(CardFieldType::TOKENS, true), [$token]);
+        $this->assertInvalid(
+            fn () => $validator->assertRequired($this->field(CardFieldType::TOKENS, true), []),
+            'fields.value',
+        );
+
+        $bad = [
+            'not a list' => ['x' => $token],
+            'not an object' => [7],
+            'extra key' => [['definitionId' => 7, 'count' => 1, 'name' => 'a', 'x' => 1]],
+            'zero definition' => [['definitionId' => 0, 'count' => 1, 'name' => 'a']],
+            'duplicate definition' => [$token, $token],
+            'zero count' => [['definitionId' => 7, 'count' => 0, 'name' => 'a']],
+            'too many' => [['definitionId' => 7, 'count' => CardDefinitionLimits::STARTING_COUNT_MAX + 1, 'name' => 'a']],
+            'empty name' => [['definitionId' => 7, 'count' => 1, 'name' => '  ']],
+            'too long name' => [
+                ['definitionId' => 7, 'count' => 1, 'name' => str_repeat('a', CardDefinitionLimits::NAME_MAX + 1)],
+            ],
+            'too many tokens' => array_map(
+                static fn (int $i): array => ['definitionId' => $i, 'count' => 1, 'name' => 't' . $i],
+                range(1, CardDefinitionLimits::TOKENS_MAX_COUNT + 1),
+            ),
+        ];
+        foreach ($bad as $label => $value) {
+            try {
+                $validator->normalize($field, $value);
+                self::fail('CARD_INVALID expected for ' . $label);
+            } catch (CardInvalidException $exception) {
+                self::assertSame('CARD_INVALID', $exception->getErrorCode(), $label);
+                self::assertSame('fields.value', $exception->getErrorDetails()['field'] ?? null, $label);
+            }
+        }
+    }
+
+    /**
      * required проверяется по типу поля.
      *
      * @return void

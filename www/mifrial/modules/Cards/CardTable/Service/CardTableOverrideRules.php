@@ -202,6 +202,7 @@ final class CardTableOverrideRules
             CardFieldType::BOOL => $this->normalizeBool($value, $path),
             CardFieldType::TAGS => $this->normalizeTags($value, $path),
             CardFieldType::IMAGE => $this->normalizeImage($value, $path),
+            CardFieldType::TOKENS => $this->fail($path, 'Card override field is not supported'),
         };
         $this->assertJsonSafe($normalized, $path, 1);
         $this->assertBytes($normalized, $path);

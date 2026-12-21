@@ -125,7 +125,7 @@ final class RuleSetManifestSchema
 
     public const MAX_FIELD_FILTERS = 16;
 
-    public const FIELD_TYPES = ['text', 'number', 'tags', 'bool', 'image', 'html'];
+    public const FIELD_TYPES = ['text', 'number', 'tags', 'bool', 'image', 'html', 'tokens'];
 
     public const LAYOUT_SLOTS = ['headerRight', 'art', 'typeLine', 'body', 'corner', 'footer'];
 
@@ -133,7 +133,7 @@ final class RuleSetManifestSchema
         'headerRight' => ['text', 'number', 'tags', 'bool', 'html'],
         'art' => ['image'],
         'typeLine' => ['text', 'number', 'tags', 'bool'],
-        'body' => ['text', 'html'],
+        'body' => ['text', 'html', 'tokens'],
         'corner' => ['number', 'text', 'bool'],
         'footer' => ['text', 'number', 'tags', 'bool', 'html'],
     ];

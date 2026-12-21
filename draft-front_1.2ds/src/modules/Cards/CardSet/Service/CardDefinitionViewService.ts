@@ -9,6 +9,7 @@ import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition'
 import type { CardFileSummary } from '@/modules/Cards/CardSet/Dto/CardFileSummary';
 import type { CardPreviewField } from '@/modules/Cards/CardSet/Dto/CardPreviewField';
 import type { CardPreviewModel } from '@/modules/Cards/CardSet/Dto/CardPreviewModel';
+import type { TokenSpec } from '@/modules/Cards/Card/Dto/TokenSpec';
 
 /**
  * Собирает view-модель предпросмотра карты по активной схеме типов.
@@ -70,6 +71,7 @@ export class CardDefinitionViewService {
   isDisplayField(field: CardPreviewField): boolean {
     if (field.type === 'bool') return field.booleanValue === true;
     if (field.type === 'tags') return field.tags.length > 0;
+    if (field.type === 'tokens') return field.tokens.length > 0;
     if (field.type === 'text') {
       const trimmed = field.text.trim();
 
@@ -87,6 +89,7 @@ export class CardDefinitionViewService {
    */
   formatInlineField(field: CardPreviewField): string {
     if (field.type === 'tags') return field.tags.join(', ');
+    if (field.type === 'tokens') return field.tokens.map((token) => `${token.name} ×${token.count}`).join(', ');
     if (field.type === 'bool') return field.booleanValue === true ? field.title : '';
     if (field.type === 'text') {
       const trimmed = field.text.trim();
@@ -110,6 +113,7 @@ export class CardDefinitionViewService {
       color: field.color ?? null,
       text: '',
       tags: [],
+      tokens: [],
       booleanValue: null,
       html: '',
       isImage: false,
@@ -144,6 +148,12 @@ export class CardDefinitionViewService {
       return base;
     }
 
+    if (field.type === 'tokens') {
+      base.tokens = this.getTokenSpecs(value);
+
+      return base.tokens.length > 0 ? base : null;
+    }
+
     base.text = String(value);
 
     return base;
@@ -155,7 +165,22 @@ export class CardDefinitionViewService {
     if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
     if (type === 'tags') return Array.isArray(value) && value.length > 0;
     if (type === 'bool') return typeof value === 'boolean';
+    if (type === 'tokens') return this.getTokenSpecs(value).length > 0;
 
     return typeof value === 'number' && value > 0;
+  }
+
+  private getTokenSpecs(value: unknown): TokenSpec[] {
+    if (!Array.isArray(value)) return [];
+
+    return value.filter(
+      (item): item is TokenSpec =>
+        item !== null &&
+        typeof item === 'object' &&
+        !Array.isArray(item) &&
+        typeof item.definitionId === 'number' &&
+        typeof item.count === 'number' &&
+        typeof item.name === 'string',
+    );
   }
 }

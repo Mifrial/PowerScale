@@ -1,4 +1,6 @@
 import type { ZoneKind } from '@/modules/Cards/Card/Enum/ZoneKind';
+import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
+import type { TokenSpec } from '@/modules/Cards/Card/Dto/TokenSpec';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardTableSeat } from '@/modules/Cards/CardTable/Dto/CardTableSeat';
 import type { CardTableZone } from '@/modules/Cards/CardTable/Dto/CardTableZone';
@@ -10,10 +12,12 @@ import type { CardTableZoneGroup } from '@/modules/Cards/CardTable/Dto/Board/Car
 import type { CardTableMoveTarget } from '@/modules/Cards/CardTable/Dto/Board/CardTableMoveTarget';
 import type { CardTableCardAction } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardAction';
 import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
+import { isSpecTokenActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
 import type { CardTableZoneAction } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneAction';
 import type { CardTableZoneActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneActionId';
 import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
 import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
+import { getTypeSchemaService } from '@/modules/Cards/Card/init';
 
 /**
  * Раскладка игровой доски по данным detail: активный стул, оппоненты, центр,
@@ -356,7 +360,14 @@ export class CardTableBoardService {
       (cardTableViewService.getLinkTargets(detail, card.id, 'attach', userId).length > 0 ||
         cardTableViewService.getLinkTargets(detail, card.id, 'embed', userId).length > 0);
     if (hasLinks || canLink) add('links');
-    if (canAct && card.definitionId !== null && this.getTokenTargetZones(detail, userId).length > 0) add('copyToken');
+    if (canAct && card.definitionId !== null && this.getTokenTargetZones(detail, userId).length > 0) {
+      add('copyToken');
+      this.getSpecTokens(detail, card).forEach((token) => {
+        const id: CardTableCardActionId = `token:${token.definitionId}`;
+        if (available.has(id)) return;
+        available.set(id, { id, label: `Создать фишку «${token.name}» ×${token.count}` });
+      });
+    }
     if (cardTableViewService.canConvertToken(detail, card, zone, userId)) add('convertToken');
     if (cardTableViewService.canDeleteToken(detail, card, zone, userId)) add('deleteToken');
     if (!card.hidden || zone.kind !== 'hand') add('arrow');
@@ -400,6 +411,7 @@ export class CardTableBoardService {
    * @param available Собранные действия по id.
    */
   private orderCardActions(available: Map<CardTableCardActionId, CardTableCardAction>): CardTableCardAction[] {
+    const specTokenIds = [...available.keys()].filter(isSpecTokenActionId);
     const primary: CardTableCardActionId[] = [
       'preview',
       'toGraveyard',
@@ -410,6 +422,7 @@ export class CardTableBoardService {
       'playFaceDown',
       'counters',
       'copyToken',
+      ...specTokenIds,
       'arrow',
       'deleteToken',
     ];
@@ -433,6 +446,53 @@ export class CardTableBoardService {
     }
 
     return actions;
+  }
+
+  /**
+   * Фишки из полей определения карты, объявленных в схеме типов как tokens.
+   *
+   * @param detail Состояние стола.
+   * @param card Карта.
+   */
+  private getSpecTokens(detail: CardTableDetail, card: CardInstanceView): TokenSpec[] {
+    const definition = card.definition;
+    if (definition === null || definition.form !== 'typed') return [];
+
+    let fields: ManifestField[];
+    try {
+      fields = getTypeSchemaService().resolve(detail.manifest, definition.types, definition.types).fields;
+    } catch {
+      return [];
+    }
+
+    const found = new Map<number, TokenSpec>();
+    for (const field of fields) {
+      if (field.type !== 'tokens') continue;
+      const value = definition.fields[field.code];
+      if (!Array.isArray(value)) continue;
+      for (const item of value) {
+        if (item === null || typeof item !== 'object' || Array.isArray(item)) continue;
+        const definitionId = item.definitionId;
+        const count = item.count;
+        const name = item.name;
+        if (
+          typeof definitionId !== 'number' ||
+          !Number.isInteger(definitionId) ||
+          definitionId < 1 ||
+          typeof count !== 'number' ||
+          !Number.isInteger(count) ||
+          count < 1 ||
+          typeof name !== 'string' ||
+          name.trim() === '' ||
+          found.has(definitionId)
+        ) {
+          continue;
+        }
+        found.set(definitionId, { definitionId, count, name: name.trim() });
+      }
+    }
+
+    return [...found.values()];
   }
 
   /**

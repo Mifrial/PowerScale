@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { JsonValue } from '@/modules/Cards/Card/Dto/JsonValue';
 import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
+import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
+import type { TokenSpec } from '@/modules/Cards/Card/Dto/TokenSpec';
+import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
 import type { CardImageValue } from '@/modules/Cards/CardSet/Dto/CardImageValue';
+import { CardDefinitionLimits } from '@/modules/Cards/CardSet/Constant/CardDefinitionLimits';
 import { RichTextEditor, richTextCompatibilityService } from '@/modules/Messages/Inline/init';
 import CardImageUploadField from '@/modules/Cards/CardSet/Component/CardImageUploadField.vue';
+import CardReferencePickerDialog from '@/modules/Cards/CardSet/Component/CardReferencePickerDialog.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -12,8 +17,10 @@ const props = withDefaults(
     modelValue: JsonValue;
     imageValue?: CardImageValue | null;
     error?: string;
+    ruleset?: string;
+    manifest?: RuleSetManifest | null;
   }>(),
-  { imageValue: null, error: '' },
+  { imageValue: null, error: '', ruleset: '', manifest: null },
 );
 
 const emit = defineEmits<{
@@ -81,6 +88,46 @@ function onImage(value: CardImageValue): void {
   emit('update:imageValue', value);
   emit('update:modelValue', value.imageId);
 }
+
+const pickerOpen = ref(false);
+const tokenValues = computed<TokenSpec[]>(() => {
+  if (!Array.isArray(props.modelValue)) return [];
+
+  return props.modelValue.filter(
+    (item): item is TokenSpec =>
+      item !== null &&
+      typeof item === 'object' &&
+      !Array.isArray(item) &&
+      typeof item.definitionId === 'number' &&
+      typeof item.count === 'number' &&
+      typeof item.name === 'string',
+  );
+});
+const canAddToken = computed(
+  () =>
+    props.ruleset !== '' && props.manifest !== null && tokenValues.value.length < CardDefinitionLimits.tokensMaxCount,
+);
+
+function emitTokens(tokens: TokenSpec[]): void {
+  emit('update:modelValue', tokens);
+}
+
+function onTokenPicked(definition: CardDefinition): void {
+  pickerOpen.value = false;
+  if (tokenValues.value.some((token) => token.definitionId === definition.id)) return;
+  emitTokens([...tokenValues.value, { definitionId: definition.id, count: 1, name: definition.name }]);
+}
+
+function setTokenCount(index: number, value: string | number | null): void {
+  const parsed = Math.trunc(Number(value));
+  if (!Number.isFinite(parsed)) return;
+  const count = Math.min(Math.max(parsed, 1), CardDefinitionLimits.startingCountMax);
+  emitTokens(tokenValues.value.map((token, position) => (position === index ? { ...token, count } : token)));
+}
+
+function removeToken(index: number): void {
+  emitTokens(tokenValues.value.filter((_, position) => position !== index));
+}
 </script>
 
 <template>
@@ -130,6 +177,33 @@ function onImage(value: CardImageValue): void {
       hide-details="auto"
       @update:model-value="onTags"
     />
+    <div v-else-if="props.field.type === 'tokens'">
+      <div class="text-caption text-medium-emphasis mb-1">{{ props.field.title }}</div>
+      <div v-for="(token, index) in tokenValues" :key="token.definitionId" class="d-flex align-center ga-2 mb-1">
+        <v-chip size="small" variant="tonal">{{ token.name }}</v-chip>
+        <v-text-field
+          :model-value="token.count"
+          label="Количество"
+          type="number"
+          density="compact"
+          variant="outlined"
+          hide-details
+          style="max-width: 140px"
+          @update:model-value="setTokenCount(index, $event)"
+        />
+        <v-btn icon="mdi-delete-outline" size="small" variant="text" title="Убрать фишку" @click="removeToken(index)" />
+      </div>
+      <v-btn size="small" variant="tonal" :disabled="!canAddToken" @click="pickerOpen = true"> Добавить фишку </v-btn>
+      <CardReferencePickerDialog
+        v-if="props.manifest"
+        v-model="pickerOpen"
+        :ruleset="props.ruleset"
+        :manifest="props.manifest"
+        :excluded-ids="tokenValues.map((token) => token.definitionId)"
+        title="Выбрать фишку"
+        @picked="onTokenPicked"
+      />
+    </div>
     <v-checkbox
       v-else-if="props.field.type === 'bool'"
       :model-value="boolValue"

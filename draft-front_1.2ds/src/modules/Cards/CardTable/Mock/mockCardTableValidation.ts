@@ -135,6 +135,7 @@ function assertJsonBytes(value: unknown, path: string): void {
 }
 
 function normalizeTypedValue(type: CardFieldType, value: unknown, path: string): OverrideValue {
+  if (type === 'tokens') throw invalid(path, 'Фишки нельзя переопределять');
   if (type === 'text') {
     if (typeof value !== 'string' || value.length > CardDefinitionLimits.textMax) {
       throw invalid(path, 'Ожидается строка текста');

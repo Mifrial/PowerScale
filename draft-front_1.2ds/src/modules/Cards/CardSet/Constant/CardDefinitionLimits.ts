@@ -4,6 +4,7 @@ export const CardDefinitionLimits = {
   htmlMax: 20000,
   tagsMaxCount: 128,
   tagsMaxLength: 64,
+  tokensMaxCount: 32,
   defaultPageLimit: 50,
   maxPageLimit: 100,
   startingCardsMax: 64,

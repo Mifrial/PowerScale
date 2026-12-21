@@ -37,6 +37,10 @@ export const cardSetFixtures: { sets: CardSet[]; definitions: CardDefinition[] }
         leadership_max: 5,
         abilities: '<p>Поднимает Стены Некроманта.</p>',
         xp: '<p>0</p>',
+        tokens: [
+          { definitionId: 2, count: 1, name: 'Скелет-воин' },
+          { definitionId: 4, count: 2, name: 'Голем-хранитель' },
+        ],
       },
       imageId: null,
       active: true,

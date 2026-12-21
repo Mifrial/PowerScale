@@ -84,6 +84,7 @@ export class CardTableOverrideService {
       try {
         const schema = getTypeSchemaService().resolve(manifest, definition.types, definition.types);
         schema.fields.forEach((field) => {
+          if (field.type === 'tokens') return;
           options.push({ code: field.code, title: field.title, type: field.type, isMarker: false });
         });
       } catch {
@@ -111,6 +112,7 @@ export class CardTableOverrideService {
    */
   normalizeInputValue(fieldType: CardFieldType, rawValue: string | boolean | number): OverrideValue | null {
     if (rawValue === null || rawValue === undefined) return null;
+    if (fieldType === 'tokens') return null;
     if (fieldType === 'bool') return typeof rawValue === 'boolean' ? rawValue : null;
     if (fieldType === 'text') {
       if (typeof rawValue !== 'string' || rawValue.length > CardDefinitionLimits.textMax) return null;
@@ -241,6 +243,7 @@ export class CardTableOverrideService {
    */
   isCompatibleValue(fieldType: CardFieldType, value: unknown): boolean {
     if (value === null || value === undefined) return false;
+    if (fieldType === 'tokens') return false;
     if (fieldType === 'text' || fieldType === 'html') return typeof value === 'string';
     if (fieldType === 'number') return typeof value === 'number' && Number.isFinite(value);
     if (fieldType === 'bool') return typeof value === 'boolean';
@@ -304,7 +307,16 @@ export class CardTableOverrideService {
     if (typeof value === 'string') return value.includes('<') ? 'html' : 'text';
     if (typeof value === 'number') return 'number';
     if (typeof value === 'boolean') return 'bool';
-    if (Array.isArray(value)) return 'tags';
+    if (Array.isArray(value)) {
+      const isTokens =
+        value.length > 0 &&
+        value.every(
+          (item) =>
+            item !== null && typeof item === 'object' && !Array.isArray(item) && typeof item.definitionId === 'number',
+        );
+
+      return isTokens ? 'tokens' : 'tags';
+    }
 
     return null;
   }

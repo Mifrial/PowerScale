@@ -1,1 +1,1 @@
-export type CardFieldType = 'text' | 'number' | 'tags' | 'bool' | 'image' | 'html';
+export type CardFieldType = 'text' | 'number' | 'tags' | 'bool' | 'image' | 'html' | 'tokens';

@@ -451,7 +451,8 @@ function goBack(): void {
                 :key="field.code"
                 class="card-definition-editor__field"
                 :class="{
-                  'card-definition-editor__field--wide': field.type === 'html' || field.type === 'image',
+                  'card-definition-editor__field--wide':
+                    field.type === 'html' || field.type === 'image' || field.type === 'tokens',
                 }"
               >
                 <CardFieldEditor
@@ -459,6 +460,8 @@ function goBack(): void {
                   :model-value="fields[field.code] ?? null"
                   :image-value="field.type === 'image' ? fieldImageValue(field) : null"
                   :error="errors[`fields.${field.code}`] ?? ''"
+                  :ruleset="props.manifest.code"
+                  :manifest="props.manifest"
                   @update:model-value="setFieldValue(field.code, $event)"
                   @update:image-value="setFieldImageValue(field, $event)"
                 />

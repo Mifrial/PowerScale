@@ -46,6 +46,7 @@ final class CardFieldValueValidator
             CardFieldType::BOOL => $this->normalizeBool($field, $value),
             CardFieldType::IMAGE => $this->normalizeImage($field, $value),
             CardFieldType::HTML => $this->normalizeHtml($field, $value),
+            CardFieldType::TOKENS => $this->normalizeTokens($field, $value),
         };
     }
 
@@ -91,6 +92,7 @@ final class CardFieldValueValidator
             CardFieldType::TAGS => is_array($value) && $value !== [],
             CardFieldType::BOOL => is_bool($value),
             CardFieldType::IMAGE => is_int($value),
+            CardFieldType::TOKENS => is_array($value) && $value !== [],
         };
     }
 
@@ -191,6 +193,67 @@ final class CardFieldValueValidator
 
         if (count($normalized) > CardDefinitionLimits::TAGS_MAX_COUNT) {
             $this->fail($field->getCode(), 'Card tags list is too long');
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Нормализует tokens: список записей {definitionId, count, name} без дублей.
+     *
+     * @param ManifestField $field Поле.
+     * @param mixed $value Значение.
+     *
+     * @return array<int, array{definitionId: int, count: int, name: string}> Фишки.
+     *
+     * @throws CardInvalidException Если значение не список корректных записей.
+     */
+    private function normalizeTokens(ManifestField $field, mixed $value): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            $this->fail($field->getCode(), 'Card tokens field must be a list');
+        }
+
+        if (count($value) > CardDefinitionLimits::TOKENS_MAX_COUNT) {
+            $this->fail($field->getCode(), 'Card tokens list is too long');
+        }
+
+        $normalized = [];
+        $seen = [];
+        foreach ($value as $entry) {
+            if (
+                !is_array($entry)
+                || array_is_list($entry)
+                || count($entry) !== 3
+                || !array_key_exists('definitionId', $entry)
+                || !array_key_exists('count', $entry)
+                || !array_key_exists('name', $entry)
+            ) {
+                $this->fail($field->getCode(), 'Card token must be an object with definitionId, count and name');
+            }
+
+            $definitionId = $entry['definitionId'];
+            if (!is_int($definitionId) || $definitionId < 1 || isset($seen[$definitionId])) {
+                $this->fail($field->getCode(), 'Card token definition is invalid or duplicated');
+            }
+
+            $count = $entry['count'];
+            if (!is_int($count) || $count < 1 || $count > CardDefinitionLimits::STARTING_COUNT_MAX) {
+                $this->fail($field->getCode(), 'Card token count is invalid');
+            }
+
+            $name = $entry['name'];
+            if (!is_string($name)) {
+                $this->fail($field->getCode(), 'Card token name must be a string');
+            }
+
+            $name = trim($name);
+            if ($name === '' || mb_strlen($name, 'UTF-8') > CardDefinitionLimits::NAME_MAX) {
+                $this->fail($field->getCode(), 'Card token name is invalid');
+            }
+
+            $seen[$definitionId] = true;
+            $normalized[] = ['definitionId' => $definitionId, 'count' => $count, 'name' => $name];
         }
 
         return $normalized;

@@ -3,6 +3,7 @@ import type { CardFieldType } from '@/modules/Cards/Card/Enum/CardFieldType';
 import type { JsonValue } from '@/modules/Cards/Card/Dto/JsonValue';
 import type { CardForm } from '@/modules/Cards/Card/Enum/CardForm';
 import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
+import type { TokenSpec } from '@/modules/Cards/Card/Dto/TokenSpec';
 import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
 import type { TypeSchema } from '@/modules/Cards/Card/Dto/TypeSchema';
 import type { CardDefinitionCreateRequest } from '@/modules/Cards/CardSet/Dto/CardDefinitionCreateRequest';
@@ -342,6 +343,34 @@ export class CardDefinitionFormService {
       return this.isPositiveInt(value) ? value : undefined;
     }
 
+    if (type === 'tokens') {
+      if (!Array.isArray(value) || value.length > CardDefinitionLimits.tokensMaxCount) return undefined;
+      const tokens: TokenSpec[] = [];
+      const seen = new Set<number>();
+      for (const item of value) {
+        if (item === null || typeof item !== 'object' || Array.isArray(item)) return undefined;
+        const spec = item as Record<string, unknown>;
+        if (Object.keys(spec).length !== 3) return undefined;
+        const definitionId = spec.definitionId;
+        const count = spec.count;
+        const name = typeof spec.name === 'string' ? spec.name.trim() : '';
+        if (
+          !this.isPositiveInt(definitionId) ||
+          seen.has(definitionId) ||
+          !this.isPositiveInt(count) ||
+          count > CardDefinitionLimits.startingCountMax ||
+          name === '' ||
+          name.length > CardDefinitionLimits.nameMax
+        ) {
+          return undefined;
+        }
+        seen.add(definitionId);
+        tokens.push({ definitionId, count, name });
+      }
+
+      return tokens;
+    }
+
     if (typeof value !== 'string' || value.length > CardDefinitionLimits.htmlMax) return undefined;
 
     return value;
@@ -351,6 +380,7 @@ export class CardDefinitionFormService {
     if (type === 'text') return typeof value !== 'string' || value.trim() === '';
     if (type === 'html') return typeof value !== 'string' || this.cardHtmlService.isEmpty(value);
     if (type === 'tags') return !Array.isArray(value) || value.length === 0;
+    if (type === 'tokens') return !Array.isArray(value) || value.length === 0;
     if (type === 'image') return value === null;
     if (type === 'number') return typeof value !== 'number';
 
