@@ -217,8 +217,8 @@ onUnmounted(() => {
 .slide-page-tab:hover,
 .slide-close-tab:focus-visible,
 .slide-page-tab:focus-visible {
-  background-color: rgb(var(--v-theme-primaryLight));
-  color: rgb(var(--v-theme-primary));
+  background-color: rgb(var(--v-theme-primary-container));
+  color: rgb(var(--v-theme-on-primary-container));
 }
 .slide-page-tab:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
@@ -244,7 +244,7 @@ onUnmounted(() => {
 
 .slide-footer {
   flex-shrink: 0;
-  border-top: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 
 .slide-enter-active,

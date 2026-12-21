@@ -31,7 +31,7 @@ Builder и прячет их внутри `Service/Query/*` и `Service/Schema/*
 | `DateTimeField` / `BoolField` / `JsonField` | `Field/*.php` | Остальные типы |
 | `ReferenceField` / `LinkSetField` | `Field/*.php` | Ссылка на id цели; набор ссылок 1:N |
 | `MultipleList` | `Field/MultipleList.php` | Представление multiple-значения |
-| `FieldSettings` | `Dto/FieldSettings.php` | `required`, `unique`, `indexed`, `default`, ширина строки |
+| `FieldSettings` | `Dto/FieldSettings.php` | `required`, `unique`, `indexed`, `default`, `collation`, ширина строки |
 | `DateTimeNow` | `Value/DateTimeNow.php` | Sentinel «поставить `DateTime::now()`» |
 | `ListQuery` | `Dto/ListQuery.php` | filter, sort, limit, offset, countTotal, select |
 | `FilterGroup` / `FilterCondition` | `Dto/FilterGroup.php`, `Dto/FilterCondition.php` | Дерево фильтра |
@@ -170,6 +170,12 @@ $result = $records->aggregate(new AggregateQuery(
   `multiple`. Своё поле `reference` в ряду остаётся `int`.
 - `defineUniqueKeys()` — составной unique, каждый кортеж ≥2 полей; допустим для
   string/int/bigint/bool/datetime/reference (не для json/text/html/mfv/id).
+- `collation` у `StringField` задаёт коллацию обычной VARCHAR-колонки:
+  `FieldSettings` → `ColumnMeta::$collation` → `ColumnSchema`. Значение по
+  шаблону `^[a-z][a-z0-9_]*$` (например `utf8mb4_bin`), иначе `MAP_INVALID`.
+  Ограничение — одно varchar-поле основной таблицы: mfv-sidecar и
+  `FieldSpecAssembler` словаря коллацию не принимают; смена коллации
+  существующей колонки не выполняется.
 - Кэш — **только** если TTL задан явно у `getList`/`getById`/`getUnique`/
   `getFirst`/`aggregate`. TTL — 1..2592000 (30 суток), значения из
   `ICacheStore::MAX_TTL_SECONDS`. Теги: `st:{table}`, `st:{table}:{field}`,
@@ -224,13 +230,13 @@ Harness — `tests/GatewayHarness.php`.
 - Юнит без MySQL: `ListQueryTest.php`, `AggregateQueryTest.php`,
   `ListQueryCompilerTest.php`, `FieldPathWalkerTest.php`, `ListCacheKeyTest.php`,
   `TableCacheTest.php`, `RowAssemblerTest.php`, `HydratorRegistryTest.php`,
-  `DateTimeNowTest.php`, `TableSchemaColumnTest.php`.
+  `DateTimeNowTest.php`, `TableSchemaColumnTest.php`, `ColumnCollationTest.php`.
 - MySQL-интеграционные (`*MysqlTest.php`, self-skip без БД): `CrudMysqlTest.php`,
   `AddManyMysqlTest.php`, `GetListMysqlTest.php`, `IndexMysqlTest.php`,
   `ForceDdlMysqlTest.php`, `ReferenceMysqlTest.php`, `ReferencePathMysqlTest.php`,
   `MultipleMysqlTest.php`, `LinkSetMysqlTest.php`, `ConditionalUpdateMysqlTest.php`,
   `AggregateMysqlTest.php`, `CacheMysqlTest.php`, `BigIntMysqlTest.php`,
-  `DictionaryMysqlTest.php`.
+  `DictionaryMysqlTest.php`, `ColumnCollationMysqlTest.php`.
 
 ## Не описано / OPEN
 

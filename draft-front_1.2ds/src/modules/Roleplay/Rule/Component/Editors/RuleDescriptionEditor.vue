@@ -189,7 +189,7 @@ onBeforeUnmount(() => editor.value?.destroy());
   gap: 2px;
   flex-wrap: wrap;
   padding: 4px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .description-editor__content {
@@ -225,7 +225,7 @@ onBeforeUnmount(() => editor.value?.destroy());
 
 .description-editor__content :deep(th),
 .description-editor__content :deep(td) {
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-divider));
   min-width: 80px;
   padding: 4px 8px;
 }

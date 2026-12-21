@@ -61,7 +61,12 @@ onMounted(() => store.fetchSpaces(signal.value));
           <v-card-title class="d-flex align-center space-card-title">
             <span class="space-card-name">{{ space.name }}</span>
             <v-spacer />
-            <v-chip :color="space.active ? 'success' : 'grey'" variant="tonal" size="x-small" class="space-card-chip">
+            <v-chip
+              :color="space.active ? 'success' : 'on-surface-variant'"
+              variant="tonal"
+              size="x-small"
+              class="space-card-chip"
+            >
               {{ space.active ? 'Активен' : 'Неактивен' }}
             </v-chip>
           </v-card-title>
@@ -89,7 +94,7 @@ onMounted(() => store.fetchSpaces(signal.value));
   cursor: pointer;
 }
 .space-card:hover {
-  background-color: rgb(var(--v-theme-primaryLight));
+  background-color: rgb(var(--v-theme-primary-container));
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(var(--v-theme-scrim), var(--v-shadow-sm-opacity));
 }

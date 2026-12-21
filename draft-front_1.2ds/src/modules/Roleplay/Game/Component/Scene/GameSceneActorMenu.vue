@@ -84,7 +84,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   overflow: hidden;
   border-radius: 12px;
   background: rgb(var(--v-theme-surface));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 12px 32px rgba(var(--v-theme-scrim), 0.32);
 }
 
 .scene-actor-menu__title {

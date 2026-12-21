@@ -1,0 +1,27 @@
+import type { ThemeCompilerConfig } from '@/modules/Core/UI/Dto/Theme/ThemeCompilerConfig';
+
+export const THEME_COMPILER_CONFIG: ThemeCompilerConfig = {
+  tintMinGap: 0.04,
+  backgroundDerivedGap: 0.05,
+  surfaceRaisedDelta: 0.04,
+  surfaceInverseDelta: 0.75,
+  primaryHoverDelta: 0.08,
+  primaryHoverStep: 0.02,
+  primaryContainerRatio: 0.15,
+  surfaceVariantRatio: 0.06,
+  secondaryMix: 0.2,
+  borderMix: 0.3,
+  borderStep: 0.02,
+  borderStrongExtra: 0.15,
+  dividerRatio: 0.5,
+  feedbackContainerRatio: 0.15,
+  scrollbarMix: 0.35,
+  scrollbarMixStep: 0.05,
+  onTintRatio: 0.06,
+  onShiftStep: 0.05,
+  onMaxShifts: 20,
+  shadowPrimaryMix: 0.1,
+  scrimColor: '#0b0b0b',
+  lightExtreme: '#ffffff',
+  darkExtreme: '#000000',
+};

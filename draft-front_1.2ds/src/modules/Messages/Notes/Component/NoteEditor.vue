@@ -144,7 +144,7 @@ defineExpose({ isDirty, reset });
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .note-editor__title {

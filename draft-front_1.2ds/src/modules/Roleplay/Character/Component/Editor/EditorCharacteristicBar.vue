@@ -153,8 +153,8 @@ watch([stats, allStats], recalculateVisibleStats);
   position: relative;
   min-width: 0;
   padding: 4px 8px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
   background: rgb(var(--v-theme-surface));
 }
 

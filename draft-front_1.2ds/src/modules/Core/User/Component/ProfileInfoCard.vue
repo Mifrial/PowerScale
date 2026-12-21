@@ -65,7 +65,7 @@ const emit = defineEmits<{
       <v-list-item>
         <template #title>Статус</template>
         <template #subtitle>
-          <v-chip :color="props.user.active ? 'success' : 'grey'" size="x-small" label>
+          <v-chip :color="props.user.active ? 'success' : 'on-surface-variant'" size="x-small" label>
             {{ props.user.active ? 'Активен' : 'Отключён' }}
           </v-chip>
           <template v-if="!props.user.active">
@@ -83,7 +83,7 @@ const emit = defineEmits<{
       <v-btn color="primary" :loading="saving" @click="emit('save')">
         <v-icon start size="small">mdi-check</v-icon>Сохранить
       </v-btn>
-      <v-btn variant="text" color="medium-emphasis" @click="emit('cancel')">
+      <v-btn variant="text" color="on-surface-variant" @click="emit('cancel')">
         <v-icon start size="small">mdi-close</v-icon>Отмена
       </v-btn>
     </v-card-actions>

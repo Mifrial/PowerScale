@@ -93,10 +93,10 @@ onMounted(() => {
 
 <style scoped>
 .dashboard-footer {
-  border-top: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 
 .dashboard-card:hover {
-  background-color: rgb(var(--v-theme-primaryLight));
+  background-color: rgb(var(--v-theme-primary-container));
 }
 </style>

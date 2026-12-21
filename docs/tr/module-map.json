@@ -1334,6 +1334,7 @@
                 "Core/Logger",
                 "Core/Mail",
                 "Core/SmartTable",
+                "Core/Theme",
                 "Core/User",
                 "Library/Asset",
                 "Messages/Chat",
@@ -1594,6 +1595,7 @@
                 "Core/Kernel",
                 "Core/Logger",
                 "Core/Mail",
+                "Core/Theme",
                 "Core/User",
                 "Library/Asset",
                 "Messages/Chat",
@@ -1791,6 +1793,175 @@
             ]
         },
         {
+            "key": "Core/Theme",
+            "group": "Core",
+            "name": "Theme",
+            "path": "modules/Core/Theme",
+            "namespace": "Mifrial\\Core\\Theme",
+            "container": "Mifrial\\Core\\Theme\\Container\\ThemeContainer",
+            "locator": "Mifrial\\Core\\Theme\\Interface\\Container\\IThemeContainer",
+            "setup": "Mifrial\\Core\\Theme\\Setup\\ThemeModuleSetup",
+            "requestBind": null,
+            "ports": [
+                "Mifrial\\Core\\Theme\\Interface\\Service\\IThemes",
+                "Mifrial\\Core\\Theme\\Service\\ThemeHttpService",
+                "Mifrial\\Core\\Theme\\Action\\GetStateAction",
+                "Mifrial\\Core\\Theme\\Action\\CreateThemeAction",
+                "Mifrial\\Core\\Theme\\Action\\UpdateThemeAction",
+                "Mifrial\\Core\\Theme\\Action\\DeleteThemeAction",
+                "Mifrial\\Core\\Theme\\Action\\SetDefaultThemeAction",
+                "Mifrial\\Core\\Theme\\Action\\SetPageThemeAction",
+                "Mifrial\\Core\\Theme\\Action\\ClearPageThemeAction"
+            ],
+            "routes": [
+                {
+                    "action": "theme.getState",
+                    "handler": "Mifrial\\Core\\Theme\\Action\\GetStateAction",
+                    "csrf": true
+                },
+                {
+                    "action": "theme.create",
+                    "handler": "Mifrial\\Core\\Theme\\Action\\CreateThemeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "theme.update",
+                    "handler": "Mifrial\\Core\\Theme\\Action\\UpdateThemeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "theme.delete",
+                    "handler": "Mifrial\\Core\\Theme\\Action\\DeleteThemeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "theme.setDefault",
+                    "handler": "Mifrial\\Core\\Theme\\Action\\SetDefaultThemeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "theme.setPageTheme",
+                    "handler": "Mifrial\\Core\\Theme\\Action\\SetPageThemeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "theme.clearPageTheme",
+                    "handler": "Mifrial\\Core\\Theme\\Action\\ClearPageThemeAction",
+                    "csrf": true
+                }
+            ],
+            "events": [],
+            "contracts": [
+                {
+                    "name": "IThemeContainer",
+                    "path": "Interface/Container/IThemeContainer.php",
+                    "summary": "Публичный контейнер модуля Theme."
+                },
+                {
+                    "name": "IThemes",
+                    "path": "Interface/Service/IThemes.php",
+                    "summary": "Публичный фасад тем аккаунта."
+                }
+            ],
+            "readme": false,
+            "dependsOn": [
+                "Core/Kernel",
+                "Core/SmartTable",
+                "Core/User"
+            ],
+            "dependedOnBy": [],
+            "plans": [
+                {
+                    "path": "docs/tr/theme-plan-09-final-audit.md",
+                    "title": "План шага 9 — финальный аудит и гейт",
+                    "kind": "plan",
+                    "state": "ПЛАН",
+                    "date": "2026-12-21",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-roadmap.md",
+                    "title": "Роудмап: система тем PowerScale",
+                    "kind": "plan",
+                    "state": "ПЛАН",
+                    "date": "2026-12-20",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-plan-01-tokens-canon.md",
+                    "title": "План шага 1 — канон токенов и аудит цветов",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-20",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-plan-02-engine.md",
+                    "title": "План шага 2 — движок тем без визуальных изменений",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-20",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-plan-03-token-migration.md",
+                    "title": "План шага 3 — миграция на семантические токены и чистка хардкода",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-20",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-plan-04-builtin-themes.md",
+                    "title": "План шага 4 — пять встроенных тем и переключатель",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-20",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-plan-05-backend.md",
+                    "title": "План шага 5 — бэкенд `Core/Theme`",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-21",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-plan-06-account-sync.md",
+                    "title": "План шага 6 — синхронизация тем с аккаунтом",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-21",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-plan-07-page-themes.md",
+                    "title": "План шага 7 — темы по страницам",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-21",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-plan-08-theme-editor.md",
+                    "title": "План шага 8 — редактор пользовательской темы",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-21",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/theme-system.md",
+                    "title": "Система тем",
+                    "kind": "canon",
+                    "state": null,
+                    "date": "2026-12-20",
+                    "hasStatus": true
+                }
+            ]
+        },
+        {
             "key": "Core/User",
             "group": "Core",
             "name": "User",
@@ -1938,6 +2109,7 @@
                 "Core/Auth",
                 "Core/File",
                 "Core/Logger",
+                "Core/Theme",
                 "Library/Asset",
                 "Messages/Chat",
                 "Messages/Notes",

@@ -32,6 +32,6 @@ import MessengerTabs from '@/modules/Messages/Chat/Component/MessengerTabs.vue';
   align-items: center;
   gap: 12px;
   padding: 4px;
-  border-bottom: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 </style>

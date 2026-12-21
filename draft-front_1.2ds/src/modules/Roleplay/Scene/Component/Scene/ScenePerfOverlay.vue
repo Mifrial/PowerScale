@@ -205,14 +205,14 @@ onBeforeUnmount(() => {
   max-height: 70%;
   overflow: auto;
   padding: 10px 12px;
-  border: 1px solid rgba(148, 163, 184, 0.45);
+  border: 1px solid rgba(var(--v-theme-on-surface-inverse), 0.25);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.94);
-  color: #e2e8f0;
+  background: rgba(var(--v-theme-surface-inverse), 0.94);
+  color: rgb(var(--v-theme-on-surface-inverse));
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.68rem;
   line-height: 1.35;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 20px rgba(var(--v-theme-scrim), 0.35);
 }
 
 .scene-perf__head {
@@ -228,7 +228,7 @@ onBeforeUnmount(() => {
 
 .scene-perf__copy {
   padding: 3px 8px;
-  border: 1px solid rgba(148, 163, 184, 0.5);
+  border: 1px solid rgba(var(--v-theme-on-surface-inverse), 0.3);
   border-radius: 5px;
   background: transparent;
   color: inherit;
@@ -239,15 +239,15 @@ onBeforeUnmount(() => {
 }
 
 .scene-perf__copy:hover {
-  background: rgba(96, 165, 250, 0.18);
+  background: rgba(var(--v-theme-on-surface-inverse), 0.12);
 }
 
 .scene-perf__warn {
   margin-bottom: 6px;
   padding: 5px 7px;
   border-radius: 5px;
-  background: rgba(220, 38, 38, 0.25);
-  color: #fecaca;
+  background: rgb(var(--v-theme-warning-container));
+  color: rgb(var(--v-theme-on-warning-container));
 }
 
 .scene-perf__grid {
@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
 }
 
 .scene-perf__grid dt {
-  color: #94a3b8;
+  color: rgba(var(--v-theme-on-surface-inverse), 0.7);
 }
 
 .scene-perf__grid dd {
@@ -269,6 +269,6 @@ onBeforeUnmount(() => {
 .scene-perf__grid--traces {
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid rgba(148, 163, 184, 0.3);
+  border-top: 1px solid rgba(var(--v-theme-on-surface-inverse), 0.2);
 }
 </style>

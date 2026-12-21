@@ -123,7 +123,7 @@ watch(
           <v-list-item>
             <template #title>Статус</template>
             <template #subtitle>
-              <v-chip :color="userData.active ? 'success' : 'grey'" size="x-small" label>
+              <v-chip :color="userData.active ? 'success' : 'on-surface-variant'" size="x-small" label>
                 {{ userData.active ? 'Активен' : 'Отключён' }}
               </v-chip>
             </template>

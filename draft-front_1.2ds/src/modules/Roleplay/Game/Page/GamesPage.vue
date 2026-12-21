@@ -120,7 +120,7 @@ onMounted(() => store.fetchGames(signal.value));
     box-shadow 0.2s;
 }
 .game-card:hover {
-  background-color: rgb(var(--v-theme-primaryLight));
+  background-color: rgb(var(--v-theme-primary-container));
 }
 :deep(.game-card:hover .v-card__overlay) {
   opacity: 0;

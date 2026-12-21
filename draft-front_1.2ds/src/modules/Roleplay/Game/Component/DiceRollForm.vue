@@ -161,7 +161,7 @@ function close() {
 }
 
 .roll-inline-text {
-  border: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-divider));
   border-radius: 4px;
   padding: 2px 8px;
   font-size: 13px;

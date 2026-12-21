@@ -277,7 +277,7 @@ async function handleSend() {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
   border-radius: 16px;
   padding: 2px 10px;
   font-size: 12px;

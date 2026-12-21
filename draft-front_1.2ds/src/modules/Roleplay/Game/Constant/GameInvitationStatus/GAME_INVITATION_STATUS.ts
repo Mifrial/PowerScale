@@ -11,5 +11,5 @@ export const GAME_INVITATION_STATUS_COLOR: Record<GameInvitationStatus, string> 
   sent: 'info',
   viewed: 'warning',
   accepted: 'success',
-  declined: 'grey',
+  declined: 'on-surface-variant',
 };

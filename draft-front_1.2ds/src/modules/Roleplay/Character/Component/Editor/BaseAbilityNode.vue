@@ -88,6 +88,6 @@ function childrenOf(ability: EditorAbility): EditorAbility[] {
 }
 
 .base-ability-node__nested > .base-ability-node:first-child > :deep(.ability-row) {
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 </style>

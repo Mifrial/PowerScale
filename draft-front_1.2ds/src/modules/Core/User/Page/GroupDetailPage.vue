@@ -55,7 +55,7 @@ async function deactivate() {
   <v-container v-if="group">
     <div class="d-flex align-center mb-4">
       <h1 class="text-h5">{{ group.name }}</h1>
-      <v-chip :color="group.active ? 'success' : 'grey'" variant="tonal" size="small" class="ml-3">
+      <v-chip :color="group.active ? 'success' : 'on-surface-variant'" variant="tonal" size="small" class="ml-3">
         {{ group.active ? 'Активна' : 'Деактивирована' }}
       </v-chip>
       <v-spacer />

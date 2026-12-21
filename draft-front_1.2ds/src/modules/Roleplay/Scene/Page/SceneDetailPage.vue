@@ -430,7 +430,7 @@ function messageOf(exception: unknown): string {
   margin: 0;
   padding: 0 !important;
   overflow: hidden;
-  background: #0b1220;
+  background: rgb(var(--v-theme-background));
 }
 
 .scene-detail--full > .v-tabs,
@@ -481,7 +481,7 @@ function messageOf(exception: unknown): string {
   min-height: 420px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.25);
 }
 
 .scene-panel {

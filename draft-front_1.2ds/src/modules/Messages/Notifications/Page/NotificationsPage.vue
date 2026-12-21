@@ -69,7 +69,7 @@ onMounted(() => {
 
 <style scoped>
 .search-field :deep(.v-field__outline) {
-  color: rgba(var(--v-theme-divider), var(--v-border-opacity));
+  color: rgb(var(--v-theme-divider));
   --v-field-border-width: 1px;
 }
 </style>

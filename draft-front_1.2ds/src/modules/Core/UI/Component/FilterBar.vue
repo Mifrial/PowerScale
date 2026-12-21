@@ -107,10 +107,10 @@ function onSettingsApply(items: PickerItem[]) {
       class="filter-bar__reset"
       icon="mdi-close-circle"
       size="small"
-      color="medium-emphasis"
+      color="on-surface-variant"
       @click.stop="resetAll"
     />
-    <v-icon class="filter-bar__icon mx-1" icon="mdi-magnify" color="medium-emphasis" size="small" />
+    <v-icon class="filter-bar__icon mx-1" icon="mdi-magnify" color="on-surface-variant" size="small" />
 
     <v-menu
       v-model="menuOpen"
@@ -152,7 +152,7 @@ function onSettingsApply(items: PickerItem[]) {
   transition: border-color 0.15s;
 }
 .filter-bar:hover {
-  border-color: rgba(var(--v-border-color), 0.7);
+  border-color: rgb(var(--v-theme-border-strong));
 }
 .filter-bar--open {
   border-color: rgb(var(--v-theme-primary));

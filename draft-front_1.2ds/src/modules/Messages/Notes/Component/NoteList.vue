@@ -206,7 +206,7 @@ function onDrop(event: DragEvent, target: Note): void {
   display: flex;
   align-items: center;
   padding: 8px 12px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .note-list__item {

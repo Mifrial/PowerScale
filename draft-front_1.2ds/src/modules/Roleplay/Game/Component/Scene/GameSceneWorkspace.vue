@@ -514,7 +514,7 @@ function setCanvas(value: unknown): void {
   padding: 6px 8px 6px 12px;
   border-radius: 10px;
   background: rgb(var(--v-theme-surface));
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 4px 16px rgba(var(--v-theme-scrim), 0.24);
   transform: translateX(-50%);
 }
 
@@ -532,7 +532,7 @@ function setCanvas(value: unknown): void {
   min-height: 420px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.25);
 }
 
 .scene-panel {
@@ -582,7 +582,7 @@ function setCanvas(value: unknown): void {
   max-height: none;
   border: 0;
   border-radius: 0;
-  background: #0b1220;
+  background: rgb(var(--v-theme-background));
 }
 
 @media (max-width: 900px) {

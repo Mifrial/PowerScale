@@ -56,6 +56,6 @@ function onPerPageChange(v: number) {
 
 <style scoped>
 .smart-grid-footer {
-  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: thin solid rgb(var(--v-theme-divider));
 }
 </style>

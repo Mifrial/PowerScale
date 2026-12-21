@@ -254,7 +254,7 @@ onBeforeUnmount(() => editor.value?.destroy());
   gap: 2px;
   flex-wrap: wrap;
   padding: 4px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .rich-text-editor__content {

@@ -130,6 +130,7 @@
 - [Система Chat](chat-system.md) — host, attachments и plugin-контракты. PHP — [`chat-roadmap.md`](chat-roadmap.md).
 - [Пользователи и авторизация](auth-system.md) — профили, группы, права и сессии.
 - [Интерфейс и уведомления](ui-system.md) — UI-разделы, frontend-паттерны и незавершённые backend-контракты.
+- [Система тем](theme-system.md) — токены, контраст, деривация, модель темы, хранение и аудит цветов.
 - [Сквозные переходы](cross-domain.md) — границы Rule→Character→Game→Chat и GameScene→бой; события и concurrency.
 - [Актуальные решения](decisions.md) — реестр решений с уникальными ID.
 - [История](history.md) — отменённые модели, старые планы и отложенные вопросы.

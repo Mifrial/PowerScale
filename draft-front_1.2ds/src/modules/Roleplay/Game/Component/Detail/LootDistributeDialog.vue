@@ -304,7 +304,7 @@ watch(open, (value) => {
 
 <style scoped>
 .allocation-row {
-  border: 1px solid rgb(var(--v-theme-outline));
+  border: 1px solid rgb(var(--v-theme-border-strong));
   border-radius: 6px;
   padding: 6px 8px;
 }

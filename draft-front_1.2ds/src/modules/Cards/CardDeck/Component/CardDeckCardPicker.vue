@@ -285,6 +285,6 @@ watch(
   top: 4px;
   right: 4px;
   z-index: 2;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 6px rgba(var(--v-theme-scrim), 0.3);
 }
 </style>

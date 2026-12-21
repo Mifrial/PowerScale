@@ -159,7 +159,7 @@ onMounted(async () => {
     box-shadow 0.2s;
 }
 .character-card:hover {
-  background-color: rgb(var(--v-theme-primaryLight));
+  background-color: rgb(var(--v-theme-primary-container));
 }
 :deep(.character-card:hover .v-card__overlay) {
   opacity: 0;

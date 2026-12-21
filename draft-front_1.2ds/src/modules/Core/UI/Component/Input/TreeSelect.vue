@@ -165,7 +165,7 @@ function clearSelection(): void {
 
 <style scoped>
 .tree-select-popup {
-  box-shadow: 0 6px 18px rgb(0 0 0 / 22%);
+  box-shadow: 0 6px 18px rgba(var(--v-theme-scrim), 0.22);
 }
 
 .tree-select-tree {

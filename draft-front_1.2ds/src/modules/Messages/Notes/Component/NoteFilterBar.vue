@@ -122,7 +122,7 @@ async function searchAuthors(query: string): Promise<void> {
   gap: 8px;
   flex-wrap: wrap;
   padding: 8px 12px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .note-filter-bar__search {

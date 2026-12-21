@@ -40,7 +40,7 @@ function handlerComponent(type: string): Component | undefined {
           icon="mdi-cog"
           variant="text"
           size="x-small"
-          color="medium-emphasis"
+          color="on-surface-variant"
           @click.stop="$emit('update:settings-open', true)"
         />
       </div>
@@ -68,7 +68,7 @@ function handlerComponent(type: string): Component | undefined {
     <v-divider />
 
     <v-card-actions class="pa-3 pt-1">
-      <v-btn variant="text" size="small" color="medium-emphasis" @click="$emit('reset-all')">Сбросить</v-btn>
+      <v-btn variant="text" size="small" color="on-surface-variant" @click="$emit('reset-all')">Сбросить</v-btn>
       <v-spacer />
       <v-btn variant="tonal" size="small" color="primary" @click="$emit('apply')">Применить</v-btn>
     </v-card-actions>

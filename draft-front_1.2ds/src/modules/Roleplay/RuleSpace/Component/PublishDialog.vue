@@ -236,7 +236,7 @@ async function publishDraft() {
             >
               Привести границы параметров к kind
             </v-btn>
-            <div v-for="entry in publishProblems" :key="entry.ruleCode" class="pa-2 mb-1 bg-error-lighten-5 rounded">
+            <div v-for="entry in publishProblems" :key="entry.ruleCode" class="publish-problem pa-2 mb-1 rounded">
               <div class="text-body-2 font-weight-medium">{{ entry.ruleName }}</div>
               <div v-for="(msg, i) in entry.messages" :key="i" class="text-body-2 text-error pa-1">
                 {{ msg }}
@@ -263,3 +263,9 @@ async function publishDraft() {
     </v-card>
   </v-dialog>
 </template>
+
+<style scoped>
+.publish-problem {
+  background: rgba(var(--v-theme-error), 0.1);
+}
+</style>

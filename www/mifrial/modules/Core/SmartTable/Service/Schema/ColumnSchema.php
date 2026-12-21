@@ -277,7 +277,12 @@ final class ColumnSchema
             throw new MapInvalidException('VARCHAR requires length');
         }
 
-        return $blueprint->string($columnName, $columnMeta->length);
+        $column = $blueprint->string($columnName, $columnMeta->length);
+        if ($columnMeta->collation !== null) {
+            $column->collation($columnMeta->collation);
+        }
+
+        return $column;
     }
 
     /**

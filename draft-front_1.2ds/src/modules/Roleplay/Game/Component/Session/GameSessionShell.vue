@@ -292,7 +292,7 @@ function openTurnCard(): void {
   padding: 4px 6px 4px 10px;
   border-radius: 10px;
   background: rgba(var(--v-theme-surface), 0.92);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 4px 16px rgba(var(--v-theme-scrim), 0.24);
   /* Плашка не заслоняет поле: как и кнопки, она приглушена. */
   opacity: 0.75;
   pointer-events: none;

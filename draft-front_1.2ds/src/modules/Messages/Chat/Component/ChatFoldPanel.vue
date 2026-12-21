@@ -85,7 +85,7 @@ function onKeydown(event: KeyboardEvent): void {
   flex-direction: column;
   gap: 12px;
   padding: 8px 0 12px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 .chat-fold-panel__header {
   cursor: pointer;
@@ -106,7 +106,7 @@ function onKeydown(event: KeyboardEvent): void {
   justify-content: center;
   min-height: 22px;
   color: rgba(var(--v-theme-on-surface), 0.55);
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 .chat-fold-panel--open .chat-fold-panel__strip {
   color: rgb(var(--v-theme-primary));

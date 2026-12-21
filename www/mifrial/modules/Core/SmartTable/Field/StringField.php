@@ -23,7 +23,7 @@ final class StringField extends BaseField
      *
      * @return void
      *
-     * @throws MapInvalidException Если maxLength вне диапазона.
+     * @throws MapInvalidException Если maxLength вне диапазона или коллация неверна.
      */
     public function __construct(
         string $fieldName,
@@ -33,6 +33,11 @@ final class StringField extends BaseField
         parent::__construct($fieldName, $fieldSettings);
         if ($maxLength < 1 || $maxLength > 1024) {
             throw new MapInvalidException('String maxLength must be 1..1024');
+        }
+
+        $collation = $fieldSettings->collation();
+        if ($collation !== null && preg_match('/^[a-z][a-z0-9_]*$/', $collation) !== 1) {
+            throw new MapInvalidException('String collation is invalid');
         }
     }
 
@@ -63,7 +68,7 @@ final class StringField extends BaseField
      */
     public function column(): ColumnMeta
     {
-        return new ColumnMeta('VARCHAR', $this->maxLength);
+        return new ColumnMeta('VARCHAR', $this->maxLength, $this->settings()->collation());
     }
 
     /**

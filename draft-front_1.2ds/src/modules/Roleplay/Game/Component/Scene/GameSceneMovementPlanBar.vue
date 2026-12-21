@@ -61,7 +61,7 @@ defineEmits<{
   padding: 4px 8px 4px 12px;
   border-radius: 999px;
   background: rgb(var(--v-theme-surface));
-  box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
+  box-shadow: 0 2px 10px rgba(var(--v-theme-scrim), 0.18);
   transform: translateX(-50%);
 }
 

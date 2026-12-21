@@ -114,7 +114,7 @@ function onPanelDragEnd(): void {
   height: 100%;
   padding: 8px 0;
   overflow-y: auto;
-  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: 1px solid rgb(var(--v-theme-divider));
   background: rgb(var(--v-theme-surface));
 }
 

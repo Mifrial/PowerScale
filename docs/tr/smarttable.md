@@ -43,6 +43,8 @@ SmartTable — единственная точка доступа модулей
 
 **Текст:** `string` + **`maxLength`** (по умолчанию 255, максимум **1024** → VARCHAR) и `text` без предела (TEXT). «Название» vs «статья» — пресеты UI, не отдельные типы хранения.
 
+**Коллация строки:** необязательная опция `collation` у `FieldSettings` задаёт коллацию обычной `VARCHAR`-колонки (`ColumnMeta::$collation` → `ColumnSchema` → `->collation()`). Значение — имя коллации MySQL по шаблону `^[a-z][a-z0-9_]*$` (например `utf8mb4_bin`), иначе `StringField` даёт `MAP_INVALID`. Это нужно для регистрозависимых ключей (`page_key` в `Core/Theme`). Опция не читается для других типов, не применяется к mfv-sidecar (`multiple`) и не входит в runtime-словарь (`FieldSpecAssembler`); смены коллации уже существующей колонки нет — `updateTable` её не перестраивает.
+
 **HTML:** отдельный тип (не `text`), чтобы не смешать с поиском/санитацией. В v1 это длинная строка в LONGTEXT, не value-object.
 
 Системный `id`: по умолчанию `IdField` → signed `INT` AUTO_INCREMENT. Широкий PK — тот же `IdField` (`IdField::big()`) → signed `BIGINT` (не unsigned `bigIncrements`). Целая колонка данных: `IntField` с флагом ширины (`type()` `int` | `bigint`), не классы-близнецы и не ключ `FieldSettings`. Ссылка `reference` ширину **не** задаёт. Пока родители с широким `id` не обещаны, колонка FK — signed `INT`. Вывод ширины FK из `id` цели — отдельный заход. `user.id` не меняем. Подробно — [`smarttable-plan-15-bigint.md`](smarttable-plan-15-bigint.md).

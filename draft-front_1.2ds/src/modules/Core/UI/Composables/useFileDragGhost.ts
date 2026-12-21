@@ -22,9 +22,9 @@ export function useFileDragGhost() {
       left: '-1000px',
       padding: '8px 12px',
       borderRadius: '8px',
-      background: '#fff',
-      color: '#1a1a1a',
-      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.24)',
+      background: 'rgb(var(--v-theme-surface))',
+      color: 'rgb(var(--v-theme-on-surface))',
+      boxShadow: '0 2px 8px rgba(var(--v-theme-scrim), 0.24)',
       fontSize: '14px',
       whiteSpace: 'nowrap',
     });

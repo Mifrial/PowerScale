@@ -536,7 +536,7 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
   height: 100dvh;
   margin: 0;
   padding: 10px;
-  background: #0b1220;
+  background: rgb(var(--v-theme-background));
 }
 
 .scene-editor--full .scene-board-tabs {
@@ -557,7 +557,7 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
   min-height: 0;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid rgb(var(--v-theme-border));
 }
 
 .scene-editor__view-bar {
@@ -581,7 +581,7 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
 .scene-editor__water-switch {
   padding: 0 10px;
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.78);
+  background: rgb(var(--v-theme-surface));
 }
 
 .scene-editor__floor-tool {
@@ -621,7 +621,7 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
   padding-right: 8px;
   scrollbar-gutter: stable;
   scrollbar-width: auto;
-  scrollbar-color: rgba(71, 85, 105, 0.8) rgba(100, 116, 139, 0.18);
+  scrollbar-color: rgb(var(--v-theme-scrollbar)) rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .scene-editor__panel > * {
@@ -637,19 +637,19 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
 }
 
 .scene-editor__panel::-webkit-scrollbar-track {
-  background: rgba(100, 116, 139, 0.18);
+  background: rgba(var(--v-theme-on-surface), 0.08);
   border-radius: 999px;
 }
 
 .scene-editor__panel::-webkit-scrollbar-thumb {
-  background: rgba(71, 85, 105, 0.8);
+  background: rgb(var(--v-theme-scrollbar));
   border: 3px solid transparent;
   background-clip: content-box;
   border-radius: 999px;
 }
 
 .scene-editor__panel::-webkit-scrollbar-thumb:hover {
-  background: rgba(71, 85, 105, 0.85);
+  background: rgb(var(--v-theme-primary));
   border: 3px solid transparent;
   background-clip: content-box;
   border-radius: 999px;

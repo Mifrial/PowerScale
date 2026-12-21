@@ -14,12 +14,14 @@ final class ColumnMeta
      *
      * @param string $sqlType Наш SQL-тип (VARCHAR, TEXT, …).
      * @param int|null $length Длина VARCHAR или null.
+     * @param string|null $collation Коллация VARCHAR или null.
      *
      * @return void
      */
     public function __construct(
         public readonly string $sqlType,
         public readonly ?int $length = null,
+        public readonly ?string $collation = null,
     ) {
     }
 }

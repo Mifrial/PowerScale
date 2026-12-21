@@ -86,7 +86,7 @@ onMounted(() => store.fetchMacros());
   justify-content: space-between;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 .macro-row:last-child {
   border-bottom: none;

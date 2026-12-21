@@ -1,10 +1,105 @@
 :root {
-  --v-border-opacity: 0.12;
   --v-text-disabled-opacity: 0.38;
   --v-text-medium-opacity: 0.6;
   --v-scrim-opacity: 0.3;
   --v-shadow-sm-opacity: 0.1;
   --v-shadow-md-opacity: 0.15;
+  /* Vuetify использует эти переменные как готовый цвет тени, а не как долю: доли 0.2/0.14/0.12 сохранены. */
+  /* --v-shadow-color приходит RGB-триплетом из genCssVariables: и значение, и fallback оборачиваются в rgb. */
+  --v-shadow-key-umbra-opacity: color-mix(
+    in srgb,
+    rgb(var(--v-shadow-color, var(--v-theme-on-surface))) 20%,
+    transparent
+  );
+  --v-shadow-key-penumbra-opacity: color-mix(
+    in srgb,
+    rgb(var(--v-shadow-color, var(--v-theme-on-surface))) 14%,
+    transparent
+  );
+  --v-shadow-key-ambient-opacity: color-mix(
+    in srgb,
+    rgb(var(--v-shadow-color, var(--v-theme-on-surface))) 12%,
+    transparent
+  );
+}
+
+/* Нулевая специфичность (:where), чтобы компонентные стили могли переопределить контур. */
+:where(:focus-visible) {
+  /* --v-focus-ring-color тоже RGB-триплет. */
+  outline: 2px solid rgb(var(--v-focus-ring-color, var(--v-theme-primary)));
+  outline-offset: 2px;
+}
+
+/* Scrim Vuetify захардкожен чёрным; opacity по-прежнему задаёт --v-overlay-opacity. */
+.v-overlay__scrim {
+  background: rgb(var(--v-theme-scrim));
+}
+
+/* border-opacity: 1 нужен интерактивным границам, но трек прогресса не должен сливаться с полосой. */
+.v-progress-linear__background,
+.v-progress-linear__buffer {
+  opacity: 0.12;
+}
+
+.v-progress-circular__underlay {
+  color: rgba(var(--v-theme-on-surface), 0.12);
+}
+
+/* Кости skeleton-loader Vuetify красит через --v-border-opacity; при 1 они сплошные. */
+.v-skeleton-loader .v-skeleton-loader__avatar,
+.v-skeleton-loader .v-skeleton-loader__button,
+.v-skeleton-loader .v-skeleton-loader__chip,
+.v-skeleton-loader .v-skeleton-loader__divider,
+.v-skeleton-loader .v-skeleton-loader__heading,
+.v-skeleton-loader .v-skeleton-loader__image,
+.v-skeleton-loader .v-skeleton-loader__ossein,
+.v-skeleton-loader .v-skeleton-loader__text {
+  background: rgba(var(--v-theme-on-surface), 0.12);
+}
+
+/* Разделители таблиц слабее структурной рамки: строка и шапка идут на divider. */
+.v-table .v-table__wrapper > table > thead > tr > th,
+.v-table .v-table__wrapper > table > tbody > tr:not(:last-child) > td,
+.v-table .v-table__wrapper > table > tbody > tr:not(:last-child) > th {
+  border-color: rgb(var(--v-theme-divider));
+}
+
+/* Бейдж сортировки — декоративная метка, а не структурная граница. */
+.v-data-table-header__sort-badge {
+  background: rgba(var(--v-theme-on-surface), 0.12);
+}
+
+/* Ring inset-табов — граница контейнера, а не интерактивный контур: держим на divider. */
+.v-tabs--inset {
+  box-shadow: inset 0 0 0 2px rgb(var(--v-theme-divider));
+}
+
+.v-timeline-divider__before,
+.v-timeline-divider__after {
+  background: rgb(var(--v-theme-divider));
+}
+
+/* VDivider красит линию в currentColor с opacity 1; цветной color-проп сохраняется. */
+.v-divider:not([class*='text-']) {
+  opacity: 1;
+  border-color: rgb(var(--v-theme-divider));
+}
+
+/* Активная страница пагинации: overlay остаётся лёгким фоном, а не сплошной заливкой. */
+.v-pagination .v-pagination__item--is-active .v-btn__overlay {
+  opacity: var(--v-activated-opacity, 0.12);
+}
+
+/* surface-raised получает потребителя: меню и диалоги приподняты над surface.
+   :not([class*='bg-']) сохраняет цветные поверхности (color="primary" и т.п.). */
+.v-menu > .v-overlay__content > .v-list:not([class*='bg-']),
+.v-menu > .v-overlay__content > .v-sheet:not([class*='bg-']),
+.v-menu > .v-overlay__content > .v-card:not([class*='bg-']),
+.v-dialog > .v-overlay__content > .v-card:not([class*='bg-']),
+.v-dialog > .v-overlay__content > .v-sheet:not([class*='bg-']),
+.v-dialog > .v-overlay__content > form > .v-card:not([class*='bg-']),
+.v-dialog > .v-overlay__content > form > .v-sheet:not([class*='bg-']) {
+  background-color: rgb(var(--v-theme-surface-raised));
 }
 
 /* Firefox: цвет скроллбара. */
@@ -15,7 +110,8 @@
 }
 
 .v-btn--variant-outlined:hover {
-  background-color: rgb(var(--v-theme-primaryLight));
+  background-color: rgb(var(--v-theme-primary-container));
+  color: rgb(var(--v-theme-on-primary-container));
 }
 
 .v-btn--variant-flat:hover .v-btn__overlay {

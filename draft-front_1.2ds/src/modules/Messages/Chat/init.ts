@@ -176,7 +176,7 @@ export function getChatIcon(type: string): string {
 }
 
 export function getChatColor(type: string): string {
-  return getChatTypes().find((t) => t.type === type)?.color ?? 'grey';
+  return getChatTypes().find((t) => t.type === type)?.color ?? 'on-surface-variant';
 }
 
 export function registerChatModule(): void {

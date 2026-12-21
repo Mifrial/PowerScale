@@ -12,6 +12,6 @@
   transition: background 0.15s ease;
 }
 .flat-text-btn:hover {
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
 }
 </style>

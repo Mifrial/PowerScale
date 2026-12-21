@@ -796,7 +796,7 @@ function remove(): void {
   height: 40px;
   flex: 0 0 48px;
   padding: 0;
-  border: 1px solid rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.24);
   border-radius: 4px;
   background: transparent;
 }

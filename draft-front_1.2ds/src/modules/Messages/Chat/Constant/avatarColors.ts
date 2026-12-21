@@ -5,7 +5,7 @@ export const avatarColors = [
   'warning',
   'info',
   'error',
-  'accent',
+  '#82B1FF',
   'indigo',
   'orange',
   'teal',

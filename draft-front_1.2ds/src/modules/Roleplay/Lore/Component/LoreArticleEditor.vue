@@ -272,7 +272,7 @@ onBeforeUnmount(() => editor.value?.destroy());
 
 <style scoped>
 .lore-editor {
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
   border-radius: 8px;
   overflow: hidden;
 }
@@ -310,7 +310,7 @@ onBeforeUnmount(() => editor.value?.destroy());
 
 .lore-editor__content :deep(td),
 .lore-editor__content :deep(th) {
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-divider));
   padding: 4px 8px;
 }
 </style>

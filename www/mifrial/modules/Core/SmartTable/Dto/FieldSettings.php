@@ -38,6 +38,7 @@ final class FieldSettings
             'default' => $options['default'] ?? null,
             'indexed' => ($options['indexed'] ?? false) === true,
             'unique' => ($options['unique'] ?? false) === true,
+            'collation' => is_string($options['collation'] ?? null) ? $options['collation'] : null,
         ]);
     }
 
@@ -109,5 +110,15 @@ final class FieldSettings
     public function unique(): bool
     {
         return $this->values['unique'];
+    }
+
+    /**
+     * Возвращает коллацию VARCHAR-колонки.
+     *
+     * @return string|null Имя коллации MySQL или null.
+     */
+    public function collation(): ?string
+    {
+        return $this->values['collation'];
     }
 }

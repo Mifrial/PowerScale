@@ -31,7 +31,7 @@ const formulaLabel = computed(() => props.characteristic.derived?.label ?? props
       <div
         v-if="bases.length"
         class="d-flex flex-column ga-1"
-        style="border-left: 1px solid rgba(0, 0, 0, 0.12); padding-left: 10px; min-width: 150px"
+        style="border-left: 1px solid rgb(var(--v-theme-divider)); padding-left: 10px; min-width: 150px"
       >
         <CharacteristicTile
           v-for="base in bases"

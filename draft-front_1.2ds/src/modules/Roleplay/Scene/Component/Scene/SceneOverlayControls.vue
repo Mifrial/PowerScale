@@ -42,9 +42,8 @@ defineEmits<{
   display: flex;
   gap: 6px;
   padding: 4px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  border: 1px solid rgb(var(--v-theme-border));
   border-radius: 10px;
-  background: rgba(15, 23, 42, 0.82);
-  backdrop-filter: blur(4px);
+  background: rgb(var(--v-theme-surface));
 }
 </style>

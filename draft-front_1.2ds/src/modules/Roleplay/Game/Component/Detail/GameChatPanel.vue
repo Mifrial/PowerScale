@@ -81,7 +81,7 @@ const props = defineProps<{
 .game-chat-empty {
   flex: 79 1 0;
   min-width: 0;
-  border: 1px dashed rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border: 1px dashed rgb(var(--v-theme-divider));
 }
 
 .game-chat-thread--embedded {

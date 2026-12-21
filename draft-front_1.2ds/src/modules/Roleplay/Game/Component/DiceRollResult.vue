@@ -323,8 +323,8 @@ function dieFaceClass(success: number): string {
 
 <style scoped>
 .chat-roll {
-  background: rgba(var(--v-theme-primaryLight), 0.6);
-  border: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  background: rgba(var(--v-theme-primary-container), 0.6);
+  border: 1px solid rgb(var(--v-theme-divider));
   border-radius: 8px;
   padding: 8px 12px;
   margin-top: 6px;
@@ -399,7 +399,7 @@ function dieFaceClass(success: number): string {
   font-size: 13px;
   font-weight: 600;
   background: rgb(var(--v-theme-surface));
-  border: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-divider));
 }
 .roll-die.good {
   background: rgba(var(--v-theme-success), 0.1);

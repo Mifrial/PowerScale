@@ -4,6 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PowerScale</title>
+    <script>
+      (function () {
+        try {
+          var last = localStorage.getItem('__THEME_LAST_ACTIVE_KEY__') || 'guest';
+          if (!/^(guest|user-\d+)$/.test(last)) last = 'guest';
+          var raw = localStorage.getItem('__THEME_SCOPE_PREFIX__' + last);
+          if (!raw) return;
+          var entry = JSON.parse(raw);
+          if (!entry || String(entry.compilerVersion) !== '__THEME_COMPILER_VERSION__') return;
+          var background = entry.background;
+          if (typeof background !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(background)) return;
+          document.documentElement.style.backgroundColor = background;
+        } catch {
+          /* кэш не критичен: без него стартует обычная тема */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

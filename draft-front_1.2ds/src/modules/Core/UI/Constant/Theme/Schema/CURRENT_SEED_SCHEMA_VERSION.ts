@@ -1,0 +1,1 @@
+export const CURRENT_SEED_SCHEMA_VERSION = 1;

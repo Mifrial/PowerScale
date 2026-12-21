@@ -209,7 +209,7 @@ function buy(node: RequirementNode): void {
 .chain-blockers {
   padding-bottom: 8px;
   margin-bottom: 4px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .chain-row {
@@ -218,7 +218,7 @@ function buy(node: RequirementNode): void {
   gap: 12px;
   padding-top: 6px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .chain-row:last-child {

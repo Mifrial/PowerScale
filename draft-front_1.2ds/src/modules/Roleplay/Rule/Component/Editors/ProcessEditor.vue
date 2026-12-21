@@ -82,7 +82,7 @@ onMounted(() => {
       шага — само-переход.
     </div>
 
-    <div v-for="(step, index) in inner.steps" :key="`step-${index}`" class="pa-1 mb-2 rounded bg-accent">
+    <div v-for="(step, index) in inner.steps" :key="`step-${index}`" class="pa-1 mb-2 rounded bg-secondary">
       <div class="bg-surface rounded pa-2">
         <div class="d-flex align-center justify-space-between mb-1">
           <div class="text-subtitle-2">Шаг {{ index + 1 }}</div>

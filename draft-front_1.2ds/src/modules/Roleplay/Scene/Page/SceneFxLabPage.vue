@@ -234,7 +234,7 @@ function onViewport(viewport: SceneViewport): void {
   width: 100%;
   height: calc(100vh - 120px);
   overflow: hidden;
-  background: #0b1120;
+  background: rgb(var(--v-theme-background));
 }
 
 .fx-lab__canvas {
@@ -252,9 +252,9 @@ function onViewport(viewport: SceneViewport): void {
   gap: 8px;
   width: 208px;
   padding: 8px 10px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  border: 1px solid rgb(var(--v-theme-border));
   border-radius: 10px;
-  background: rgba(15, 23, 42, 0.86);
+  background: rgb(var(--v-theme-surface));
 }
 
 .fx-lab__title {

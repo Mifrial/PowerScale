@@ -86,6 +86,6 @@ function patch(id: number, key: 'label' | 'color', value: string | null): void {
   height: 14px;
   margin-inline-end: 12px;
   border-radius: 4px;
-  border: 1px solid rgba(15, 23, 42, 0.35);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.35);
 }
 </style>

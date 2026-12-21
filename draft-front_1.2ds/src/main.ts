@@ -1,10 +1,11 @@
-import { createApp } from 'vue';
+import { createApp, defineAsyncComponent, watch } from 'vue';
 import { createPinia } from 'pinia';
 import App from '@/App.vue';
 import router from '@/router';
 import vuetify from '@/plugins/vuetify';
 import './assets/global.css';
 
+import { useAuthStore } from '@/modules/Core/Auth/Store/auth';
 import { registerAuthApi, registerAuthModule } from '@/modules/Core/Auth/init';
 import { registerUserApi, registerGroupApi } from '@/modules/Core/User/init';
 import { registerKeywordApi, registerKeywordModule } from '@/modules/Roleplay/Keyword/init';
@@ -29,7 +30,7 @@ import {
   registerGameMapApi,
 } from '@/modules/Roleplay/Game/init';
 import { gameBattleSheetsCache } from '@/modules/Roleplay/Game/Service/Instance/gameBattleSheetsCache';
-import { registerUserModule } from '@/modules/Core/User/init';
+import { registerProfileSection, registerUserModule } from '@/modules/Core/User/init';
 import { registerMapApi, registerMapModule } from '@/modules/Roleplay/Map/init';
 import { registerSceneApi, registerSceneModule, sceneStandeeCatalog } from '@/modules/Roleplay/Scene/init';
 import { registerStandeeApi, registerStandeeModule, standeeSceneCatalog } from '@/modules/Roleplay/Standee/init';
@@ -52,7 +53,8 @@ import {
   registerCardGuidesAdminApi,
   registerCardRulesModule,
 } from '@/modules/Cards/CardRules/init';
-import { assertMenuTree } from '@/modules/Core/UI/init';
+import { assertMenuTree, registerPageThemeRoutes, registerThemeApi, themeManager } from '@/modules/Core/UI/init';
+import { useThemeStore } from '@/modules/Core/UI/Store/theme';
 
 import { initBaseFieldTypes } from '@/modules/Core/UI/Service/Field/initBaseFieldTypes';
 
@@ -65,6 +67,7 @@ async function registerApiLayer(): Promise<void> {
     const { mockNoteApi } = await import('@/modules/Messages/Notes/Mock/mockNoteApi');
     const { mockNotificationApi } = await import('@/modules/Messages/Notifications/Mock/mockNotificationApi');
     const { mockCsrfApi } = await import('@/modules/Core/Engine/Mock/mockCsrfApi');
+    const { mockThemeApi } = await import('@/modules/Core/UI/Mock/mockThemeApi');
     const { mockUserApi } = await import('@/modules/Core/User/Mock/mockUserApi');
     const { mockGroupApi } = await import('@/modules/Core/User/Mock/mockGroupApi');
     const { mockKeywordApi } = await import('@/modules/Roleplay/Keyword/Mock/mockKeywordApi');
@@ -131,6 +134,7 @@ async function registerApiLayer(): Promise<void> {
     registerCardTableApi(mockCardTableApi);
     registerCardTableRealtimePort(mockCardTableRealtime);
     registerCsrfApi(mockCsrfApi);
+    registerThemeApi(mockThemeApi);
   } else {
     const { HttpClient, Engine, registerEngine } = await import('@/modules/Core/Engine/init');
     const { AuthApi } = await import('@/modules/Core/Auth/Service/AuthApi');
@@ -138,6 +142,7 @@ async function registerApiLayer(): Promise<void> {
     const { NoteApi } = await import('@/modules/Messages/Notes/Service/NoteApi');
     const { NotificationApi } = await import('@/modules/Messages/Notifications/Service/NotificationApi');
     const { CsrfApi } = await import('@/modules/Core/Engine/Service/CsrfApi');
+    const { ThemeApi } = await import('@/modules/Core/UI/Service/Theme/ThemeApi');
     const { UserApi } = await import('@/modules/Core/User/Service/UserApi');
     const { GroupApi } = await import('@/modules/Core/User/Service/GroupApi');
     const { KeywordApi } = await import('@/modules/Roleplay/Keyword/Service/KeywordApi');
@@ -211,6 +216,7 @@ async function registerApiLayer(): Promise<void> {
     registerCardDecksApi(new CardDeckApi(engine));
     registerCardTableApi(new CardTableApi(engine));
     registerCardTableRealtimePort(new CardTableRealtimeApi(engine));
+    registerThemeApi(new ThemeApi(engine));
   }
 }
 
@@ -223,6 +229,10 @@ async function bootstrap(): Promise<void> {
   app.use(createPinia());
 
   registerUserModule();
+  const ThemeProfileSection = defineAsyncComponent(
+    () => import('@/modules/Core/UI/Component/Theme/ThemeProfileSection.vue'),
+  );
+  registerProfileSection({ id: 'theme', component: ThemeProfileSection });
   registerAuthModule();
   registerHomeModule();
   registerChatModule();
@@ -251,8 +261,65 @@ async function bootstrap(): Promise<void> {
 
   initBaseFieldTypes();
 
-  app.use(router);
   app.use(vuetify);
+  themeManager.applyInitial(vuetify.theme);
+  registerPageThemeRoutes(router.getRoutes());
+
+  const auth = useAuthStore();
+  const themeStore = useThemeStore();
+
+  function currentRouteName(): string | undefined {
+    const name = router.currentRoute.value.name;
+
+    return typeof name === 'string' ? name : undefined;
+  }
+
+  // pageState передаётся только после загрузки аккаунта: до неё резолвер читает кэш.
+  function applyRouteTheme(routeName?: string): void {
+    const pageState = themeStore.isAccountLoaded
+      ? { pageThemes: themeStore.pageThemes, defaultThemeRef: themeStore.defaultThemeRef }
+      : undefined;
+    themeManager.applyForRoute(vuetify.theme, routeName, pageState);
+  }
+
+  router.afterEach((to) => applyRouteTheme(typeof to.name === 'string' ? to.name : undefined));
+  if (import.meta.env.DEV) {
+    window.__appTheme = {
+      list: () => themeManager.listThemes().map((theme) => theme.ref),
+      get: () => vuetify.theme.name.value,
+      set: (ref) => themeManager.selectTheme(vuetify.theme, ref),
+    };
+  }
+  app.use(router);
+
+  async function syncThemeWithAccount(): Promise<void> {
+    try {
+      if (auth.userId !== null) {
+        const loaded = await themeStore.loadAccount(auth.userId);
+        if (loaded) {
+          applyRouteTheme(currentRouteName());
+        }
+
+        return;
+      }
+      themeStore.clearAccount();
+      themeManager.applyInitial(vuetify.theme);
+      applyRouteTheme(currentRouteName());
+    } catch (error) {
+      console.error('Не удалось синхронизировать тему с аккаунтом', error);
+    }
+  }
+
+  void router.isReady().then(() => {
+    void syncThemeWithAccount();
+  });
+  watch(
+    () => [auth.userId, auth.isGuest] as const,
+    () => {
+      void syncThemeWithAccount();
+    },
+  );
+
   app.mount('#app');
 }
 

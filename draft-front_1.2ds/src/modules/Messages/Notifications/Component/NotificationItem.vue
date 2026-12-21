@@ -19,7 +19,7 @@ defineEmits<{
       :icon="notification.icon"
       :size="iconSize"
       class="notification-icon"
-      :color="notification.read ? 'grey' : 'primary'"
+      :color="notification.read ? 'on-surface-variant' : 'primary'"
     />
     <div class="notification-body">
       <div class="d-flex align-center justify-space-between">
@@ -50,12 +50,12 @@ defineEmits<{
   gap: 12px;
   padding: 12px 14px;
   border-radius: 8px;
-  border: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-divider));
   margin-bottom: 6px;
   background: rgb(var(--v-theme-surface));
 }
 .notification-item.unread {
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
   border-color: rgb(var(--v-theme-primary));
 }
 
@@ -101,6 +101,6 @@ defineEmits<{
     border-color 0.15s ease;
 }
 .action-btn.v-btn--variant-text:hover {
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
 }
 </style>

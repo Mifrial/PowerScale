@@ -9,5 +9,5 @@ export const GAME_MEMBERSHIP_STATUS_LABEL: Record<GameMembershipStatus, string> 
 export const GAME_MEMBERSHIP_STATUS_COLOR: Record<GameMembershipStatus, string> = {
   submitted: 'warning',
   active: 'success',
-  left: 'grey',
+  left: 'on-surface-variant',
 };

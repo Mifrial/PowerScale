@@ -73,7 +73,7 @@ function removePurchaseLevel(index: number, levelIndex: number) {
       «Базовая» — фиксированное значение (дальше правит только дары черт). «Докупаемая» — минимум (за 0 ОС) + таблица
       закупки «за N ОС → значение».
     </div>
-    <div v-for="(c, index) in inner" :key="index" class="pa-2 mb-2 rounded bg-accent">
+    <div v-for="(c, index) in inner" :key="index" class="pa-2 mb-2 rounded bg-secondary">
       <div class="bg-surface rounded pa-2">
         <div class="d-flex ga-2 align-center mb-1">
           <v-autocomplete

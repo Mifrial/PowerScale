@@ -84,7 +84,7 @@ function iconForSort(key: string) {
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  border-right: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: thin solid rgb(var(--v-theme-divider));
   position: relative;
 }
 .smart-header-th:last-child {
@@ -112,7 +112,7 @@ function iconForSort(key: string) {
   text-overflow: ellipsis;
 }
 .smart-header-th--settings {
-  border-right: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: thin solid rgb(var(--v-theme-divider));
   width: 1%;
   padding: 0 4px;
   text-align: center;

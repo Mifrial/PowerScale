@@ -106,7 +106,7 @@ onMounted(load);
         <h1 class="text-h5">{{ pack.title }}</h1>
         <v-chip size="small" variant="tonal">{{ pack.code }}</v-chip>
         <v-chip v-if="pack.isBroken" size="small" color="error" variant="tonal">неполный</v-chip>
-        <v-chip v-if="!pack.isActive" size="small" color="grey" variant="tonal">не рисуется</v-chip>
+        <v-chip v-if="!pack.isActive" size="small" color="on-surface-variant" variant="tonal">не рисуется</v-chip>
         <v-spacer />
         <v-btn variant="text" prepend-icon="mdi-arrow-left" @click="router.push('/admin/standees')">К списку</v-btn>
         <v-btn color="primary" variant="tonal" :loading="saving" @click="save">Сохранить</v-btn>
@@ -391,9 +391,9 @@ onMounted(load);
   place-items: center;
   width: 96px;
   height: 96px;
-  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border: 1px dashed rgb(var(--v-theme-divider));
   border-radius: 6px;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--v-theme-on-surface-variant));
   font-size: 12px;
 }
 </style>

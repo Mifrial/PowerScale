@@ -245,7 +245,7 @@ onMounted(loadAll);
 
 .card-set-page__card :deep(.card-preview) {
   max-width: none;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+  filter: drop-shadow(0 4px 10px rgba(var(--v-theme-scrim), 0.22));
 }
 
 .card-set-page__actions {

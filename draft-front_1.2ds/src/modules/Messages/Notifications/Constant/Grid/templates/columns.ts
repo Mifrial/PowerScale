@@ -13,7 +13,7 @@ export const columns: ColumnDefinition[] = [
       trueIcon: 'mdi-check-circle',
       falseIcon: 'mdi-cancel',
       trueColor: 'success',
-      falseColor: 'grey',
+      falseColor: 'on-surface-variant',
     },
   },
 ];

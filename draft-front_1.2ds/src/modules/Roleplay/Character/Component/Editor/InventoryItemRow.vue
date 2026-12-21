@@ -541,7 +541,7 @@ const open = computed({
 }
 
 .item-row--owned {
-  background-color: rgb(var(--v-theme-primaryLight));
+  background-color: rgb(var(--v-theme-primary-container));
 }
 
 .item-row__body {
@@ -617,7 +617,7 @@ const open = computed({
 }
 
 .param-cell-group .param-cell + .param-cell {
-  border-left: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-left: 1px solid rgb(var(--v-theme-divider));
 }
 
 /* Слои защиты доспеха: ячейки в одну строку (переносятся при нехватке места), как параметры. */
@@ -649,7 +649,7 @@ const open = computed({
 .profile-header {
   font-size: 11px;
   color: rgba(var(--v-theme-on-surface), 0.6);
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .profile-header .profile-cell {
@@ -658,13 +658,13 @@ const open = computed({
 }
 
 .profile-line + .profile-line {
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 
 .profile-cell {
   min-width: 0;
   padding: 6px 10px;
-  border-left: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-left: 1px solid rgb(var(--v-theme-divider));
 }
 
 .profile-cell:first-child {
@@ -687,15 +687,15 @@ const open = computed({
 .body-description--divided {
   margin-top: 0;
   padding-top: 10px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 
 /* Блок «Владение оружием» между профилями и описанием: черта сверху и снизу. */
 .item-row__mastery {
   margin-top: 12px;
   padding: 10px 0;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .mastery-label {
@@ -709,7 +709,7 @@ const open = computed({
 .item-row__mods {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 
 .item-row__mods-btn {
@@ -726,7 +726,7 @@ const open = computed({
 .body-keywords {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 
 /* Абзацы описания: перевод строки → заметное расстояние, строки не слипаются. */

@@ -88,12 +88,12 @@ async function openHost(group: NoteHostGroup): Promise<void> {
   flex-direction: column;
   min-height: 0;
   height: 100%;
-  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: 1px solid rgb(var(--v-theme-divider));
 }
 
 .note-host-sidebar__header {
   padding: 12px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .note-host-sidebar__item {

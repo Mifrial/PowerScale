@@ -164,7 +164,7 @@ function patchMaterialTags(index: number, codes: string[]) {
       Любое действие стоит минимум 1 ОД. {{ isSpell ? 'У заклинаний ОД называется «Сотворение».' : '' }}
     </div>
 
-    <div v-for="(component, index) in inner" :key="`ac-${index}`" class="pa-1 mb-2 rounded bg-accent">
+    <div v-for="(component, index) in inner" :key="`ac-${index}`" class="pa-1 mb-2 rounded bg-secondary">
       <div class="bg-surface rounded pa-2">
         <div class="d-flex align-center mb-1">
           <v-select

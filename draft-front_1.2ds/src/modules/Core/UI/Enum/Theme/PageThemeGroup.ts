@@ -1,0 +1,20 @@
+/** Группа страниц для назначений тем: модуль страницы или служебная группа. */
+export type PageThemeGroup =
+  | 'home'
+  | 'auth'
+  | 'games'
+  | 'characters'
+  | 'bestiary'
+  | 'lore'
+  | 'maps'
+  | 'scenes'
+  | 'standees'
+  | 'rules'
+  | 'spaces'
+  | 'cards'
+  | 'messages'
+  | 'users'
+  | 'admin'
+  | 'system'
+  | 'other'
+  | 'unknown';

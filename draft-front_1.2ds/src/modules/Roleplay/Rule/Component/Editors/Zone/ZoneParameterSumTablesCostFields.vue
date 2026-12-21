@@ -37,7 +37,7 @@ function addAxis(): void {
       style="max-width: 220px"
       @update:model-value="patch({ max_level: $event ?? 1 })"
     />
-    <div v-for="code in Object.keys(modelValue.tables)" :key="code" class="pa-2 mb-2 rounded bg-accent">
+    <div v-for="code in Object.keys(modelValue.tables)" :key="code" class="pa-2 mb-2 rounded bg-secondary">
       <div class="d-flex ga-2 align-center mb-2">
         <v-select
           :model-value="code"

@@ -264,6 +264,10 @@ module.config плана 1 — хвост); просмотр HTTP+Vue —
 производные картинки для потребителей, [`image-plan-01.md`](image-plan-01.md).
 **`Core/Cache`** —
 `ICacheStore` (file/redis, TTL ≤ 30 суток); не теги списков ST.
+**`Core/Theme`** — таблицы `user_theme`, `user_theme_preference`,
+`user_theme_page`; личные темы актора, тема по умолчанию и назначения
+страниц, HTTP-действия `theme.*`; доступ только к своему аккаунту
+([`theme-plan-05-backend.md`](theme-plan-05-backend.md)).
 **`Messages/Chat`** (ленивый) — хост сообщений, HTTP actions + SSE
 `/api/chat/sync`; не Roleplay. **`Messages/Inline`** (ленивый) — общие
 инлайн-примитивы и TipTap-редактор без домена. **`Messages/Notes`** — личные
@@ -284,7 +288,8 @@ User → File (`IFiles`) и Image (`IImageTransform`) для аватара;
 Asset → File (`IFiles`, `IFileDerivedStore`), Image (`IImageTransform`),
 SmartTable + User; Cache никого;
 SmartTable → Cache; Auth → User и (Auth 3) Mail (`IMail`); Chat → SmartTable
-и User (публично); Notes → SmartTable + User (`IUserAccess`); Versioning/Space → SmartTable + Cache; Keyword →
+и User (публично); Notes → SmartTable + User (`IUserAccess`); Theme →
+SmartTable + User (`IUserAccess`); Versioning/Space → SmartTable + Cache; Keyword →
 SmartTable; Mechanic → SmartTable + User (`IUserAccess`); Rule → SmartTable +
 Versioning + Keyword + Mechanic; RuleSpace → SmartTable + Rule + User. Kernel
 не шлёт почту и не импортирует Logger. Vue Engine агентов не настраивает.

@@ -87,7 +87,7 @@ function openRule(event: MouseEvent): void {
 
 .description-html :deep(th),
 .description-html :deep(td) {
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-divider));
   padding: 4px 8px;
   text-align: left;
 }

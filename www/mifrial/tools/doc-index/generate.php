@@ -43,6 +43,7 @@ const MODULE_SLUGS = [
     'notes' => 'Messages/Notes',
     'notifications' => 'Messages/Notifications',
     'user' => 'Core/User',
+    'theme' => 'Core/Theme',
     'auth' => 'Core/Auth',
     'logger' => 'Core/Logger',
     'file' => 'Core/File',

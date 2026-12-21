@@ -131,7 +131,7 @@ function zoneLabelOf(): string {
 
 /* Группа с выбранным участником — еле заметная бледно-голубая заливка из темы. */
 .chosen-ability {
-  background-color: rgb(var(--v-theme-primaryLight));
+  background-color: rgb(var(--v-theme-primary-container));
 }
 
 /* Шапка группы: при нескольких выбранных участниках чипы переносятся на новую строку. */
@@ -156,7 +156,7 @@ function zoneLabelOf(): string {
 /* Описание группы: отделяется от вложенных участников нижним бордером. */
 .group-description {
   padding: 10px 16px 12px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
   margin-bottom: 8px;
 }
 </style>

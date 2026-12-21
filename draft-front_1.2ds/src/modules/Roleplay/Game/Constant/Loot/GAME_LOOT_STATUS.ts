@@ -9,7 +9,7 @@ export const GAME_LOOT_STATUS_LABEL: Record<GameLootStatus, string> = {
 
 /** Цвета статусов добычи для Vuetify. */
 export const GAME_LOOT_STATUS_COLOR: Record<GameLootStatus, string> = {
-  prepared: 'grey',
+  prepared: 'on-surface-variant',
   available: 'info',
   distributed: 'success',
 };

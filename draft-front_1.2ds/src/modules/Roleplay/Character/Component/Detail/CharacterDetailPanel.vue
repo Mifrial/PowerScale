@@ -112,7 +112,7 @@ watch(open, (value) => {
 
     <div class="pa-4">
       <div v-if="hidden" class="text-center pa-8">
-        <v-icon icon="mdi-eye-off-outline" size="64" color="disabled" class="mb-4" />
+        <v-icon icon="mdi-eye-off-outline" size="64" class="text-disabled mb-4" />
         <p class="text-body-1 mb-1">Объект скрыт</p>
         <p class="text-body-2 text-medium-emphasis mb-0">Лист недоступен для просмотра.</p>
       </div>

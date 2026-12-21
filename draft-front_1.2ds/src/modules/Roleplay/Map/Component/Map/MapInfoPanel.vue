@@ -292,8 +292,8 @@ function makeCity(): void {
 .map-info--view {
   /* Просмотр: карточка лежит поверх карты, поэтому подложка полупрозрачная,
      а рамка светлая — читается как подсказка, а не как окно редактора. */
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(38, 50, 56, 0.16);
+  background: rgba(var(--v-theme-surface), 0.78);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.16);
   backdrop-filter: blur(4px);
 }
 
@@ -301,6 +301,6 @@ function makeCity(): void {
   width: 14px;
   height: 14px;
   border-radius: 3px;
-  border: 1px solid rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.2);
 }
 </style>

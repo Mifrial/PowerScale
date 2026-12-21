@@ -91,6 +91,6 @@ function childrenOf(row: DevelopmentAbilityRow): DevelopmentAbilityRow[] {
 }
 
 .ability-node__nested > .ability-node:first-child > .ability-row {
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 </style>

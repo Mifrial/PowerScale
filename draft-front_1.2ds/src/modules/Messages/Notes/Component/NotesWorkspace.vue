@@ -224,7 +224,7 @@ defineExpose({ isDirty, discard });
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: 1px solid rgb(var(--v-theme-divider));
 }
 
 .notes-workspace__note-list {

@@ -98,6 +98,10 @@ Multiple — сделано: [`smarttable-plan-05-multiple.md`](smarttable-plan-
 
 Подробно: [`smarttable-plan-20-linkset.md`](smarttable-plan-20-linkset.md). `LinkSetField`: 1:N связей в mfv. Не hop. `reference` остаётся N:1 hop. После 19. Блокер Rule 1 (`keywords`).
 
+## 21. Коллация VARCHAR-колонки — сделано
+
+Коллация колонки для регистрозависимых ключей: `ColumnMeta::$collation`, `FieldSettings::collation()`, `StringField` и `ColumnSchema::varcharColumn()` (`utf8mb4_bin`). Только новая колонка одного varchar-поля: смена коллации существующей колонки, mfv-sidecar и runtime-словарь не входят. Первый потребитель — `Core/Theme` (`page_key`); подробно — [`theme-plan-05-backend.md`](theme-plan-05-backend.md) §5.5.
+
 ## 11. VersionedSmartTable — снято
 
 Не оболочка ST. Модуль **`Versioning/Space`**: [`versioning-roadmap.md`](versioning-roadmap.md), первый заход [`versioning-plan-01.md`](versioning-plan-01.md). `DEC-080`.

@@ -200,7 +200,7 @@ onUnmounted(() => {
   width: 280px;
   flex-shrink: 0;
   min-height: 0;
-  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: 1px solid rgb(var(--v-theme-divider));
 }
 
 .chat-list-toolbar {

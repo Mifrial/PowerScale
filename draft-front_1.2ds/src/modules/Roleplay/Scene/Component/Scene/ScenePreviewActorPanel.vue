@@ -54,10 +54,9 @@ defineEmits<{
   gap: 8px;
   width: min(260px, calc(100% - 24px));
   padding: 8px 10px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  border: 1px solid rgb(var(--v-theme-border));
   border-radius: 10px;
-  background: rgba(15, 23, 42, 0.86);
-  backdrop-filter: blur(4px);
+  background: rgb(var(--v-theme-surface));
 }
 
 .scene-actor-panel__tabs {

@@ -449,7 +449,7 @@ function create(): void {
   position: relative;
   width: 30px;
   height: 30px;
-  border: 1px solid rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.25);
   border-radius: 4px;
 }
 
@@ -461,8 +461,8 @@ function create(): void {
   height: 16px;
   border: 0;
   border-radius: 50%;
-  background: #37474f;
-  color: #fff;
+  background: rgb(var(--v-theme-on-surface));
+  color: rgb(var(--v-theme-surface));
   font-size: 11px;
   line-height: 16px;
   cursor: pointer;

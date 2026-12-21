@@ -1040,9 +1040,9 @@ function stepLabel(param: EditorAbilityParameter): string {
   padding: 0 16px;
 }
 
-/* Выбранная способность — еле заметная бледно-голубая заливка из темы (primaryLight). */
+/* Выбранная способность — еле заметная бледно-голубая заливка из темы (primary-container). */
 .chosen-ability {
-  background-color: rgb(var(--v-theme-primaryLight));
+  background-color: rgb(var(--v-theme-primary-container));
 }
 
 /* Тело: отступы под контент. */
@@ -1059,7 +1059,7 @@ function stepLabel(param: EditorAbilityParameter): string {
 .body-keywords {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 
 /* Компактная кнопка-иконка слева от названия (без боковых полей). */
@@ -1072,7 +1072,7 @@ function stepLabel(param: EditorAbilityParameter): string {
 .body-steps {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 
 .body-steps ol {
@@ -1094,7 +1094,7 @@ function stepLabel(param: EditorAbilityParameter): string {
 .ability-row__instances {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
   display: flex;
   flex-direction: column;
   gap: 8px;

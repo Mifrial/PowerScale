@@ -15,7 +15,7 @@ const isActive = computed(() => {
 </script>
 
 <template>
-  <v-chip :color="isActive ? 'success' : 'grey'" variant="tonal" size="x-small">
+  <v-chip :color="isActive ? 'success' : 'on-surface-variant'" variant="tonal" size="x-small">
     <v-icon start size="x-small">{{ isActive ? 'mdi-check-circle' : 'mdi-cancel' }}</v-icon>
     {{ isActive ? 'Активен' : 'Неактивен' }}
   </v-chip>

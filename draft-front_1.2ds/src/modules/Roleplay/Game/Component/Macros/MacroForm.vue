@@ -139,7 +139,7 @@ async function save() {
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
-  background: rgba(var(--v-theme-primaryLight), 0.5);
+  background: rgba(var(--v-theme-primary-container), 0.5);
   border-radius: 16px;
   padding: 3px 12px;
   font-size: 12px;

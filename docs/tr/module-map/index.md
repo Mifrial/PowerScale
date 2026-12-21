@@ -25,6 +25,7 @@
 | Core | [Logger](Core/Logger.md) | `ILoggerContainer` | 4 | 2 | Core/Kernel, Core/SmartTable, Core/User | 5 |
 | Core | [Mail](Core/Mail.md) | `IMailContainer` | 2 | 0 | Core/Agent, Core/Kernel, Core/SmartTable | 2 |
 | Core | [SmartTable](Core/SmartTable.md) | `ISmartTableContainer` | 4 | 0 | Core/Cache, Core/Kernel | 22 |
+| Core | [Theme](Core/Theme.md) | `IThemeContainer` | 9 | 7 | Core/Kernel, Core/SmartTable, Core/User | 11 |
 | Core | [User](Core/User.md) | `IUserContainer` | 20 | 13 | Core/File, Core/Image, Core/Kernel, Core/SmartTable | 10 |
 | Library | [Asset](Library/Asset.md) | `IAssetContainer` | 8 | 5 | Core/File, Core/Image, Core/Kernel, Core/SmartTable, Core/User | 2 |
 | Messages | [Chat](Messages/Chat.md) | `IChatContainer` | 11 | 7 | Core/Kernel, Core/SmartTable, Core/User | 9 |

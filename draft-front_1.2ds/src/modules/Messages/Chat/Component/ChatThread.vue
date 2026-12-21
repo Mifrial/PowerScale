@@ -211,7 +211,7 @@ function retryAttach(): void {
   overflow: hidden;
 }
 .chat-thread-empty {
-  border: 1px dashed rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border: 1px dashed rgb(var(--v-theme-divider));
 }
 .chat-thread-error {
   padding: 24px;

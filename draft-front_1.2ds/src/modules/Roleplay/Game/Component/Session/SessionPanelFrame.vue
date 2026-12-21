@@ -41,7 +41,7 @@ const props = defineProps<{
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: 1px solid rgb(var(--v-theme-divider));
 }
 
 .session-panel--grow {

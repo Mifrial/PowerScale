@@ -198,7 +198,7 @@ defineExpose({
   width: auto;
   height: 100dvh;
   max-height: none;
-  background: #0b1220;
+  background: rgb(var(--v-theme-background));
 }
 
 .game-map-panel__epoch {
@@ -211,7 +211,7 @@ defineExpose({
 
 .game-map-panel__epoch :deep(.v-field) {
   background: rgb(var(--v-theme-surface));
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 2px 10px rgba(var(--v-theme-scrim), 0.18);
 }
 
 .game-map-panel__controls {

@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 472,
-        "plans": 337,
+        "documents": 482,
+        "plans": 346,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 372,
+            "tr": 382,
             "tz": 2
         },
         "byZoneState": {
@@ -70,11 +70,11 @@
                 "СНИМОК": 5
             },
             "tr": {
-                "нет": 27,
-                "СДЕЛАНО": 238,
+                "нет": 28,
+                "СДЕЛАНО": 246,
                 "В РАБОТЕ": 19,
                 "ПЛАН": 27,
-                "ЧАСТИЧНО": 44,
+                "ЧАСТИЧНО": 45,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
                 "ОТЛОЖЕН": 3
@@ -86,12 +86,12 @@
         },
         "byState": {
             "СНИМОК": 70,
-            "нет": 60,
-            "СДЕЛАНО": 240,
+            "нет": 61,
+            "СДЕЛАНО": 248,
             "ПЛАН": 31,
             "В РАБОТЕ": 20,
             "ОТЛОЖЕН": 6,
-            "ЧАСТИЧНО": 44,
+            "ЧАСТИЧНО": 45,
             "ОТМЕНЁН": 1
         }
     },
@@ -165,6 +165,21 @@
             },
             "layer": {
                 "PHP": 18
+            }
+        },
+        "Core/Theme": {
+            "docs": 11,
+            "state": {
+                "СДЕЛАНО": 8,
+                "ЧАСТИЧНО": 1,
+                "ПЛАН": 1,
+                "нет": 1
+            },
+            "layer": {
+                "НИГДЕ": 1,
+                "VUE": 9,
+                "PHP": 3,
+                "МОК": 1
             }
         },
         "Core/UI": {
@@ -340,21 +355,21 @@
             }
         },
         "—": {
-            "docs": 201,
+            "docs": 200,
             "state": {
                 "СНИМОК": 62,
                 "нет": 49,
                 "СДЕЛАНО": 50,
-                "ПЛАН": 21,
+                "ПЛАН": 20,
                 "В РАБОТЕ": 8,
                 "ОТЛОЖЕН": 4,
                 "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 63,
+                "PHP": 62,
                 "НИГДЕ": 8,
-                "VUE": 70,
-                "МОК": 52
+                "VUE": 69,
+                "МОК": 51
             }
         }
     },
@@ -2226,10 +2241,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 22976,
-            "lines": 179,
+            "bytes": 23143,
+            "lines": 180,
             "modules": [],
-            "linksCount": 137,
+            "linksCount": 138,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/prompts/campaign.md",
@@ -2273,6 +2288,10 @@
                 "docs/tr/smarttable-plan-15-bigint.md",
                 "docs/tr/smarttable-plan-16-composite-unique.md",
                 "docs/tr/smarttable-plan-17-aggregate.md",
+                "docs/tr/theme-plan-05-backend.md",
+                "docs/tr/theme-plan-06-account-sync.md",
+                "docs/tr/theme-plan-07-page-themes.md",
+                "docs/tr/theme-system.md",
                 "docs/tr/user-plan-01-account.md",
                 "docs/tr/user-plan-02-groups.md",
                 "docs/tr/user-plan-03-http.md",
@@ -2319,10 +2338,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 40976,
-            "lines": 338,
+            "bytes": 41374,
+            "lines": 343,
             "modules": [],
-            "linksCount": 43,
+            "linksCount": 44,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
@@ -2411,6 +2430,10 @@
                 "docs/tr/smarttable-plan-10-gates.md",
                 "docs/tr/smarttable.md",
                 "docs/tr/spell-roadmap.md",
+                "docs/tr/theme-plan-05-backend.md",
+                "docs/tr/theme-plan-06-account-sync.md",
+                "docs/tr/theme-plan-07-page-themes.md",
+                "docs/tr/theme-system.md",
                 "docs/tr/ui-system.md",
                 "docs/tr/user-plan-03-http.md",
                 "docs/tr/user-plan-04-groups-http.md",
@@ -4203,7 +4226,8 @@
                 "docs/tr/TR.md",
                 "docs/tr/decisions.md",
                 "docs/tr/file-plan-01.md",
-                "docs/tr/scene-plan-01.md"
+                "docs/tr/scene-plan-01.md",
+                "docs/tr/theme-system.md"
             ]
         },
         {
@@ -8418,6 +8442,9 @@
                 "docs/tr/smarttable-plan-18-slice-batch.md",
                 "docs/tr/smarttable-plan-19-addmany-mfv.md",
                 "docs/tr/smarttable-plan-20-linkset.md",
+                "docs/tr/theme-plan-05-backend.md",
+                "docs/tr/theme-plan-09-final-audit.md",
+                "docs/tr/theme-system.md",
                 "docs/tr/user-plan-01-account.md",
                 "docs/tr/user-plan-02-groups.md",
                 "docs/tr/user-plan-03-http.md",
@@ -10701,12 +10728,12 @@
             "layers": [],
             "basis": null,
             "date": "2026-09-02",
-            "bytes": 8864,
-            "lines": 118,
+            "bytes": 9488,
+            "lines": 122,
             "modules": [
                 "Core/SmartTable"
             ],
-            "linksCount": 26,
+            "linksCount": 27,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/tr-decisions-2026-08.md",
@@ -10746,8 +10773,8 @@
             "layers": [],
             "basis": null,
             "date": "2026-09-02",
-            "bytes": 20214,
-            "lines": 144,
+            "bytes": 21065,
+            "lines": 146,
             "modules": [
                 "Core/SmartTable"
             ],
@@ -12273,6 +12300,232 @@
             ]
         },
         {
+            "path": "docs/tr/theme-plan-01-tokens-canon.md",
+            "title": "План шага 1 — канон токенов и аудит цветов",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — шаг 1 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-20.",
+            "layers": [
+                "НИГДЕ"
+            ],
+            "basis": "НЕ ОСНОВА",
+            "date": "2026-12-20",
+            "bytes": 39910,
+            "lines": 307,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 2,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/theme-system.md"
+            ]
+        },
+        {
+            "path": "docs/tr/theme-plan-02-engine.md",
+            "title": "План шага 2 — движок тем без визуальных изменений",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — шаг 2 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-20.",
+            "layers": [
+                "VUE"
+            ],
+            "basis": "НЕ ОСНОВА",
+            "date": "2026-12-20",
+            "bytes": 60238,
+            "lines": 651,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 2,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/theme-plan-03-token-migration.md",
+                "docs/tr/theme-plan-04-builtin-themes.md",
+                "docs/tr/theme-plan-06-account-sync.md",
+                "docs/tr/theme-plan-07-page-themes.md",
+                "docs/tr/theme-plan-08-theme-editor.md"
+            ]
+        },
+        {
+            "path": "docs/tr/theme-plan-03-token-migration.md",
+            "title": "План шага 3 — миграция на семантические токены и чистка хардкода",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — шаг 3 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-20.",
+            "layers": [
+                "VUE"
+            ],
+            "basis": "НЕ ОСНОВА",
+            "date": "2026-12-20",
+            "bytes": 60783,
+            "lines": 499,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/theme-plan-04-builtin-themes.md"
+            ]
+        },
+        {
+            "path": "docs/tr/theme-plan-04-builtin-themes.md",
+            "title": "План шага 4 — пять встроенных тем и переключатель",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — шаг 4 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-20.",
+            "layers": [
+                "VUE"
+            ],
+            "basis": "НЕ ОСНОВА",
+            "date": "2026-12-20",
+            "bytes": 74280,
+            "lines": 500,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 5,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/theme-plan-06-account-sync.md",
+                "docs/tr/theme-plan-07-page-themes.md",
+                "docs/tr/theme-plan-08-theme-editor.md",
+                "docs/tr/theme-plan-09-final-audit.md"
+            ]
+        },
+        {
+            "path": "docs/tr/theme-plan-05-backend.md",
+            "title": "План шага 5 — бэкенд `Core/Theme`",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — шаг 5 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-21.",
+            "layers": [
+                "PHP"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-21",
+            "bytes": 67746,
+            "lines": 697,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 5,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/architecture.md",
+                "docs/tr/smarttable-roadmap.md",
+                "docs/tr/theme-plan-06-account-sync.md",
+                "docs/tr/theme-plan-07-page-themes.md"
+            ]
+        },
+        {
+            "path": "docs/tr/theme-plan-06-account-sync.md",
+            "title": "План шага 6 — синхронизация тем с аккаунтом",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — шаг 6 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-21.",
+            "layers": [
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-21",
+            "bytes": 79465,
+            "lines": 702,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 8,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/theme-plan-07-page-themes.md",
+                "docs/tr/theme-plan-08-theme-editor.md"
+            ]
+        },
+        {
+            "path": "docs/tr/theme-plan-07-page-themes.md",
+            "title": "План шага 7 — темы по страницам",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — шаг 7 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-21.",
+            "layers": [
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-21",
+            "bytes": 71202,
+            "lines": 593,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 9,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/theme-plan-08-theme-editor.md",
+                "docs/tr/theme-plan-09-final-audit.md"
+            ]
+        },
+        {
+            "path": "docs/tr/theme-plan-08-theme-editor.md",
+            "title": "План шага 8 — редактор пользовательской темы",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — шаг 8 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-21.",
+            "layers": [
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-21",
+            "bytes": 80050,
+            "lines": 624,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 7,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/theme-plan-09-final-audit.md"
+            ]
+        },
+        {
+            "path": "docs/tr/theme-plan-09-final-audit.md",
+            "title": "План шага 9 — финальный аудит и гейт",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ЧАСТИЧНО",
+            "stateSource": "token",
+            "statusRaw": "~ЧАСТИЧНО~ — шаг 9 роудмапа [`theme-roadmap.md`](theme-roadmap.md), 2026-12-21: инструмент аудита реализован, живой прогон и полный гейт ждут пользователя.",
+            "layers": [
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-21",
+            "bytes": 75540,
+            "lines": 594,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 7,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
             "path": "docs/tr/theme-roadmap.md",
             "title": "Роудмап: система тем PowerScale",
             "zone": "tr",
@@ -12289,10 +12542,57 @@
             "date": "2026-12-20",
             "bytes": 41001,
             "lines": 385,
-            "modules": [],
+            "modules": [
+                "Core/Theme"
+            ],
             "linksCount": 0,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/theme-plan-01-tokens-canon.md",
+                "docs/tr/theme-plan-02-engine.md",
+                "docs/tr/theme-plan-03-token-migration.md",
+                "docs/tr/theme-plan-04-builtin-themes.md",
+                "docs/tr/theme-plan-05-backend.md",
+                "docs/tr/theme-plan-06-account-sync.md",
+                "docs/tr/theme-plan-07-page-themes.md",
+                "docs/tr/theme-plan-08-theme-editor.md",
+                "docs/tr/theme-plan-09-final-audit.md",
+                "docs/tr/theme-system.md"
+            ]
+        },
+        {
+            "path": "docs/tr/theme-system.md",
+            "title": "Система тем",
+            "zone": "tr",
+            "kind": "canon",
+            "state": null,
+            "stateSource": "none",
+            "statusRaw": "канон, 2026-12-20. Контракт фронтенда и бэкенда для системы тем; код реализуется шагами 2–8 роудмапа [`theme-roadmap.md`](theme-roadmap.md), контракт хранения пока не реализован.",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": null,
+            "date": "2026-12-20",
+            "bytes": 56786,
+            "lines": 563,
+            "modules": [
+                "Core/Theme"
+            ],
+            "linksCount": 8,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/TR.md",
+                "docs/tr/theme-plan-01-tokens-canon.md",
+                "docs/tr/theme-plan-02-engine.md",
+                "docs/tr/theme-plan-03-token-migration.md",
+                "docs/tr/theme-plan-04-builtin-themes.md",
+                "docs/tr/theme-plan-05-backend.md",
+                "docs/tr/theme-plan-06-account-sync.md",
+                "docs/tr/theme-plan-07-page-themes.md",
+                "docs/tr/theme-plan-08-theme-editor.md",
+                "docs/tr/theme-plan-09-final-audit.md"
+            ]
         },
         {
             "path": "docs/tr/ui-system.md",
@@ -12326,7 +12626,8 @@
                 "docs/tr/cards-roadmap.md",
                 "docs/tr/cards-worklog.md",
                 "docs/tr/core-ui-navigation-plan-01.md",
-                "docs/tr/cross-domain.md"
+                "docs/tr/cross-domain.md",
+                "docs/tr/theme-system.md"
             ]
         },
         {

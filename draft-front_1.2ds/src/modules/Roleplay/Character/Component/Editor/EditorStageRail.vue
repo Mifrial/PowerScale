@@ -79,9 +79,9 @@ function selectStage(stageKey: string): void {
   width: 196px;
   flex: 0 0 196px;
   padding: 8px;
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
+  border-right: 1px solid rgb(var(--v-theme-divider));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
   background: rgb(var(--v-theme-surface));
   overflow-y: auto;
 }

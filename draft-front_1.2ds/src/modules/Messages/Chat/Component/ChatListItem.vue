@@ -93,7 +93,7 @@ const groupInitials = computed(() => {
   display: flex;
   gap: 8px;
   padding: 10px 12px;
-  border-bottom: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
   background: rgb(var(--v-theme-surface));
   cursor: pointer;
   transition: background 0.15s ease;
@@ -102,10 +102,10 @@ const groupInitials = computed(() => {
   border-bottom: none;
 }
 .chat-list-item:hover {
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
 }
 .chat-list-item.active {
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
 }
 
 .chat-list-avatar {

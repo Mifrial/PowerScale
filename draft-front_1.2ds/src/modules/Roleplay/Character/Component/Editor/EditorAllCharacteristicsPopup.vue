@@ -207,7 +207,7 @@ function label(value: { base: number; size: number }): string {
 .checks-column {
   min-width: 220px;
   padding-left: 16px;
-  border-left: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-left: 1px solid rgb(var(--v-theme-divider));
 }
 
 .checks-expanded {

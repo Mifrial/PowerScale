@@ -117,7 +117,7 @@ const previewText = computed(() => rollService.formatRollFormText(roll.value));
 
 <style scoped>
 .roll-editor {
-  border: 1px solid rgba(var(--v-theme-divider), var(--v-border-opacity));
+  border: 1px solid rgb(var(--v-theme-divider));
   border-radius: 8px;
   padding: 6px 8px;
 }
@@ -134,7 +134,7 @@ const previewText = computed(() => rollService.formatRollFormText(roll.value));
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
-  background: rgba(var(--v-theme-primaryLight), 0.5);
+  background: rgba(var(--v-theme-primary-container), 0.5);
   border-radius: 16px;
   padding: 3px 12px;
   font-size: 12px;

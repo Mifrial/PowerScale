@@ -110,7 +110,7 @@ function onApply(): void {
 
       <v-divider />
       <v-card-actions class="pa-4 pt-2">
-        <v-btn variant="text" color="medium-emphasis" @click="onCancel">Отмена</v-btn>
+        <v-btn variant="text" color="on-surface-variant" @click="onCancel">Отмена</v-btn>
         <v-spacer />
         <v-btn variant="tonal" color="primary" @click="onApply">Применить</v-btn>
       </v-card-actions>
@@ -125,7 +125,7 @@ function onApply(): void {
 }
 
 .picker-group + .picker-group {
-  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgb(var(--v-theme-divider));
 }
 
 .picker-group__title {

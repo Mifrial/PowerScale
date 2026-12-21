@@ -75,11 +75,11 @@ function onKeydown(e: KeyboardEvent): void {
 
 /* Раскрытая строка — заметная тень (шапка + тело целиком), как у прежней Vuetify-панели. */
 .expandable-item--open {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 4px 16px rgba(var(--v-theme-scrim), 0.22);
 }
 
 /* Отделение шапки от тела внутри раскрытой строки. */
 .expandable-item--open > .expandable-item__trigger {
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 </style>

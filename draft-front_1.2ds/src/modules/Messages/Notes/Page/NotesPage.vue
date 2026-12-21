@@ -273,12 +273,12 @@ onMounted(() => void loadHosts());
 
 .notes-page__list {
   flex: 1;
-  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: 1px solid rgb(var(--v-theme-divider));
 }
 
 .notes-page__note-list {
   flex: 0 0 260px;
-  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-right: 1px solid rgb(var(--v-theme-divider));
 }
 
 .notes-page__list-body {
@@ -298,18 +298,18 @@ onMounted(() => void loadHosts());
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .notes-page__hosts :deep(.note-host-sidebar__header),
 .notes-page :deep(.note-list__header) {
   padding: 12px;
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
 }
 
 .notes-page__hosts :deep(.note-host-sidebar__item),
 .notes-page :deep(.note-list__item) {
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgb(var(--v-theme-divider));
 }
 
 .notes-page__hosts :deep(.note-host-sidebar__item:last-child),
@@ -319,6 +319,6 @@ onMounted(() => void loadHosts());
 
 .notes-page :deep(.v-field),
 .notes-page :deep(.rich-text-editor) {
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
 }
 </style>

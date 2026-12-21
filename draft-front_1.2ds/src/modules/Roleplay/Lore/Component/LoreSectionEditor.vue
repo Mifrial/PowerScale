@@ -218,6 +218,6 @@ defineExpose({ openRootCreate });
 .lore-sections__tree {
   padding: 4px;
   border-radius: 8px;
-  background: rgb(var(--v-theme-primaryLight));
+  background: rgb(var(--v-theme-primary-container));
 }
 </style>

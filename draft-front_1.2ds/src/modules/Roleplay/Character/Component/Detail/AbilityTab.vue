@@ -160,7 +160,7 @@ onMounted(() => {
               icon
               size="small"
               variant="text"
-              :color="isFavorite(ability.ruleCode) ? 'amber' : undefined"
+              :color="isFavorite(ability.ruleCode) ? 'warning' : undefined"
               :title="isFavorite(ability.ruleCode) ? 'Убрать из избранного' : 'В избранное'"
               @click.stop="toggleFavorite(ability.ruleCode)"
             >

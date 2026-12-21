@@ -638,7 +638,7 @@ function hasActionPointCost(): boolean {
           <div
             v-for="(entry, levelIndex) in innerSpec.requirements"
             :key="`rbl-${levelIndex}`"
-            class="pa-1 mb-2 rounded bg-accent"
+            class="pa-1 mb-2 rounded bg-secondary"
           >
             <div class="bg-surface rounded pa-2">
               <div class="d-flex align-center mb-1">
@@ -690,7 +690,7 @@ function hasActionPointCost(): boolean {
           <div
             v-for="(entry, levelIndex) in innerSpec.grants"
             :key="`l-${levelIndex}`"
-            class="pa-1 mb-2 rounded bg-accent"
+            class="pa-1 mb-2 rounded bg-secondary"
           >
             <div class="bg-surface rounded pa-2">
               <div class="d-flex align-center mb-1">
