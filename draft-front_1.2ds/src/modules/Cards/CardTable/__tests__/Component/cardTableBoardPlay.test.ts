@@ -579,6 +579,7 @@ describe('CardTableBoard: игровая поверхность', () => {
     switching.value = true;
     await nextTick();
     expect(root!.querySelector('.zone-viewer')).toBeNull();
+    expect(root!.querySelector('.seat--active')).not.toBeNull();
   });
 
   it('viewer не оставляет пустой оверлей, если зона пропала из состояния', async () => {

@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
   surfaceObserver = null;
 });
 
-const surfaceKey = computed(() => (isSwitching.value ? 'switching' : `seat-${props.detail.mySeatId ?? 'none'}`));
+const surfaceKey = computed(() => `seat-${props.detail.mySeatId ?? 'none'}`);
 const stackOpen = ref(false);
 const stackCardCount = computed(() => layout.value.table.stackZones.reduce((total, zone) => total + zone.count, 0));
 const readOnlyNoticeOpen = ref(false);
@@ -286,11 +286,10 @@ function onCancelAllOffers(): void {
     />
 
     <CardTableActionBar
-      v-if="!isSwitching"
       :detail="props.detail"
       :current-user-id="props.currentUserId"
-      :readonly="layout.isReadOnly"
-      :busy="mutation.busy.value"
+      :readonly="layout.isReadOnly || isSwitching"
+      :busy="mutation.busy.value || isSwitching"
       :stack-available="layout.table.stackZones.length > 0"
       :stack-count="stackCardCount"
       :stack-open="stackOpen"

@@ -340,7 +340,8 @@ function onChatOpenEntity(ref: string): void {
     <div class="card-table-shell__body">
       <div class="card-table-shell__main">
         <div v-if="isSwitching" class="card-table-shell__switching" aria-busy="true">
-          <v-progress-circular indeterminate color="primary" />
+          <v-progress-circular indeterminate color="primary" size="20" width="2" />
+          <span>Переключение…</span>
         </div>
         <div class="card-table-shell__content" :inert="isSwitching || undefined">
           <CardTablePrepareView
@@ -469,12 +470,20 @@ function onChatOpenEntity(ref: string): void {
 
 .card-table-shell__switching {
   position: absolute;
-  inset: 0;
+  top: 8px;
+  right: 8px;
   z-index: 20;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  background: rgba(20, 26, 23, 0.65);
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid rgba(143, 211, 182, 0.35);
+  border-radius: 999px;
+  background: rgba(20, 26, 23, 0.88);
+  color: #8fd3b6;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .card-table-shell__chat {
