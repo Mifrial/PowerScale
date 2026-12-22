@@ -6,6 +6,7 @@ export interface ManifestType {
   title: string;
   active: boolean;
   icon?: string | null;
+  groupExpanded?: boolean;
   fields: ManifestField[];
   layout: ManifestLayoutSlot[];
 }

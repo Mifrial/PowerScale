@@ -414,6 +414,22 @@ export class CardTableBoardService {
   }
 
   /**
+   * Группа связей карты развёрнута по умолчанию, если хотя бы один её тип
+   * просит это в манифесте.
+   *
+   * @param detail Состояние стола.
+   * @param card Карта-якорь группы.
+   */
+  isGroupExpandedByDefault(detail: CardTableDetail, card: CardInstanceView): boolean {
+    const definition = card.definition;
+    if (definition === null || definition.form !== 'typed') return false;
+
+    return detail.manifest.types.some(
+      (type) => type.active !== false && type.groupExpanded === true && definition.types.includes(type.code),
+    );
+  }
+
+  /**
    * Порядок меню карты: частые действия сверху, остальное — в подменю «Другое».
    *
    * @param available Собранные действия по id.

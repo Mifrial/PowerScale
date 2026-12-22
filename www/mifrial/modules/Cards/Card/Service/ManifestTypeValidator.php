@@ -87,6 +87,8 @@ final class ManifestTypeValidator
                 throw new RuleSetManifestInvalidException($label . '.icon has invalid format');
             }
         }
+
+        $groupExpanded = ManifestPayload::optionalBool($map, 'groupExpanded', false, $label);
         $fields = $this->fieldValidator->validateFields($map['fields'], $label . '.fields');
         $layout = $this->layoutValidator->validateLayout(
             $map['layout'],
@@ -94,7 +96,7 @@ final class ManifestTypeValidator
             $label . '.layout',
         );
 
-        return new ManifestType($code, $title, $active, $fields, $layout, $icon);
+        return new ManifestType($code, $title, $active, $fields, $layout, $icon, $groupExpanded);
     }
 
     /**

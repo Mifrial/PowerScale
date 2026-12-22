@@ -18,6 +18,7 @@ final class ManifestType
      * @param array<int, ManifestField> $fields Поля типа.
      * @param array<int, ManifestLayoutSlot> $layout Раскладка типа.
      * @param string|null $icon Иконка типа.
+     * @param bool $groupExpanded Группа связей этого типа развёрнута по умолчанию.
      *
      * @return void
      */
@@ -28,6 +29,7 @@ final class ManifestType
         private readonly array $fields,
         private readonly array $layout,
         private readonly ?string $icon = null,
+        private readonly bool $groupExpanded = false,
     ) {
     }
 
@@ -72,6 +74,16 @@ final class ManifestType
     }
 
     /**
+     * Группа связей типа развёрнута по умолчанию.
+     *
+     * @return bool Признак.
+     */
+    public function isGroupExpanded(): bool
+    {
+        return $this->groupExpanded;
+    }
+
+    /**
      * Поля типа.
      *
      * @return array<int, ManifestField> Поля.
@@ -103,6 +115,7 @@ final class ManifestType
             'title' => $this->title,
             'active' => $this->active,
             'icon' => $this->icon,
+            'groupExpanded' => $this->groupExpanded,
             'fields' => array_map(static fn (ManifestField $field): array => $field->toArray(), $this->fields),
             'layout' => array_map(static fn (ManifestLayoutSlot $slot): array => $slot->toArray(), $this->layout),
         ];

@@ -383,6 +383,7 @@ export const rulesetManifests: RuleSetRecord[] = [
           title: 'Стена',
           icon: 'mdi-wall',
           active: true,
+          groupExpanded: true,
           fields: [
             {
               code: 'mana_cost',

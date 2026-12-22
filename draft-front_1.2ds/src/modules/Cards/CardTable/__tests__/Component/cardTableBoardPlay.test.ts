@@ -1008,6 +1008,35 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(root!.querySelectorAll('.arrow-layer__stroke')).toHaveLength(1);
   });
 
+  it('поле: группа под стеной развёрнута по умолчанию, но сворачивается вручную', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.find((zone) => zone.seatId === 1 && zone.code === 'hand')!.cards;
+    const parent = {
+      ...source[0]!,
+      id: 9001,
+      zoneId: 990,
+      position: 0,
+      definition: source[0]!.definition === null ? null : { ...source[0]!.definition, types: ['wall'], name: 'Стена' },
+    };
+    const child = { ...source[1]!, id: 9002, zoneId: 990, position: 1 };
+    const detail = withBattlefield(
+      base,
+      990,
+      [parent, child],
+      [{ id: 9001, parentInstanceId: parent.id, childInstanceId: child.id, kind: 'embed', position: 0 }],
+    );
+    mountBoard(detail);
+    await nextTick();
+
+    const grid = root!.querySelector<HTMLElement>('.battlefield__group-grid');
+    expect(grid).not.toBeNull();
+    expect(grid!.querySelectorAll(':scope > .battlefield__member')).toHaveLength(1);
+
+    grid!.querySelector<HTMLElement>('.card-group__toggle')!.dispatchEvent(new Event('click'));
+    await nextTick();
+    expect(root!.querySelector('.battlefield__group-grid')).toBeNull();
+  });
+
   it('поле: одинаковые токены одной зоны сворачиваются в стопку с количеством', async () => {
     const base = await mockCardTableApi.getTable(1);
     const source = base.zones.flatMap((zone) => zone.cards)[0]!;

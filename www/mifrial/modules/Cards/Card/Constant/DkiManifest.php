@@ -386,6 +386,7 @@ final class DkiManifest
             'code' => 'wall',
             'title' => 'Стена',
             'icon' => 'mdi-wall',
+            'groupExpanded' => true,
             'fields' => [
                 [
                     'code' => 'mana_cost',

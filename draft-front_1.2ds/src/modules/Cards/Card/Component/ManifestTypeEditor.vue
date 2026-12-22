@@ -61,6 +61,10 @@ function toggleType(code: string, active: boolean): void {
   emit('update:manifest', manifestMutationService.setTypeActive(props.manifest, code, active));
 }
 
+function toggleGroupExpanded(code: string, expanded: boolean): void {
+  emit('update:manifest', manifestMutationService.setTypeGroupExpanded(props.manifest, code, expanded));
+}
+
 function removeType(code: string): void {
   emit('update:manifest', manifestMutationService.removeType(props.manifest, code, savedTypeCodes.value));
 }
@@ -104,6 +108,14 @@ function removeType(code: string): void {
               density="compact"
               hide-details
               @update:model-value="toggleType(type.code, $event === true)"
+            />
+            <v-switch
+              :model-value="type.groupExpanded === true"
+              label="Группа развёрнута"
+              title="Карты, вложенные под этот тип, показываются развёрнутыми по умолчанию"
+              density="compact"
+              hide-details
+              @update:model-value="toggleGroupExpanded(type.code, $event === true)"
             />
             <v-btn
               v-if="!savedTypeCodes.includes(type.code)"

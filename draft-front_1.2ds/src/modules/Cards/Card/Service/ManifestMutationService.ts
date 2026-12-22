@@ -281,6 +281,19 @@ export class ManifestMutationService {
   }
 
   /**
+   * Разворачивать ли группу связей типа по умолчанию.
+   *
+   * @param manifest Манифест.
+   * @param typeCode Код типа.
+   * @param expanded Флаг.
+   */
+  setTypeGroupExpanded(manifest: RuleSetManifest, typeCode: string, expanded: boolean): RuleSetManifest {
+    return this.updateTypeBy(manifest, typeCode, (type) => {
+      type.groupExpanded = expanded;
+    });
+  }
+
+  /**
    * Удаляет несохранённый тип.
    *
    * @param manifest Манифест.

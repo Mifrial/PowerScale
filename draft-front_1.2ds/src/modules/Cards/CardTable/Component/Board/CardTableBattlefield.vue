@@ -41,7 +41,25 @@ const containers = new Map<number, HTMLElement>();
 const containerWidths = ref<Record<number, number>>({});
 const dragOverZoneIds = ref<number[]>([]);
 const expandedGroupIds = ref<number[]>([]);
-const expandedGroups = computed(() => new Set(expandedGroupIds.value));
+const collapsedGroupIds = ref<number[]>([]);
+const defaultExpandedGroupIds = computed(() => {
+  const result = new Set<number>();
+  for (const zone of props.zones) {
+    for (const entry of cardTableGroupService.getZoneEntries(props.detail.links, zone)) {
+      if (entry.kind === 'card' || entry.members.length === 0) continue;
+      if (cardTableBoardService.isGroupExpandedByDefault(props.detail, entry.card)) result.add(entry.card.id);
+    }
+  }
+
+  return result;
+});
+const expandedGroups = computed(() => {
+  const result = new Set(defaultExpandedGroupIds.value);
+  for (const id of collapsedGroupIds.value) result.delete(id);
+  for (const id of expandedGroupIds.value) result.add(id);
+
+  return result;
+});
 const dropHint = ref<{ zoneId: number; cardId: number | null; index: number | null } | null>(null);
 const entriesByZone = computed(() => {
   const result = new Map<number, CardTableZoneEntry[]>();
@@ -225,9 +243,15 @@ function isGroupExpanded(entry: CardTableZoneEntry): boolean {
 }
 
 function toggleGroup(entry: CardTableZoneEntry): void {
-  expandedGroupIds.value = isGroupExpanded(entry)
-    ? expandedGroupIds.value.filter((id) => id !== entry.card.id)
-    : [...expandedGroupIds.value, entry.card.id];
+  const id = entry.card.id;
+  if (isGroupExpanded(entry)) {
+    expandedGroupIds.value = expandedGroupIds.value.filter((value) => value !== id);
+    if (!collapsedGroupIds.value.includes(id)) collapsedGroupIds.value = [...collapsedGroupIds.value, id];
+
+    return;
+  }
+  collapsedGroupIds.value = collapsedGroupIds.value.filter((value) => value !== id);
+  if (!expandedGroupIds.value.includes(id)) expandedGroupIds.value = [...expandedGroupIds.value, id];
 }
 </script>
 
