@@ -154,6 +154,13 @@ function onTurnSelected(seatId: number): void {
   );
 }
 
+function passTurn(): void {
+  if (isSwitching.value || mutation.busy.value) return;
+  void mutation.run(detail.value.table.id, () =>
+    getCardTableApi().setTurn(cardTableCommandService.buildPassTurnRequest(detail.value)),
+  );
+}
+
 function finishTable(): void {
   if (isSwitching.value) return;
   finishOpen.value = false;
@@ -267,17 +274,38 @@ function onChatOpenEntity(ref: string): void {
           Отменить стол
         </v-btn>
       </template>
-      <v-btn
-        v-if="canPassTurn"
-        size="small"
-        color="primary"
-        variant="tonal"
-        prepend-icon="mdi-skip-next"
-        :disabled="isSwitching || mutation.busy.value"
-        @click="turnOpen = true"
-      >
-        Передать ход…
-      </v-btn>
+      <template v-if="canPassTurn">
+        <v-btn
+          size="small"
+          color="primary"
+          variant="tonal"
+          prepend-icon="mdi-skip-next"
+          :disabled="isSwitching || mutation.busy.value"
+          @click="passTurn"
+        >
+          Передать ход
+        </v-btn>
+        <v-menu location="bottom end">
+          <template #activator="{ props: turnMenuProps }">
+            <v-btn
+              v-bind="turnMenuProps"
+              icon="mdi-dots-vertical"
+              size="small"
+              variant="text"
+              title="Другой ход"
+              aria-label="Другой ход"
+              :disabled="isSwitching || mutation.busy.value"
+            />
+          </template>
+          <v-list density="compact" class="card-table-shell__turn-menu">
+            <v-list-item
+              prepend-icon="mdi-account-arrow-right-outline"
+              title="Передать ход другому…"
+              @click="turnOpen = true"
+            />
+          </v-list>
+        </v-menu>
+      </template>
       <span v-if="isPlayMode" id="card-table-topbar-actions" class="card-table-shell__topbar-actions" />
       <v-btn
         v-if="canOpenChat"
@@ -512,6 +540,14 @@ function onChatOpenEntity(ref: string): void {
   --v-theme-surface: 29, 37, 34;
   --v-theme-on-surface: 231, 236, 232;
   background: linear-gradient(180deg, #27302c, #1d2522);
+  color: #e7ece8;
+}
+
+.card-table-shell__turn-menu {
+  --v-theme-primary: 143, 211, 182;
+  --v-theme-surface: 29, 37, 34;
+  --v-theme-on-surface: 231, 236, 232;
+  background: #1d2522;
   color: #e7ece8;
 }
 

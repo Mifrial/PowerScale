@@ -57,6 +57,7 @@ final class CardTableSeatTable extends SmartTableDefinition
                 'setNull',
             ),
             new IntField('position', FieldSettings::fromOptions(['required' => true]), 1, 6),
+            new IntField('turn_order', FieldSettings::fromOptions(['required' => false]), 0, 6),
             ReferenceField::forTable(
                 'deck_id',
                 FieldSettings::fromOptions(['required' => false, 'indexed' => true]),

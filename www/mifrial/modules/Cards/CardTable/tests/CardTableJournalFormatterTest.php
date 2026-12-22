@@ -58,6 +58,8 @@ final class CardTableJournalFormatterTest extends TestCase
             ['cardTable.transferCard', [], 'Передаёт карту из руки', 'table', null],
             ['cardTable.dealFromSharedDeck', [], 'Раздаёт карту из общей колоды в руку', 'table', null],
             ['cardTable.setTurn', ['position' => 2], 'Передаёт ход на стул 2', 'table', null],
+            ['cardTable.passTurn', ['position' => 2, 'round' => 1, 'wrapped' => false], 'Передаёт ход на стул 2', 'table', null],
+            ['cardTable.passTurn', ['position' => 1, 'round' => 2, 'wrapped' => true], 'Передаёт ход на стул 1, начинается раунд 2', 'table', null],
             ['cardTable.setCounter', ['targetType' => 'card', 'type' => 'hp', 'count' => 3], 'Устанавливает счётчик «hp» = 3 на карте «Меч»', 'card', 44],
             ['cardTable.adjustCounter', ['targetType' => 'card', 'type' => 'hp', 'delta' => 2], 'Изменяет счётчик «hp» на +2 на карте «Меч»', 'card', 44],
             ['cardTable.removeCounter', ['targetType' => 'card', 'type' => 'hp'], 'Убирает счётчик «hp» с карты «Меч»', 'card', 44],

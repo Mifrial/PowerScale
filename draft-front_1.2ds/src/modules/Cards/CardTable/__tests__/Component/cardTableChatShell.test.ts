@@ -282,7 +282,7 @@ describe('CardTableShell: кнопка и панель журнала', () => {
 
     const text = root!.textContent ?? '';
     expect(text).toContain('Ход: Иван Петров (Стул 1)');
-    expect(text).toContain('Передать ход…');
+    expect(text).toContain('Передать ход');
     expect(text).not.toContain('Синхронизация активна');
     expect(text).not.toContain('Хот-сит');
     expect(text).not.toContain('Вы: Стул');

@@ -20,7 +20,10 @@ watch(
   (open) => {
     if (!open) return;
     selected.value = null;
-    items.value = props.targets.map((seat) => ({ title: `Стул ${seat.position}`, value: seat.id }));
+    items.value = props.targets.map((seat) => ({
+      title: seat.turnOrder ? `Стул ${seat.position} · ${seat.turnOrder}-й по ходу` : `Стул ${seat.position}`,
+      value: seat.id,
+    }));
   },
 );
 

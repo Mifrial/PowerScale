@@ -69,7 +69,7 @@ final class CardTableViewAssemblerTest extends TestCase
         self::assertSame(1, $viewOne['seats'][0]['handCount']);
         self::assertSame(1, $viewOne['seats'][1]['handCount']);
         self::assertSame(
-            ['id', 'position', 'userId', 'reservedUserId', 'deckId', 'isHost', 'handCount', 'counters'],
+            ['id', 'position', 'turnOrder', 'userId', 'reservedUserId', 'deckId', 'isHost', 'handCount', 'counters'],
             array_keys($viewOne['seats'][0]),
         );
         self::assertSame(

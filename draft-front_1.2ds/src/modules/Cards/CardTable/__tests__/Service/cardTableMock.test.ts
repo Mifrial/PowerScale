@@ -189,9 +189,15 @@ describe('mockCardTableApi: жизненный цикл и проекции', ()
     ]);
     // seat2 hero ещё не сохранён через API, но строка есть; старт проходит.
     const ready = await mockCardTableApi.getTable(tableId);
-    const started = await mockCardTableApi.startTable({ id: tableId, expectedVersion: ready.table.version });
+    const started = await mockCardTableApi.startTable({
+      id: tableId,
+      expectedVersion: ready.table.version,
+      randomTurnOrder: true,
+    });
     expect(started.table.status).toBe('running');
-    expect(started.table.turnSeatId).toBe(seat1.id);
+    expect([seat1.id, seat2.id]).toContain(started.table.turnSeatId);
+    expect(started.table.round).toBe(1);
+    expect(started.seats.map((seat) => seat.turnOrder).sort()).toEqual([1, 2]);
     expect(started.setup).toBeNull();
     const zones = cardTableStore.getZones().filter((zone) => zone.tableId === tableId);
     const hand1 = zones.find((zone) => zone.seatId === seat1.id && zone.code === 'hand')!;
@@ -325,6 +331,38 @@ describe('mockCardTableApi: жизненный цикл и проекции', ()
         seat.userId = 9;
       });
     await expect(mockCardTableApi.getTable(1)).rejects.toMatchObject({ code: 'CARD_NOT_FOUND' });
+  });
+
+  it('передача хода по порядку: следующий по turnOrder, после последнего раунд +1', async () => {
+    const detail = await mockCardTableApi.getTable(1);
+    const seats = cardTableStore
+      .getSeats()
+      .filter((seat) => seat.tableId === 1)
+      .sort((left, right) => left.position - right.position);
+    const first = seats[0]!;
+    const second = seats[1]!;
+    const table = cardTableStore.getTables().find((entry) => entry.id === 1)!;
+    first.turnOrder = 1;
+    second.turnOrder = 2;
+    table.turnSeatId = first.id;
+    const forward = await mockCardTableApi.setTurn({
+      id: 1,
+      advance: true,
+      expectedVersion: detail.table.version,
+    });
+    expect(forward.table.turnSeatId).toBe(second.id);
+    expect(forward.table.round).toBe(detail.table.round);
+
+    first.turnOrder = 2;
+    second.turnOrder = 1;
+    table.turnSeatId = first.id;
+    const wrapped = await mockCardTableApi.setTurn({
+      id: 1,
+      advance: true,
+      expectedVersion: forward.table.version,
+    });
+    expect(wrapped.table.turnSeatId).toBe(second.id);
+    expect(wrapped.table.round).toBe(detail.table.round + 1);
   });
 
   it('розыгрыш на поле: по умолчанию лицом вверх, faceUp=false закрывает карту', async () => {

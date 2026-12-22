@@ -17,6 +17,7 @@ final class StartCardTableInput implements IActionInput
      * @param int $id Стол.
      * @param int $expectedVersion Ожидаемая версия.
      * @param int|null $seatId Активный стул.
+     * @param bool $randomTurnOrder Случайный порядок хода.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class StartCardTableInput implements IActionInput
         public readonly int $id,
         public readonly int $expectedVersion,
         public readonly ?int $seatId = null,
+        public readonly bool $randomTurnOrder = false,
     ) {
     }
 }

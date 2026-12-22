@@ -326,7 +326,7 @@ final class CardTableCommandsHttpMysqlTest extends CardTableHttpTestCase
         self::assertTrue($turn['success']);
         $version = $turn['data']['table']['version'];
         self::assertSame($seat2, $turn['data']['table']['turnSeatId']);
-        self::assertSame(0, $turn['data']['table']['round']);
+        self::assertSame(1, $turn['data']['table']['round']);
         self::assertSame('', $turn['data']['table']['phase']);
         self::assertSame('CARD_TABLE_DENIED', $this->dispatch('cardTable.setTurn', [
             'id' => $tableId, 'targetSeatId' => $seat1, 'expectedVersion' => $version,
@@ -340,6 +340,25 @@ final class CardTableCommandsHttpMysqlTest extends CardTableHttpTestCase
         ]);
         $version = $backTurn['data']['table']['version'];
         self::assertSame($seat1, $backTurn['data']['table']['turnSeatId']);
+
+        // passTurn: следующий по порядку, после последнего раунд +1.
+        $this->setCardsActor($alice);
+        $passed = $this->dispatch('cardTable.setTurn', [
+            'id' => $tableId, 'advance' => true, 'expectedVersion' => $version,
+        ]);
+        self::assertTrue($passed['success']);
+        $version = $passed['data']['table']['version'];
+        self::assertSame($seat2, $passed['data']['table']['turnSeatId']);
+        self::assertSame(1, $passed['data']['table']['round']);
+        $this->setCardsActor($bob);
+        $wrapped = $this->dispatch('cardTable.setTurn', [
+            'id' => $tableId, 'advance' => true, 'expectedVersion' => $version,
+        ]);
+        self::assertTrue($wrapped['success']);
+        $version = $wrapped['data']['table']['version'];
+        self::assertSame($seat1, $wrapped['data']['table']['turnSeatId']);
+        self::assertSame(2, $wrapped['data']['table']['round']);
+        $this->setCardsActor($alice);
 
         // CAS: старый expectedVersion → CARD_CONFLICT с деталями и без перезаписи.
         $this->setCardsActor($alice);

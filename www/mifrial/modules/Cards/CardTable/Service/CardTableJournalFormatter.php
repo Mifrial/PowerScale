@@ -70,9 +70,8 @@ final class CardTableJournalFormatter
             'cardTable.create', 'cardTable.update', 'cardTable.delete', 'cardTable.join',
             'cardTable.leave', 'cardTable.addSeat', 'cardTable.removeSeat' => $this->lifecycleText($meta, $table),
             'cardTable.setReservation', 'cardTable.setSeatDeck', 'cardTable.setSeatSetup',
-            'cardTable.setTableSetup', 'cardTable.start', 'cardTable.finish', 'cardTable.setTurn' => $this->setupText(
-                $meta,
-            ),
+            'cardTable.setTableSetup', 'cardTable.start', 'cardTable.finish', 'cardTable.setTurn',
+            'cardTable.passTurn' => $this->setupText($meta),
             'cardTable.shuffleDeck', 'cardTable.moveCard', 'cardTable.drawTop', 'cardTable.rotateCard',
             'cardTable.flipCard', 'cardTable.transferCard', 'cardTable.dealFromSharedDeck' => $this->cardText($meta),
             'cardTable.setCounter', 'cardTable.adjustCounter', 'cardTable.removeCounter' => $this->counterText($meta),
@@ -131,6 +130,9 @@ final class CardTableJournalFormatter
             'cardTable.setTableSetup' => 'Меняет стартовые карты стола',
             'cardTable.start' => 'Запускает стол',
             'cardTable.finish' => 'Завершает стол',
+            'cardTable.passTurn' => $this->detailBool($meta, 'wrapped')
+                ? sprintf('Передаёт ход на стул %d, начинается раунд %d', $position, $this->detailInt($meta, 'round'))
+                : sprintf('Передаёт ход на стул %d', $position),
             default => sprintf('Передаёт ход на стул %d', $position),
         };
     }

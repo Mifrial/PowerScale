@@ -179,4 +179,21 @@ interface ICardTableCommands
         int $expectedVersion,
         ?int $seatId = null,
     ): CardTableCommandMeta;
+
+    /**
+     * Передаёт ход следующему стулу по порядку; после последнего поднимает раунд.
+     *
+     * @param RequestActor $actor Актор.
+     * @param int $tableId Стол.
+     * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
+     *
+     * @return CardTableCommandMeta Метаданные.
+     */
+    public function passTurn(
+        RequestActor $actor,
+        int $tableId,
+        int $expectedVersion,
+        ?int $seatId = null,
+    ): CardTableCommandMeta;
 }

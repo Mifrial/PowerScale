@@ -156,6 +156,7 @@ final class CardTableViewAssembler
             $seats[] = [
                 'id' => $seat->getId(),
                 'position' => $seat->getPosition(),
+                'turnOrder' => $seat->getTurnOrder(),
                 'userId' => $hotSeat ? $table->getHostId() : $seat->getUserId(),
                 'reservedUserId' => $hotSeat ? null : $seat->getReservedUserId(),
                 'deckId' => $seat->getDeckId(),

@@ -22,6 +22,7 @@ final class CardTableSeatRecord
      * @param int|null $reservedUserId Резерв.
      * @param int $position Позиция.
      * @param int|null $deckId Дека.
+     * @param int|null $turnOrder Порядок хода.
      *
      * @return void
      */
@@ -32,6 +33,7 @@ final class CardTableSeatRecord
         private readonly ?int $reservedUserId,
         private readonly int $position,
         private readonly ?int $deckId,
+        private readonly ?int $turnOrder = null,
     ) {
     }
 
@@ -52,16 +54,18 @@ final class CardTableSeatRecord
         $reservedUserId = $fields['reserved_user_id'] ?? null;
         $position = $fields['position'] ?? null;
         $deckId = $fields['deck_id'] ?? null;
+        $turnOrder = $fields['turn_order'] ?? null;
         if (
             !is_int($id) || !is_int($tableId)
             || ($userId !== null && !is_int($userId))
             || ($reservedUserId !== null && !is_int($reservedUserId))
             || !is_int($position) || ($deckId !== null && !is_int($deckId))
+            || ($turnOrder !== null && !is_int($turnOrder))
         ) {
             throw new CardInvalidException('Card table seat row is invalid');
         }
 
-        return new self($id, $tableId, $userId, $reservedUserId, $position, $deckId);
+        return new self($id, $tableId, $userId, $reservedUserId, $position, $deckId, $turnOrder);
     }
 
     /**
@@ -122,5 +126,15 @@ final class CardTableSeatRecord
     public function getDeckId(): ?int
     {
         return $this->deckId;
+    }
+
+    /**
+     * Порядок хода.
+     *
+     * @return int|null Порядок.
+     */
+    public function getTurnOrder(): ?int
+    {
+        return $this->turnOrder;
     }
 }

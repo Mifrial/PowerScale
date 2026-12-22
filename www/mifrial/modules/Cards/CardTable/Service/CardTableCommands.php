@@ -730,6 +730,97 @@ final class CardTableCommands implements ICardTableCommands
     }
 
     /**
+     * Передаёт ход следующему стулу по порядку; после последнего поднимает раунд.
+     *
+     * @param RequestActor $actor Актор.
+     * @param int $tableId Стол.
+     * @param int $expectedVersion Версия.
+     * @param int|null $seatId Активный стул.
+     *
+     * @return CardTableCommandMeta Метаданные.
+     */
+    public function passTurn(
+        RequestActor $actor,
+        int $tableId,
+        int $expectedVersion,
+        ?int $seatId = null,
+    ): CardTableCommandMeta {
+        return $this->runner->run(
+            $actor,
+            'cardTable.passTurn',
+            $tableId,
+            $expectedVersion,
+            CardTableMutationPolicy::runningSeated(),
+            function (
+                CardTableRecord $table,
+                ?CardTableSeatRecord $seat,
+                array $seats,
+                int $expected,
+            ): array {
+                $seat = $this->requireSeated($seat);
+                if ($table->getTurnSeatId() !== $seat->getId()) {
+                    throw new CardTableDeniedException('Only current turn player may pass turn');
+                }
+
+                $occupied = array_values(array_filter(
+                    $seats,
+                    fn (CardTableSeatRecord $candidate): bool => $this->rules->isSeatOccupied($table, $candidate),
+                ));
+                usort($occupied, static function (CardTableSeatRecord $left, CardTableSeatRecord $right): int {
+                    $order = ($left->getTurnOrder() ?? PHP_INT_MAX) <=> ($right->getTurnOrder() ?? PHP_INT_MAX);
+                    if ($order !== 0) {
+                        return $order;
+                    }
+
+                    $position = $left->getPosition() <=> $right->getPosition();
+
+                    return $position !== 0 ? $position : $left->getId() <=> $right->getId();
+                });
+                if (count($occupied) < 2) {
+                    throw new CardInvalidException('No next seat for turn', null, ['field' => 'turnSeatId']);
+                }
+
+                $currentIndex = null;
+                foreach ($occupied as $index => $candidate) {
+                    if ($candidate->getId() === $seat->getId()) {
+                        $currentIndex = $index;
+                        break;
+                    }
+                }
+
+                if ($currentIndex === null) {
+                    throw new CardTableDeniedException('Current turn seat is not occupied');
+                }
+
+                $wrapped = $currentIndex === count($occupied) - 1;
+                $target = $occupied[$wrapped ? 0 : $currentIndex + 1] ?? null;
+                if (!$target instanceof CardTableSeatRecord) {
+                    throw new CardInvalidException('Next turn seat was not found', null, ['field' => 'turnSeatId']);
+                }
+
+                $round = $wrapped ? $table->getRound() + 1 : $table->getRound();
+                $this->rules->assertVersion($table, $expected);
+
+                return [
+                    'metaDraft' => [
+                        'visibility' => 'public',
+                        'affectedCount' => 1,
+                        'card' => null,
+                        'details' => ['position' => $target->getPosition(), 'round' => $round, 'wrapped' => $wrapped],
+                    ],
+                    'tableValues' => ['turn_seat_id' => $target->getId(), 'round' => $round],
+                    'keys' => [
+                        ['type' => 'table', 'id' => $table->getId()],
+                        ['type' => 'seat', 'id' => $target->getId()],
+                        ['type' => 'seat', 'id' => $seat->getId()],
+                    ],
+                ];
+            },
+            $seatId,
+        );
+    }
+
+    /**
      * Перемещение внутри той же зоны.
      *
      * @param CardTableRecord $table Стол.

@@ -109,10 +109,16 @@ interface ICardTables
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
      * @param int $expectedVersion Версия.
+     * @param bool $randomTurnOrder Случайный порядок хода.
      *
      * @return CardTableCommandMeta Метаданные.
      */
-    public function startTable(RequestActor $actor, int $tableId, int $expectedVersion): CardTableCommandMeta;
+    public function startTable(
+        RequestActor $actor,
+        int $tableId,
+        int $expectedVersion,
+        bool $randomTurnOrder = false,
+    ): CardTableCommandMeta;
 
     /**
      * Завершает идущий стол.

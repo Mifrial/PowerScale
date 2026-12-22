@@ -8,6 +8,7 @@ import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDet
 import type { CardTableInfo } from '@/modules/Cards/CardTable/Dto/CardTableInfo';
 import type { CardTablePage } from '@/modules/Cards/CardTable/Dto/CardTablePage';
 import type { CardTableQuery } from '@/modules/Cards/CardTable/Dto/CardTableQuery';
+import type { CardTableSeatRecord } from '@/modules/Cards/CardTable/Dto/CardTableSeatRecord';
 import type { CardTableSummary } from '@/modules/Cards/CardTable/Dto/CardTableSummary';
 import type { CardTableAddSeatRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableAddSeatRequest';
 import type { CardTableCancelOfferRequest } from '@/modules/Cards/CardTable/Dto/Request/CardTableCancelOfferRequest';
@@ -466,7 +467,15 @@ export const mockCardTableApi: ICardTableApi = {
     materializeStart(table, record.manifest, mode, seats);
     const hostSeat = seats.find((seat) => seat.position === 1);
     table.status = 'running';
+    table.round = 1;
     table.turnSeatId = hostSeat?.id ?? null;
+    if (request.randomTurnOrder) {
+      const order = shuffleList(seats.filter((seat) => isSeatOccupied(table, seat)));
+      order.forEach((seat, index) => {
+        seat.turnOrder = index + 1;
+      });
+      table.turnSeatId = order[0]?.id ?? table.turnSeatId;
+    }
     bump(table);
     const chatId = ensureMockTableChat(table, seatsOf(table.id));
     appendMockTableLog(chatId, table.id, 'Запускает стол');
@@ -684,15 +693,40 @@ export const mockCardTableApi: ICardTableApi = {
   async setTurn(request: CardTableSetTurnRequest, _signal?: AbortSignal): Promise<CardTableDetail> {
     const context = requireCommandContext(request.id, request.expectedVersion, request.seatId ?? null);
     if (context.table.turnSeatId !== context.seat.id) throw denied();
-    const target = context.seats.find((seat) => seat.id === request.targetSeatId);
-    if (!target || target.id === context.seat.id || !isSeatOccupied(context.table, target)) {
-      throw invalid('targetSeatId', 'Целевой стул недопустим');
+    let target: CardTableSeatRecord | null | undefined;
+    let wrapped = false;
+    if (request.advance) {
+      const order = context.seats
+        .filter((seat) => isSeatOccupied(context.table, seat))
+        .sort(
+          (left, right) =>
+            (left.turnOrder ?? Number.MAX_SAFE_INTEGER) - (right.turnOrder ?? Number.MAX_SAFE_INTEGER) ||
+            left.position - right.position ||
+            left.id - right.id,
+        );
+      if (order.length < 2) throw invalid('turnSeatId', 'Нет следующего стула');
+      const index = order.findIndex((seat) => seat.id === context.seat.id);
+      if (index < 0) throw denied();
+      wrapped = index === order.length - 1;
+      target = order[wrapped ? 0 : index + 1];
+    } else {
+      target = context.seats.find((seat) => seat.id === request.targetSeatId);
+      if (!target || target.id === context.seat.id || !isSeatOccupied(context.table, target)) {
+        throw invalid('targetSeatId', 'Целевой стул недопустим');
+      }
     }
 
     context.table.turnSeatId = target.id;
+    if (wrapped) context.table.round += 1;
     bump(context.table);
     const chatId = ensureMockTableChat(context.table, seatsOf(context.table.id));
-    appendMockTableLog(chatId, context.table.id, `Передаёт ход на стул ${target.position}`);
+    appendMockTableLog(
+      chatId,
+      context.table.id,
+      wrapped
+        ? `Передаёт ход на стул ${target.position}, начинается раунд ${context.table.round}`
+        : `Передаёт ход на стул ${target.position}`,
+    );
 
     return buildDetail(context.table.id, context.seat.id);
   },

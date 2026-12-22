@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace Mifrial\Cards\CardTable\Service;
 
 use Mifrial\Cards\Card\Constant\CardPermissionKeys;
+use Mifrial\Cards\Card\Exception\CardInvalidException;
 use Mifrial\Cards\CardTable\Dto\Action\AddCardTableSeatInput;
 use Mifrial\Cards\CardTable\Dto\Action\CreateCardTableInput;
 use Mifrial\Cards\CardTable\Dto\Action\DealCardTableSharedInput;
@@ -300,7 +301,7 @@ final class CardTableHttpService
     {
         $actor = $this->userAccess->requireActor();
         $this->validateActiveSeat($actor, $input->id, $input->seatId);
-        $meta = $this->tables->startTable($actor, $input->id, $input->expectedVersion);
+        $meta = $this->tables->startTable($actor, $input->id, $input->expectedVersion, $input->randomTurnOrder);
 
         return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }
@@ -486,13 +487,21 @@ final class CardTableHttpService
     public function setTurn(SetCardTableTurnInput $input): array
     {
         $actor = $this->userAccess->requireActor();
-        $meta = $this->commands->setTurn(
-            $actor,
-            $input->id,
-            $input->targetSeatId,
-            $input->expectedVersion,
-            $input->seatId,
-        );
+        if ($input->advance) {
+            $meta = $this->commands->passTurn($actor, $input->id, $input->expectedVersion, $input->seatId);
+        } else {
+            if ($input->targetSeatId === null) {
+                throw new CardInvalidException('Target seat is required', null, ['field' => 'targetSeatId']);
+            }
+
+            $meta = $this->commands->setTurn(
+                $actor,
+                $input->id,
+                $input->targetSeatId,
+                $input->expectedVersion,
+                $input->seatId,
+            );
+        }
 
         return $this->responder->afterCommand($actor, $meta, $input->seatId);
     }

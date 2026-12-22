@@ -156,6 +156,15 @@ export class CardTableCommandService {
     return { id: detail.table.id, targetSeatId, expectedVersion: detail.table.version, ...this.seatScope(detail) };
   }
 
+  /**
+   * Передача хода следующему стулу по порядку.
+   *
+   * @param detail Стол.
+   */
+  buildPassTurnRequest(detail: CardTableDetail): CardTableSetTurnRequest {
+    return { id: detail.table.id, advance: true, expectedVersion: detail.table.version, ...this.seatScope(detail) };
+  }
+
   buildCounterSetRequest(
     detail: CardTableDetail,
     targetType: CounterTargetType,
@@ -391,7 +400,12 @@ export class CardTableCommandService {
   }
 
   buildStartRequest(detail: CardTableDetail): CardTableStartRequest {
-    return { id: detail.table.id, expectedVersion: detail.table.version, ...this.seatScope(detail) };
+    return {
+      id: detail.table.id,
+      expectedVersion: detail.table.version,
+      randomTurnOrder: true,
+      ...this.seatScope(detail),
+    };
   }
 
   buildFinishRequest(detail: CardTableDetail): CardTableFinishRequest {

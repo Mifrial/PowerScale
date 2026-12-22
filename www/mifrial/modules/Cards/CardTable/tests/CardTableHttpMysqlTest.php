@@ -118,7 +118,7 @@ final class CardTableHttpMysqlTest extends CardTableHttpTestCase
         self::assertCount(3, $detail['setup']['seats']);
         self::assertSame([], $detail['setup']['tableZones']);
         self::assertSame(
-            ['id', 'position', 'userId', 'reservedUserId', 'deckId', 'isHost', 'handCount', 'counters'],
+            ['id', 'position', 'turnOrder', 'userId', 'reservedUserId', 'deckId', 'isHost', 'handCount', 'counters'],
             array_keys($detail['seats'][0]),
         );
         $tableId = $detail['table']['id'];

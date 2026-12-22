@@ -696,6 +696,7 @@ async function buildDetail(tableId: number, requestedSeatId: number | null = nul
   const seatViews: CardTableSeat[] = seats.map((seat) => ({
     id: seat.id,
     position: seat.position,
+    turnOrder: seat.turnOrder ?? null,
     userId: table.hotSeat ? table.hostId : seat.userId,
     reservedUserId: table.hotSeat ? null : seat.reservedUserId,
     deckId: seat.deckId,

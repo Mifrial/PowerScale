@@ -354,12 +354,17 @@ final class CardTables implements ICardTables
      * @param RequestActor $actor Актор.
      * @param int $tableId Стол.
      * @param int $expectedVersion Версия.
+     * @param bool $randomTurnOrder Случайный порядок хода.
      *
      * @return CardTableCommandMeta Метаданные.
      */
-    public function startTable(RequestActor $actor, int $tableId, int $expectedVersion): CardTableCommandMeta
-    {
-        $this->transactionRunner->run(function () use ($actor, $tableId, $expectedVersion): void {
+    public function startTable(
+        RequestActor $actor,
+        int $tableId,
+        int $expectedVersion,
+        bool $randomTurnOrder = false,
+    ): CardTableCommandMeta {
+        $this->transactionRunner->run(function () use ($actor, $tableId, $expectedVersion, $randomTurnOrder): void {
             [$table, $seats] = $this->lockTable($tableId);
             $this->assertMember($actor, $table, $seats);
             $this->assertHost($actor, $table);
@@ -379,10 +384,15 @@ final class CardTables implements ICardTables
                 $deckData['sections'],
             );
             $this->setup->deleteByTableId($tableId);
-            $hostSeat = $this->rules->getHostSeat($seats);
+            $turnSeatId = $this->rules->getHostSeat($seats)?->getId();
+            if ($randomTurnOrder) {
+                $turnSeatId = $this->shuffleTurnOrder($table, $seats) ?? $turnSeatId;
+            }
+
             $this->updateConditional($tableId, $expectedVersion, [
                 'status' => TableStatus::RUNNING->value,
-                'turn_seat_id' => $hostSeat?->getId(),
+                'turn_seat_id' => $turnSeatId,
+                'round' => 1,
                 'updated_at' => DateTime::now(),
             ]);
             $this->delivery->add($tableId, $expectedVersion + 1, $this->startKeys($tableId, $seats, $created));
@@ -394,6 +404,36 @@ final class CardTables implements ICardTables
             $expectedVersion + 1,
             ['visibility' => 'public', 'affectedCount' => 1, 'card' => null],
         );
+    }
+
+    /**
+     * Перемешивает порядок хода занятых стульев и возвращает первый.
+     *
+     * @param CardTableRecord $table Стол.
+     * @param array<int, CardTableSeatRecord> $seats Стулья.
+     *
+     * @return int|null Id стула, который ходит первым.
+     */
+    private function shuffleTurnOrder(CardTableRecord $table, array $seats): ?int
+    {
+        $order = array_values(array_filter(
+            $seats,
+            fn (CardTableSeatRecord $seat): bool => $this->rules->isSeatOccupied($table, $seat),
+        ));
+        if ($order === []) {
+            return null;
+        }
+
+        for ($index = count($order) - 1; $index > 0; $index--) {
+            $swap = random_int(0, $index);
+            [$order[$index], $order[$swap]] = [$order[$swap], $order[$index]];
+        }
+
+        foreach ($order as $index => $seat) {
+            $this->seats->update($seat->getId(), ['turn_order' => $index + 1]);
+        }
+
+        return $order[0]->getId();
     }
 
     /**

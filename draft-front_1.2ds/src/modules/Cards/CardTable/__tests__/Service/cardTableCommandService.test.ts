@@ -149,6 +149,11 @@ describe('CardTableCommandService', () => {
       targetSeatId: 2,
       expectedVersion: 5,
     });
+    expect(cardTableCommandService.buildPassTurnRequest(detail)).toEqual({
+      id: 1,
+      advance: true,
+      expectedVersion: 5,
+    });
     expect(cardTableCommandService.getTransferTargets(detail, 1).map((zone) => zone.id)).toEqual([2]);
     expect(cardTableCommandService.getTargetHands(detail, 1).map((target) => target.zone.id)).toEqual([2]);
   });
@@ -321,6 +326,7 @@ describe('CardTableCommandService', () => {
         cardTableCommandService.buildTransferRequest(hotDetail, 10, 4),
         cardTableCommandService.buildDealRequest(hotDetail, 5, 4),
         cardTableCommandService.buildTurnRequest(hotDetail, 3),
+        cardTableCommandService.buildPassTurnRequest(hotDetail),
         cardTableCommandService.buildCounterSetRequest(hotDetail, 'seat', 2, 'hp', 1),
         cardTableCommandService.buildCounterAdjustRequest(hotDetail, 'card', 10, 'hp', 1),
         cardTableCommandService.buildCounterRemoveRequest(hotDetail, 'zone', 1, 'hp'),
@@ -339,7 +345,7 @@ describe('CardTableCommandService', () => {
         cardTableCommandService.buildSetRoundRequest(hotDetail, 2),
         cardTableCommandService.buildSetPhaseRequest(hotDetail, 'main'),
       ];
-      expect(requests).toHaveLength(25);
+      expect(requests).toHaveLength(26);
       for (const request of requests) expect(request.seatId).toBe(2);
       expect(cardTableCommandService.buildShuffleRequest(detail, 4)).not.toHaveProperty('seatId');
       expect(cardTableCommandService.buildUntapMineRequest(detail)).not.toHaveProperty('seatId');
@@ -386,7 +392,11 @@ describe('CardTableCommandService', () => {
         reservedUserId: null,
         expectedVersion: 5,
       });
-      expect(cardTableCommandService.buildStartRequest(detail)).toEqual({ id: 1, expectedVersion: 5 });
+      expect(cardTableCommandService.buildStartRequest(detail)).toEqual({
+        id: 1,
+        expectedVersion: 5,
+        randomTurnOrder: true,
+      });
       expect(cardTableCommandService.buildFinishRequest(detail)).toEqual({ id: 1, expectedVersion: 5 });
       expect(cardTableCommandService.buildSetTableSetupRequest(detail, [])).toEqual({
         id: 1,
