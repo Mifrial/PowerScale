@@ -63,7 +63,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <v-snackbar v-model="noticeOpen" :timeout="-1" location="bottom" class="journal-notice">
+  <v-snackbar v-model="noticeOpen" :timeout="-1" location="bottom" color="surface" class="journal-notice">
     <span class="journal-notice__text">{{ notice }}</span>
     <template #actions>
       <v-btn size="small" variant="text" @click="openJournal">Открыть</v-btn>
@@ -73,11 +73,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* v-snackbar вешает class на полноэкранный overlay: фон задаётся color="surface",
+   иначе затемняется и скрывается весь стол под уведомлением. */
 .journal-notice {
   --v-theme-surface: 29, 37, 34;
   --v-theme-on-surface: 231, 236, 232;
-  background: #1d2522;
-  color: #e7ece8;
 }
 
 .journal-notice__text {
