@@ -47,7 +47,7 @@ describe('мок-фикстуры систем правил Cards', () => {
     expect(manifest.tokenTypes).toHaveLength(13);
     expect(manifest.tokenTypes.map((token) => token.code)).toContain('+1/+1');
     const fieldTypes = new Set(manifest.types.flatMap((type) => type.fields.map((field) => field.type)));
-    const dkiFieldTypes = new Set(['text', 'number', 'tags', 'bool', 'html']);
+    const dkiFieldTypes = new Set(['text', 'number', 'tags', 'bool', 'html', 'tokens']);
     expect(fieldTypes).toEqual(dkiFieldTypes);
     for (const fieldType of fieldTypes) expect(CARD_FIELD_TYPES).toContain(fieldType);
     const slots = new Set(manifest.types.flatMap((type) => type.layout.map((slot) => slot.slot)));
