@@ -253,7 +253,8 @@ final class StandeeFrameValidator
             return;
         }
 
-        foreach (StandeeViews::ALL as $view) {
+        // Зеркальные кадры необязательны: без них сектор рисуется зеркалом базового.
+        foreach (StandeeViews::REQUIRED as $view) {
             if (!isset($views[$view])) {
                 throw new StandeeInvalidException('Standee pack is missing view ' . $view);
             }

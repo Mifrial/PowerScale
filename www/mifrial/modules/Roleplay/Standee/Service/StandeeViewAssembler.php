@@ -36,19 +36,26 @@ final class StandeeViewAssembler
         $missing = [];
         $publicIds = [];
         foreach (StandeeViews::ALL as $view) {
+            $required = in_array($view, StandeeViews::REQUIRED, true);
             $frame = $byView[$view] ?? null;
             if ($frame === null) {
-                $missing[] = $view;
+                if ($required) {
+                    $missing[] = $view;
+                }
+
                 continue;
             }
 
             $frameView = $this->frame($frame, $assets[$frame->getAssetId()] ?? null);
-            $views[$view] = $frameView;
             if ($frameView['publicId'] === null) {
-                $missing[] = $view;
+                if ($required) {
+                    $missing[] = $view;
+                }
+
                 continue;
             }
 
+            $views[$view] = $frameView;
             $publicIds[] = $view . ':' . $frameView['publicId'];
         }
 

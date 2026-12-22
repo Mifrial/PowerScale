@@ -3,6 +3,7 @@ import {
   alphaBounds,
   feetCenterOf,
   feetRowOf,
+  missingStandeeViews,
   neckRowOf,
   preparedCanvasOf,
   rowWidths,
@@ -73,6 +74,17 @@ describe('StandeeFrameNormalizer: чистые функции', () => {
     ]);
 
     expect(geometry).toEqual({ width: 40, height: 100, anchorX: 20, anchorY: 80, designHeight: 60 });
+  });
+
+  it('считает недостающими только обязательные виды', () => {
+    const file = new File([], 'frame.png', { type: 'image/png' });
+
+    expect(
+      missingStandeeViews([
+        { view: 'front', file },
+        { view: 'front34Mirror', file },
+      ]),
+    ).toEqual(['front34', 'side', 'back34', 'back']);
   });
 
   it('отклоняет готовые кадры разного размера', () => {

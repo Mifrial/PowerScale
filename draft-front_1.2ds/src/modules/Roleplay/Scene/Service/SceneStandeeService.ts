@@ -2,6 +2,8 @@ import type { Texture } from 'pixi.js';
 import { getFileApi } from '@/modules/Core/File/init';
 import type { SceneActorAppearance } from '@/modules/Roleplay/Scene/Dto/SceneActorAppearance';
 import type { SceneStandeeFrame } from '@/modules/Roleplay/Scene/Dto/SceneStandeeFrame';
+import type { SceneStandeeFrameSelection } from '@/modules/Roleplay/Scene/Dto/SceneStandeeFrameSelection';
+import type { SceneStandeePack } from '@/modules/Roleplay/Scene/Dto/SceneStandeePack';
 import type { SceneStandeeSector } from '@/modules/Roleplay/Scene/Dto/SceneStandeeSector';
 import type { SceneStandeeView } from '@/modules/Roleplay/Scene/Enum/SceneStandeeView';
 import type { ISceneStandeeCatalog } from '@/modules/Roleplay/Scene/Interface/ISceneStandeeCatalog';
@@ -78,17 +80,18 @@ export class SceneStandeeService {
       return null;
     }
     const sector = SCENE_STANDEE_SECTORS[this.sectorOf(facing)];
-    const source = pack.views[sector.view];
-    if (source === undefined) {
+    const selected = this.selectFrame(pack, sector);
+    if (selected === null) {
       return null;
     }
-    const texture = this.textures.get(this.key(pack.code, sector.view, source.publicId)) ?? null;
+    const { view, source, mirrored } = selected;
+    const texture = this.textures.get(this.key(pack.code, view, source.publicId)) ?? null;
 
     return texture === null
       ? null
       : {
           texture,
-          mirrored: sector.mirrored,
+          mirrored,
           geometry: pack.geometry,
           offsetX: source.offsetX ?? pack.geometry.offsetX,
           offsetY: source.offsetY ?? pack.geometry.offsetY,
@@ -118,6 +121,22 @@ export class SceneStandeeService {
     this.textures.forEach((texture) => texture?.destroy(true));
     this.textures.clear();
     this.pending.clear();
+  }
+
+  /** Выбирает отдельный кадр зеркального сектора, иначе базовый с отражением. */
+  private selectFrame(pack: SceneStandeePack, sector: SceneStandeeSector): SceneStandeeFrameSelection | null {
+    const mirrorView = sector.mirrorView;
+    const mirrorSource = mirrorView === null ? undefined : pack.views[mirrorView];
+    const mirrorTexture =
+      mirrorSource === undefined || mirrorView === null
+        ? null
+        : (this.textures.get(this.key(pack.code, mirrorView, mirrorSource.publicId)) ?? null);
+    if (mirrorSource !== undefined && mirrorView !== null && mirrorTexture !== null) {
+      return { view: mirrorView, source: mirrorSource, mirrored: false };
+    }
+    const source = pack.views[sector.view];
+
+    return source === undefined ? null : { view: sector.view, source, mirrored: sector.mirrored };
   }
 
   /** Источник каталога: явно переданный или зарегистрированный сборкой. */

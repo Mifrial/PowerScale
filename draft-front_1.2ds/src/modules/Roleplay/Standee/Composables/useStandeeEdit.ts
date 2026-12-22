@@ -7,6 +7,7 @@ import {
   STANDEE_BASE_PROFILES,
   STANDEE_HUMANOID_BASE,
 } from '@/modules/Roleplay/Standee/Constant/Standee/STANDEE_BASE_PROFILES';
+import { STANDEE_MIRROR_VIEWS } from '@/modules/Roleplay/Standee/Constant/Standee/STANDEE_MIRROR_VIEWS';
 import { STANDEE_VIEWS } from '@/modules/Roleplay/Standee/Constant/Standee/STANDEE_VIEWS';
 import type { StandeeUpdateRequest } from '@/modules/Roleplay/Standee/Dto/StandeeUpdateRequest';
 import type { StandeeFrameSourceFile } from '@/modules/Roleplay/Standee/Service/StandeeFrameNormalizer';
@@ -42,7 +43,7 @@ function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
-/** Редактор набора: геометрия, пять слотов, превью и статусы. */
+/** Редактор набора: геометрия, пять обязательных и три опциональных слота, превью и статусы. */
 export function useStandeeEdit() {
   const route = useRoute();
   const router = useRouter();
@@ -147,7 +148,7 @@ export function useStandeeEdit() {
     pendingFiles.value = {};
   }
 
-  /** Нормализует пять слотов и загружает кадры. */
+  /** Нормализует обязательные и выбранные зеркальные слоты, загружает кадры. */
   async function uploadFrames(): Promise<void> {
     const value = pack.value;
     if (value === null) return;
@@ -160,6 +161,10 @@ export function useStandeeEdit() {
         return;
       }
       entries.push({ view, file });
+    }
+    for (const view of STANDEE_MIRROR_VIEWS) {
+      const file = pendingFiles.value[view];
+      if (file !== undefined) entries.push({ view, file });
     }
 
     uploading.value = true;

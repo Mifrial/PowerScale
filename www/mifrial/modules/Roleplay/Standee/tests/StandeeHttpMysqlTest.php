@@ -158,6 +158,48 @@ final class StandeeHttpMysqlTest extends TestCase
     }
 
     /**
+     * Зеркальные кадры необязательны и не делают набор неполным.
+     *
+     * @return void
+     */
+    public function testMirrorFramesAreOptional(): void
+    {
+        $alice = $this->addUser('alice');
+        $this->setActor($alice, $this->editorKeys(), true);
+        $created = $this->dispatch('standee.create', ['code' => 'mirror-pack', 'title' => 'Mirror']);
+        self::assertTrue($created['success']);
+        $packId = (int) $created['data']['id'];
+        $filePublicId = $this->addFile($alice, 208, 200);
+        $assetId = $this->addAsset($this->collectionId(), $this->fileId($filePublicId), true);
+        foreach (self::VIEWS as $view) {
+            $frame = $this->dispatch('standee.setFrame', [
+                'packId' => $packId,
+                'view' => $view,
+                'assetId' => $assetId,
+            ]);
+            self::assertTrue($frame['success']);
+        }
+
+        $active = $this->dispatch('standee.update', ['id' => $packId, 'isActive' => true, 'isListed' => true]);
+        self::assertTrue($active['success']);
+        self::assertFalse($active['data']['isBroken']);
+        self::assertSame([], $active['data']['missingViews']);
+        self::assertArrayNotHasKey('front34Mirror', $active['data']['views']);
+
+        $mirrorFile = $this->addFile($alice, 208, 200);
+        $mirror = $this->dispatch('standee.replaceFrame', [
+            'packId' => $packId,
+            'view' => 'front34Mirror',
+            'filePublicId' => $mirrorFile,
+        ]);
+        self::assertTrue($mirror['success']);
+        self::assertSame($mirrorFile, $mirror['data']['views']['front34Mirror']['publicId']);
+        self::assertFalse($mirror['data']['isBroken']);
+        self::assertSame([], $mirror['data']['missingViews']);
+        self::assertStringContainsString($mirrorFile, $mirror['data']['revision']);
+    }
+
+    /**
      * Чужой ассет и неверный файл не привязываются.
      *
      * @return void

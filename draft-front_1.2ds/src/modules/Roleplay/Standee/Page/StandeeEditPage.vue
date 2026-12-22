@@ -6,6 +6,8 @@ import { accessService, useCurrentUser } from '@/modules/Core/User/init';
 import type { SceneStandeeView } from '@/modules/Roleplay/Scene/Enum/SceneStandeeView';
 import StandeePreview from '@/modules/Roleplay/Standee/Component/StandeePreview.vue';
 import { STANDEE_BASE_PROFILES } from '@/modules/Roleplay/Standee/Constant/Standee/STANDEE_BASE_PROFILES';
+import { STANDEE_ALL_VIEWS } from '@/modules/Roleplay/Standee/Constant/Standee/STANDEE_ALL_VIEWS';
+import { STANDEE_MIRROR_VIEWS } from '@/modules/Roleplay/Standee/Constant/Standee/STANDEE_MIRROR_VIEWS';
 import { STANDEE_VIEWS, STANDEE_VIEW_TITLES } from '@/modules/Roleplay/Standee/Constant/Standee/STANDEE_VIEWS';
 import { useStandeeEdit } from '@/modules/Roleplay/Standee/Composables/useStandeeEdit';
 
@@ -46,7 +48,8 @@ const {
   disable,
 } = useStandeeEdit();
 
-const viewOptions = STANDEE_VIEWS.map((view) => ({ title: STANDEE_VIEW_TITLES[view], value: view }));
+const viewOptions = STANDEE_ALL_VIEWS.map((view) => ({ title: STANDEE_VIEW_TITLES[view], value: view }));
+const optionalViewSet = new Set<string>(STANDEE_MIRROR_VIEWS);
 const overrideDraft = reactive({ enabled: false, offsetX: 0, offsetY: 0, scale: 100 });
 
 const currentFrame = computed(() => pack.value?.views[previewView.value] ?? null);
@@ -58,6 +61,10 @@ function syncOverrideDraft(): void {
   overrideDraft.offsetX = frame?.offsetX ?? geometry?.offsetX ?? 0;
   overrideDraft.offsetY = frame?.offsetY ?? geometry?.offsetY ?? 0;
   overrideDraft.scale = frame?.scale ?? geometry?.scale ?? 100;
+}
+
+function isOptionalView(view: SceneStandeeView): boolean {
+  return optionalViewSet.has(view);
 }
 
 function onFilePicked(view: SceneStandeeView, value: File | File[] | null): void {
@@ -212,7 +219,9 @@ onMounted(load);
           <v-card>
             <v-card-title class="d-flex align-center ga-3">
               <span>Кадры</span>
-              <v-chip size="small" variant="tonal">{{ 5 - pack.missingViews.length }}/5</v-chip>
+              <v-chip size="small" variant="tonal">
+                {{ STANDEE_VIEWS.length - pack.missingViews.length }}/{{ STANDEE_VIEWS.length }}
+              </v-chip>
             </v-card-title>
             <v-card-text>
               <v-row dense>
@@ -250,14 +259,22 @@ onMounted(load);
               </v-alert>
 
               <v-row dense>
-                <v-col v-for="view in STANDEE_VIEWS" :key="view" cols="12" sm="6">
+                <v-col v-for="view in STANDEE_ALL_VIEWS" :key="view" cols="12" sm="6">
                   <v-card variant="outlined" class="pa-3 h-100">
                     <div class="d-flex align-center ga-2 mb-2">
                       <strong>{{ STANDEE_VIEW_TITLES[view] }}</strong>
+                      <v-chip v-if="isOptionalView(view)" size="x-small" variant="tonal">необязательный</v-chip>
                       <v-chip v-if="pack.views[view]?.publicId" size="x-small" color="success" variant="tonal"
                         >есть</v-chip
                       >
-                      <v-chip v-else size="x-small" color="warning" variant="tonal">нет</v-chip>
+                      <v-chip
+                        v-else
+                        size="x-small"
+                        :color="isOptionalView(view) ? undefined : 'warning'"
+                        variant="tonal"
+                      >
+                        {{ isOptionalView(view) ? 'зеркало' : 'нет' }}
+                      </v-chip>
                       <v-chip v-if="pendingFiles[view]" size="x-small" color="primary" variant="tonal">новый</v-chip>
                     </div>
                     <div class="standee-slot">
@@ -290,11 +307,23 @@ onMounted(load);
                 </v-col>
               </v-row>
 
+              <v-alert type="info" variant="tonal" density="compact" class="mt-4">
+                Зеркальные кадры нужны только для асимметричной экипировки (щит, оружие, кантеле за спиной): они
+                заменяют отражение в трёх секторах. Без них набор работает на пяти кадрах, как раньше.
+              </v-alert>
+
               <div class="d-flex flex-wrap align-center ga-3 mt-4">
-                <v-btn color="primary" :loading="uploading" :disabled="pendingCount < 5" @click="uploadFrames">
+                <v-btn
+                  color="primary"
+                  :loading="uploading"
+                  :disabled="pendingCount < STANDEE_VIEWS.length"
+                  @click="uploadFrames"
+                >
                   Собрать и загрузить
                 </v-btn>
-                <span class="text-body-2 text-medium-emphasis">Выбрано {{ pendingCount }} из 5</span>
+                <span class="text-body-2 text-medium-emphasis">
+                  Выбрано {{ pendingCount }} из {{ STANDEE_VIEWS.length }} обязательных
+                </span>
                 <v-btn variant="text" :disabled="uploading || pendingCount === 0" @click="clearPendingFiles"
                   >Очистить выбор</v-btn
                 >
@@ -338,7 +367,7 @@ onMounted(load);
             <v-card-title>Поправки вида</v-card-title>
             <v-card-text>
               <v-alert v-if="currentFrame === null" type="warning" variant="tonal" density="compact">
-                У вида нет кадра: сначала загрузите пять PNG.
+                У вида нет кадра: сначала загрузите PNG для этого слота.
               </v-alert>
               <template v-else>
                 <v-switch v-model="overrideDraft.enabled" label="Свой сдвиг и масштаб для вида" hide-details />

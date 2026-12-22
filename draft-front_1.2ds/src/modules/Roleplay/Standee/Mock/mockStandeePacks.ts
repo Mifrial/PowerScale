@@ -4,11 +4,11 @@ import dragonbornFront from '@/assets/standee/dragonborn/dragonborn_front.png';
 import dragonbornFront34 from '@/assets/standee/dragonborn/dragonborn_front34.png';
 import dragonbornSide from '@/assets/standee/dragonborn/dragonborn_side.png';
 import { mockFileViewUrls } from '@/modules/Core/File/Mock/mockFileViewUrls';
-import type { SceneStandeeView } from '@/modules/Roleplay/Scene/Enum/SceneStandeeView';
+import type { SceneStandeeBaseView } from '@/modules/Roleplay/Scene/Enum/SceneStandeeBaseView';
 import type { StandeeFrame } from '@/modules/Roleplay/Standee/Dto/StandeeFrame';
 import type { StandeePack } from '@/modules/Roleplay/Standee/Dto/StandeePack';
 
-const FRAME_PUBLIC_IDS: Record<SceneStandeeView, string> = {
+const FRAME_PUBLIC_IDS: Record<SceneStandeeBaseView, string> = {
   front: 'f0a1b2c3d4e5f60718293a4b5c6d7e81',
   front34: 'f0a1b2c3d4e5f60718293a4b5c6d7e82',
   side: 'f0a1b2c3d4e5f60718293a4b5c6d7e83',
@@ -16,7 +16,7 @@ const FRAME_PUBLIC_IDS: Record<SceneStandeeView, string> = {
   back: 'f0a1b2c3d4e5f60718293a4b5c6d7e85',
 };
 
-const FRAME_URLS: Record<SceneStandeeView, string> = {
+const FRAME_URLS: Record<SceneStandeeBaseView, string> = {
   front: dragonbornFront,
   front34: dragonbornFront34,
   side: dragonbornSide,
@@ -24,12 +24,12 @@ const FRAME_URLS: Record<SceneStandeeView, string> = {
   back: dragonbornBack,
 };
 
-for (const view of Object.keys(FRAME_PUBLIC_IDS) as SceneStandeeView[]) {
+for (const view of Object.keys(FRAME_PUBLIC_IDS) as SceneStandeeBaseView[]) {
   mockFileViewUrls.set(FRAME_PUBLIC_IDS[view], FRAME_URLS[view]);
 }
 
 /** Кадр мок-набора: файл есть, поправки вида не заданы. */
-function frameOf(view: SceneStandeeView): StandeeFrame {
+function frameOf(view: SceneStandeeBaseView): StandeeFrame {
   return {
     view,
     assetId: 1,
@@ -44,7 +44,7 @@ function frameOf(view: SceneStandeeView): StandeeFrame {
   };
 }
 
-const views: Record<SceneStandeeView, StandeeFrame> = {
+const views: Record<SceneStandeeBaseView, StandeeFrame> = {
   front: frameOf('front'),
   front34: frameOf('front34'),
   side: frameOf('side'),

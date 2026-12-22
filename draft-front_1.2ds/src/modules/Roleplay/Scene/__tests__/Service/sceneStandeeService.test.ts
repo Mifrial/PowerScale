@@ -97,7 +97,47 @@ describe('SceneStandeeService', () => {
       'back',
       'back34',
     ]);
+    expect(views.map((sector) => sector.mirrorView)).toEqual([
+      null,
+      'front34Mirror',
+      null,
+      null,
+      'sideMirror',
+      'back34Mirror',
+      null,
+      null,
+    ]);
     expect(views.filter((sector) => sector.mirrored)).toHaveLength(3);
+  });
+
+  it('берёт отдельный кадр зеркального сектора без отражения', () => {
+    const pack = packOf();
+    pack.views.front34Mirror = { publicId: 'front34-mirror-id' };
+    const loaded = new SceneStandeeService(catalogOf(pack), (publicId) => `/file/${publicId}`);
+    (loaded as unknown as { textures: Map<string, unknown> }).textures.set(
+      'dragonborn:front34Mirror:front34-mirror-id',
+      textureStub(),
+    );
+
+    const frame = loaded.frameOf(appearance('dragonborn'), 45);
+
+    expect(frame?.mirrored).toBe(false);
+    expect(frame?.publicId).toBe('front34-mirror-id');
+    expect(frame?.texture).not.toBeNull();
+  });
+
+  it('без отдельного кадра зеркалит базовый вид', () => {
+    const pack = packOf();
+    const loaded = new SceneStandeeService(catalogOf(pack), (publicId) => `/file/${publicId}`);
+    (loaded as unknown as { textures: Map<string, unknown> }).textures.set(
+      'dragonborn:front34:front34-id',
+      textureStub(),
+    );
+
+    const frame = loaded.frameOf(appearance('dragonborn'), 45);
+
+    expect(frame?.mirrored).toBe(true);
+    expect(frame?.publicId).toBe('front34-id');
   });
 
   it('отдаёт геометрию и сдвиг кадра вместе с текстурой', () => {
@@ -166,6 +206,19 @@ describe('SceneStandeeService', () => {
     expect(load).toHaveBeenCalledWith('/file/front-id');
     expect(load).toHaveBeenCalledTimes(5);
     expect(loaded.frameOf(appearance('dragonborn'), 90)).not.toBeNull();
+  });
+
+  it('догружает опциональные кадры зеркальных секторов', async () => {
+    const pack = packOf();
+    pack.views.front34Mirror = { publicId: 'front34-mirror-id' };
+    const load = vi.spyOn(SceneImageLoader.prototype, 'load').mockResolvedValue(textureStub());
+    const loaded = new SceneStandeeService(catalogOf(pack), (publicId) => `/file/${publicId}`);
+
+    await loaded.load(['dragonborn']);
+
+    expect(load).toHaveBeenCalledTimes(6);
+    expect(load).toHaveBeenCalledWith('/file/front34-mirror-id');
+    expect(loaded.frameOf(appearance('dragonborn'), 45)?.mirrored).toBe(false);
   });
 
   it('не перезагружает кадр с тем же публичным id и перезагружает после замены', async () => {

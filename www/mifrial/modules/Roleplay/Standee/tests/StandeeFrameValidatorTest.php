@@ -26,6 +26,7 @@ final class StandeeFrameValidatorTest extends TestCase
         self::assertSame('dragonborn', $validator->code('  Dragonborn  '));
         self::assertSame('Драконид', $validator->title('  Драконид  '));
         self::assertSame('front34', $validator->view('front34'));
+        self::assertSame('front34Mirror', $validator->view('front34Mirror'));
         self::assertSame('дракон', $validator->search('  дракон  '));
         self::assertNull($validator->search('   '));
         $validator->assertPage(50, 0);
@@ -90,6 +91,31 @@ final class StandeeFrameValidatorTest extends TestCase
         $frames[] = $this->frame(5, 'back', 5);
         $assets[5] = $this->asset();
         $validator->assertState($pack, $frames, $assets);
+    }
+
+    /**
+     * Зеркальные кадры необязательны, но при наличии проверяются как остальные.
+     *
+     * @return void
+     */
+    public function testMirrorFramesAreOptional(): void
+    {
+        $validator = new StandeeFrameValidator();
+        $pack = $this->pack();
+        $frames = [];
+        $assets = [];
+        foreach (['front', 'front34', 'side', 'back34', 'back'] as $index => $view) {
+            $frames[] = $this->frame($index + 1, $view, $index + 1);
+            $assets[$index + 1] = $this->asset();
+        }
+        $validator->assertState($pack, $frames, $assets);
+
+        $frames[] = $this->frame(6, 'sideMirror', 6);
+        $assets[6] = $this->asset();
+        $validator->assertState($pack, $frames, $assets);
+
+        $assets[6] = ['isArchived' => true] + $assets[6];
+        $this->assertInvalid(fn () => $validator->assertState($pack, $frames, $assets));
     }
 
     /**

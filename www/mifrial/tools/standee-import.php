@@ -23,7 +23,8 @@ if (isset($options['help'])) {
 Параметры:
   --pack           код набора; он же префикс файлов
   --title          название; по умолчанию — код
-  --dir            папка с <pack>_front.png и остальными видами
+  --dir            папка с <pack>_front.png и остальными видами; кадры
+                   front34Mirror/sideMirror/back34Mirror необязательны
   --owner          id пользователя-владельца файлов
   --design-height  высота фигуры в кадре, px; по умолчанию — по видимой рамке
   --commit         записать в БД; без флага — только проверка
@@ -40,11 +41,16 @@ if ($pack === '' || $owner <= 0) {
     exit(1);
 }
 
-$views = ['front', 'front34', 'side', 'back34', 'back'];
 $root = dirname(__DIR__, 3);
 $dir = isset($options['dir']) && is_string($options['dir']) && $options['dir'] !== ''
     ? $options['dir']
     : $root . '/draft-front_1.2ds/src/assets/standee/' . $pack;
+$views = ['front', 'front34', 'side', 'back34', 'back'];
+foreach (['front34Mirror', 'sideMirror', 'back34Mirror'] as $view) {
+    if (is_file($dir . '/' . $pack . '_' . $view . '.png')) {
+        $views[] = $view;
+    }
+}
 $title = isset($options['title']) && is_string($options['title']) && $options['title'] !== ''
     ? $options['title']
     : $pack;

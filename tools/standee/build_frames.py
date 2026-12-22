@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Сборка кадров стендалки из нарисованных видов.
 
-Исходники — пять PNG с прозрачным фоном и ногами у нижнего края:
+Исходники — пять обязательных PNG с прозрачным фоном и ногами у нижнего края:
 `<pack>_01_front.png`, `<pack>_02_front34.png`, `<pack>_03_side.png`,
 `<pack>_04_back34.png`, `<pack>_05_back.png` (алиас `02_front-left`).
+Три дополнительных кадра (`06_front34Mirror`, `07_sideMirror`,
+`08_back34Mirror`) нужны только для асимметричной экипировки: без них эти
+секторы рисуются зеркалом базового кадра.
 
 Скрипт нормализует масштаб по линии шеи, сажает ступни на общий якорь,
 добавляет контур и складывает кадры в ассеты фронта.
@@ -32,6 +35,12 @@ VIEWS = [
     ('side', ['03_side']),
     ('back34', ['04_back34']),
     ('back', ['05_back']),
+]
+
+MIRROR_VIEWS = [
+    ('front34Mirror', ['06_front34Mirror']),
+    ('sideMirror', ['07_sideMirror']),
+    ('back34Mirror', ['08_back34Mirror']),
 ]
 
 NECK_H = 144           # высота от шеи до ступней в файле (= 72 px на экране, 2x)
@@ -131,12 +140,16 @@ def main() -> int:
 
     os.makedirs(args.out, exist_ok=True)
     report: dict[str, dict] = {}
-    for view, suffixes in VIEWS:
+    required = {view for view, _ in VIEWS}
+    for view, suffixes in VIEWS + MIRROR_VIEWS:
         path = find_source(args.src, args.pack, suffixes)
         if path is None:
-            print(f'нет исходника вида {view} ({suffixes})', file=sys.stderr)
+            if view in required:
+                print(f'нет исходника вида {view} ({suffixes})', file=sys.stderr)
 
-            return 1
+                return 1
+            print(f'нет опционального кадра {view}: сектор останется зеркальным', file=sys.stderr)
+            continue
         frame, info = prep(path)
         frame.save(os.path.join(args.out, f'{args.pack}_{view}.png'))
         report[view] = {'source': os.path.basename(path), **info}
