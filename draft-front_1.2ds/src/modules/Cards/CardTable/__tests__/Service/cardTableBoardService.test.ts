@@ -379,6 +379,23 @@ describe('CardTableBoardService: перемещение и действия', ()
     expect(cardTableBoardService.getCardActions(detail, hidden, detail.zones[5]!, 1)).toEqual([]);
   });
 
+  it('прямое действие «В руку» ведёт в свою руку и не дублируется для карты из руки', () => {
+    const detail = runningDetail();
+    const field = detail.zones[3]!;
+    const card = field.cards[0]!;
+    const actions = cardTableBoardService.getCardActions(detail, card, field, 1).map((action) => action.id);
+    expect(actions).toContain('toHand');
+    expect(cardTableBoardService.getCardDestination(detail, card, field, 1, 'hand')?.id).toBe(2);
+
+    const hand = detail.zones[0]!;
+    hand.cards = [makeCard({ id: 13, zoneId: hand.id })];
+    hand.count = 1;
+    const handActions = cardTableBoardService
+      .getCardActions(detail, hand.cards[0]!, hand, 1)
+      .map((action) => action.id);
+    expect(handActions).not.toContain('toHand');
+  });
+
   it('действия зоны: своя колода берёт и перемешивает, общая раздаёт, скрытая только просмотр', () => {
     const detail = runningDetail();
     const ownDeck = detail.zones[1]!;

@@ -915,13 +915,14 @@ export function useCardTableBoard(
         openLinks(card, zone);
         break;
       case 'toGraveyard':
-      case 'toExile': {
+      case 'toExile':
+      case 'toHand': {
         const target = cardTableBoardService.getCardDestination(
           detail(),
           card,
           zone,
           currentUserId(),
-          id === 'toGraveyard' ? 'graveyard' : 'exile',
+          id === 'toGraveyard' ? 'graveyard' : id === 'toExile' ? 'exile' : 'hand',
         );
         if (target === null) {
           setError('Нет доступной зоны для переноса');

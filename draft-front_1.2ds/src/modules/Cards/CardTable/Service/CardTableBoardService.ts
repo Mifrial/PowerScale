@@ -336,6 +336,7 @@ export class CardTableBoardService {
     }
     if (this.getCardDestination(detail, card, zone, userId, 'graveyard') !== null) add('toGraveyard');
     if (this.getCardDestination(detail, card, zone, userId, 'exile') !== null) add('toExile');
+    if (this.getCardDestination(detail, card, zone, userId, 'hand') !== null) add('toHand');
     if (cardTableViewService.canFlip(detail, card, zone, userId)) add('flip');
     if (
       zone.kind === 'hand' &&
@@ -376,8 +377,8 @@ export class CardTableBoardService {
   }
 
   /**
-   * Зона-цель прямого действия «В кладбище»/«В изгнание»: своя доступная зона
-   * нужного вида, отличная от текущей.
+   * Зона-цель прямого действия «В кладбище»/«В изгнание»/«В руку»: своя
+   * доступная зона нужного вида, отличная от текущей.
    *
    * @param detail Состояние стола.
    * @param card Карта.
@@ -390,7 +391,7 @@ export class CardTableBoardService {
     card: CardInstanceView,
     source: CardTableZone,
     userId: number | null | undefined,
-    kind: 'graveyard' | 'exile',
+    kind: 'graveyard' | 'exile' | 'hand',
   ): CardTableZone | null {
     if (!cardTableViewService.canMove(detail, card, source, userId)) return null;
 
@@ -416,6 +417,7 @@ export class CardTableBoardService {
       'preview',
       'toGraveyard',
       'toExile',
+      'toHand',
       'pushToStack',
       'rotate',
       'flip',

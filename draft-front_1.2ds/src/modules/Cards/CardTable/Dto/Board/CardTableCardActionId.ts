@@ -15,6 +15,7 @@ export type CardTableCardActionId =
   | 'stackToGraveyard'
   | 'toGraveyard'
   | 'toExile'
+  | 'toHand'
   | 'counters'
   | 'overrides'
   | 'links'

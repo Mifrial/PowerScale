@@ -37,6 +37,7 @@ export const CARD_TABLE_BOARD = {
     arrow: 'mdi-arrow-top-right',
     toGraveyard: 'mdi-delete-outline',
     toExile: 'mdi-archive-outline',
+    toHand: 'mdi-hand-back-right-outline',
     other: 'mdi-dots-horizontal',
   },
   zoneActionIcons: {

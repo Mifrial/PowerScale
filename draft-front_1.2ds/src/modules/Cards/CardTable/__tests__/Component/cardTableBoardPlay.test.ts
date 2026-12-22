@@ -581,6 +581,25 @@ describe('CardTableBoard: игровая поверхность', () => {
     expect(root!.querySelector('.zone-viewer')).toBeNull();
   });
 
+  it('viewer не оставляет пустой оверлей, если зона пропала из состояния', async () => {
+    const detailRef = ref(await mockCardTableApi.getTable(1));
+    mountBoard(detailRef);
+    await nextTick();
+
+    activePile('Кладбище')
+      .querySelector<HTMLElement>('.list-item-stub[data-title="Просмотреть зону"]')!
+      .dispatchEvent(new Event('click'));
+    await nextTick();
+    expect(root!.querySelector('.zone-viewer')).not.toBeNull();
+
+    const graveyard = detailRef.value.zones.find((zone) => zone.seatId === 1 && zone.kind === 'graveyard')!;
+    detailRef.value.zones = detailRef.value.zones.filter((zone) => zone.id !== graveyard.id);
+    await nextTick();
+
+    expect(root!.querySelector('.zone-viewer')).toBeNull();
+    expect(root!.querySelector('.dialog-stub')).toBeNull();
+  });
+
   it.each([5, 6])('хот-сит на %i стульев: все панели оппонентов на месте', async (seats) => {
     const created = await mockCardTableApi.createTable({
       ruleset: 'dki',
@@ -662,6 +681,28 @@ describe('CardTableBoard: игровая поверхность', () => {
 
     await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1));
     expect(moveCard.mock.calls[0]![0]).toMatchObject({ targetZoneId: graveyard.id });
+  });
+
+  it('меню карты: «В руку» сразу переносит карту в руку', async () => {
+    const base = await mockCardTableApi.getTable(1);
+    const source = base.zones.find((zone) => zone.seatId === 1 && zone.kind === 'hand')!.cards[0]!;
+    const detail = withBattlefield(base, 996, [{ ...source, id: 9601, zoneId: 996, position: 0 }]);
+    const moveCard = vi.spyOn(mockCardTableApi, 'moveCard');
+    mountBoard(detail);
+    await nextTick();
+
+    const tile = root!.querySelector<HTMLElement>('.seat--active .battlefield .card-tile')!;
+    tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await nextTick();
+    const hand = detail.zones.find((zone) => zone.seatId === 1 && zone.kind === 'hand')!;
+    const item = Array.from(tile.querySelectorAll<HTMLElement>('.list-item-stub')).find(
+      (entry) => entry.dataset.title === 'В руку',
+    );
+    expect(item).not.toBeUndefined();
+    item!.dispatchEvent(new Event('click'));
+
+    await vi.waitFor(() => expect(moveCard).toHaveBeenCalledTimes(1));
+    expect(moveCard.mock.calls[0]![0]).toMatchObject({ targetZoneId: hand.id });
   });
 
   it('drop в руку вызывает moveCard с рассчитанной позицией', async () => {

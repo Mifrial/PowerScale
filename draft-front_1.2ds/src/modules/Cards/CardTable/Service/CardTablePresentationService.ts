@@ -146,6 +146,8 @@ export class CardTablePresentationService {
         return 'В кладбище';
       case 'toExile':
         return 'В изгнание';
+      case 'toHand':
+        return 'В руку';
       case 'counters':
         return 'Счётчики…';
       case 'overrides':

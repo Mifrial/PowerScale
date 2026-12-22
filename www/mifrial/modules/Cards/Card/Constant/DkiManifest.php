@@ -306,13 +306,7 @@ final class DkiManifest
                 ],
                 ['code' => 'abilities', 'title' => 'Умения', 'type' => 'html', 'required' => true,],
                 ['code' => 'xp', 'title' => 'Опыт', 'type' => 'html', 'required' => true,],
-                [
-                    'code' => 'tokens',
-                    'title' => 'Фишки героя',
-                    'type' => 'tokens',
-                    'required' => false,
-                    'icon' => 'mdi-skull-outline',
-                ],
+                self::tokensField(),
             ],
             'layout' => [
                 ['slot' => 'headerRight', 'fields' => []],
@@ -369,12 +363,13 @@ final class DkiManifest
                 ['code' => 'tags', 'title' => 'Признаки', 'type' => 'tags',],
                 ['code' => 'unique', 'title' => 'Уникальное', 'type' => 'bool',],
                 ['code' => 'description', 'title' => 'Текст', 'type' => 'html', 'required' => true,],
+                self::tokensField(),
             ],
             'layout' => [
                 ['slot' => 'headerRight', 'fields' => ['mana_cost', 'leadership_cost']],
                 ['slot' => 'art', 'fields' => []],
                 ['slot' => 'typeLine', 'fields' => ['tags', 'unique']],
-                ['slot' => 'body', 'fields' => ['description']],
+                ['slot' => 'body', 'fields' => ['description', 'tokens']],
                 ['slot' => 'corner', 'fields' => ['attack', 'health']],
             ],
         ];
@@ -424,12 +419,13 @@ final class DkiManifest
                 ['code' => 'tags', 'title' => 'Признаки', 'type' => 'tags',],
                 ['code' => 'unique', 'title' => 'Уникальное', 'type' => 'bool',],
                 ['code' => 'description', 'title' => 'Текст', 'type' => 'html', 'required' => true,],
+                self::tokensField(),
             ],
             'layout' => [
                 ['slot' => 'headerRight', 'fields' => ['mana_cost']],
                 ['slot' => 'art', 'fields' => []],
                 ['slot' => 'typeLine', 'fields' => ['tags', 'unique']],
-                ['slot' => 'body', 'fields' => ['description']],
+                ['slot' => 'body', 'fields' => ['description', 'tokens']],
                 ['slot' => 'corner', 'fields' => ['wall', 'attack', 'health']],
             ],
         ];
@@ -490,12 +486,13 @@ final class DkiManifest
                 ['code' => 'bonus', 'title' => 'Бонус', 'type' => 'text', 'required' => true,],
                 ['code' => 'effect', 'title' => 'Эффект', 'type' => 'html', 'required' => true,],
                 ['code' => 'xp', 'title' => 'Опыт', 'type' => 'html', 'required' => true,],
+                self::tokensField(),
             ],
             'layout' => [
                 ['slot' => 'headerRight', 'fields' => []],
                 ['slot' => 'art', 'fields' => []],
                 ['slot' => 'typeLine', 'fields' => []],
-                ['slot' => 'body', 'fields' => ['bonus', 'effect', 'xp']],
+                ['slot' => 'body', 'fields' => ['bonus', 'effect', 'xp', 'tokens']],
                 ['slot' => 'corner', 'fields' => ['tier']],
             ],
         ];
@@ -535,6 +532,23 @@ final class DkiManifest
             ['code' => 'tags', 'title' => 'Признаки', 'type' => 'tags',],
             ['code' => 'unique', 'title' => 'Уникальное', 'type' => 'bool',],
             ['code' => 'description', 'title' => 'Текст', 'type' => 'html', 'required' => true,],
+            self::tokensField(),
+        ];
+    }
+
+    /**
+     * Поле фишек, которые карта может создать: общее для всех типов.
+     *
+     * @return array<string, mixed> Поле.
+     */
+    private static function tokensField(): array
+    {
+        return [
+            'code' => 'tokens',
+            'title' => 'Фишки',
+            'type' => 'tokens',
+            'required' => false,
+            'icon' => 'mdi-skull-outline',
         ];
     }
 
@@ -549,7 +563,7 @@ final class DkiManifest
             ['slot' => 'headerRight', 'fields' => ['mana_cost']],
             ['slot' => 'art', 'fields' => []],
             ['slot' => 'typeLine', 'fields' => ['tags', 'unique']],
-            ['slot' => 'body', 'fields' => ['description']],
+            ['slot' => 'body', 'fields' => ['description', 'tokens']],
         ];
     }
 

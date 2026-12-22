@@ -421,8 +421,8 @@ describe('mockCardDeckApi', () => {
       mode: 'instant',
       sectionCode: 'talents1',
     });
-    expect(tierOne.total).toBe(1);
-    expect(tierOne.items[0]?.id).toBe(talent1.id);
+    expect(tierOne.total).toBe(2);
+    expect(tierOne.items.map((item) => item.id)).toContain(talent1.id);
     const tierTwo = await mockCardDeckApi.findCandidates({
       ruleset: 'dki',
       mode: 'instant',

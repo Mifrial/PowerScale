@@ -30,7 +30,7 @@ final class TypeSchemaMergerTest extends TestCase
         $schema = (new TypeSchemaMerger())->merge($manifest, ['artifact', 'creature']);
         $fieldCodes = array_map(static fn (ManifestField $field): string => $field->getCode(), $schema->getFields());
         self::assertSame(
-            ['mana_cost', 'tags', 'unique', 'description', 'leadership_cost', 'attack', 'health'],
+            ['mana_cost', 'tags', 'unique', 'description', 'tokens', 'leadership_cost', 'attack', 'health'],
             $fieldCodes,
         );
         self::assertCount(count(array_unique($fieldCodes)), $fieldCodes);
@@ -56,12 +56,12 @@ final class TypeSchemaMergerTest extends TestCase
         $manifest = (new RuleSetManifestValidator())->validateManifest(DkiManifest::data());
         $schema = (new TypeSchemaMerger())->merge($manifest, ['enchantment', 'wall']);
         $fieldCodes = array_map(static fn (ManifestField $field): string => $field->getCode(), $schema->getFields());
-        self::assertSame(['mana_cost', 'tags', 'unique', 'description', 'wall', 'attack', 'health'], $fieldCodes);
+        self::assertSame(['mana_cost', 'tags', 'unique', 'description', 'tokens', 'wall', 'attack', 'health'], $fieldCodes);
         self::assertSame(
             ['wall', 'attack', 'health'],
             $schema->getSlots()[4]->getFields(),
         );
-        self::assertSame(['description'], $schema->getSlots()[3]->getFields());
+        self::assertSame(['description', 'tokens'], $schema->getSlots()[3]->getFields());
     }
 
     /**

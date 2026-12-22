@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import type { CardTableDetail } from '@/modules/Cards/CardTable/Dto/CardTableDetail';
 import type { CardTableZone } from '@/modules/Cards/CardTable/Dto/CardTableZone';
 import type { CardInstanceView } from '@/modules/Cards/CardTable/Dto/CardInstanceView';
@@ -49,11 +49,16 @@ const actions = computed(() =>
         .filter((action) => action.id !== 'view')
     : [],
 );
+
+watch(zone, (value) => {
+  if (value === null && props.modelValue) emit('update:modelValue', false);
+});
 </script>
 
 <template>
+  <!-- Без зоны диалог не открывается: иначе остаётся пустой оверлей на весь экран. -->
   <v-dialog
-    :model-value="props.modelValue"
+    :model-value="props.modelValue && zone !== null"
     max-width="760"
     scrollable
     @update:model-value="emit('update:modelValue', $event)"
