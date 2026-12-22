@@ -152,6 +152,23 @@ export class CardTableLinkService {
   }
 
   /**
+   * Подпись действия разрыва связи в меню карты.
+   *
+   * @param detail Стол.
+   * @param link Связь.
+   * @param cardId Карта, из меню которой действуют.
+   */
+  getUnlinkActionLabel(detail: CardTableDetail, link: CardLinkView, cardId: number): string {
+    const isChild = link.childInstanceId === cardId;
+    const otherId = isChild ? link.parentInstanceId : link.childInstanceId;
+    const other = this.findCard(detail, otherId);
+    const title = other === null ? `Карта #${otherId}` : this.getCardTitle(other.card);
+    if (link.kind === 'embed') return isChild ? `Извлечь из-под «${title}»` : `Извлечь «${title}»`;
+
+    return isChild ? `Открепить от «${title}»` : `Открепить «${title}»`;
+  }
+
+  /**
    * Человекочитаемое имя карты.
    *
    * @param card Карта.

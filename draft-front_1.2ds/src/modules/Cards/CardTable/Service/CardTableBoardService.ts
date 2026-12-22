@@ -12,11 +12,12 @@ import type { CardTableZoneGroup } from '@/modules/Cards/CardTable/Dto/Board/Car
 import type { CardTableMoveTarget } from '@/modules/Cards/CardTable/Dto/Board/CardTableMoveTarget';
 import type { CardTableCardAction } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardAction';
 import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
-import { isSpecTokenActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
+import { isSpecTokenActionId, isUnlinkActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
 import type { CardTableZoneAction } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneAction';
 import type { CardTableZoneActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneActionId';
 import { cardTableViewService } from '@/modules/Cards/CardTable/Service/Instance/cardTableViewService';
 import { cardTablePresentationService } from '@/modules/Cards/CardTable/Service/Instance/cardTablePresentationService';
+import { cardTableLinkService } from '@/modules/Cards/CardTable/Service/Instance/cardTableLinkService';
 import { getTypeSchemaService } from '@/modules/Cards/Card/init';
 
 /**
@@ -355,12 +356,18 @@ export class CardTableBoardService {
     if (card.overrides.length > 0 || cardTableViewService.canSetOverride(detail, card, zone, userId)) {
       add('overrides');
     }
-    const hasLinks = cardTableViewService.getVisibleLinksForCard(detail, card.id).length > 0;
+    const links = cardTableViewService.getVisibleLinksForCard(detail, card.id);
     const canLink =
       canAct &&
       (cardTableViewService.getLinkTargets(detail, card.id, 'attach', userId).length > 0 ||
         cardTableViewService.getLinkTargets(detail, card.id, 'embed', userId).length > 0);
-    if (hasLinks || canLink) add('links');
+    if (links.length > 0 || canLink) add('links');
+    for (const link of links) {
+      if (!cardTableLinkService.canUnlink(detail, link, userId)) continue;
+      const id: CardTableCardActionId = `unlink:${link.id}`;
+      if (available.has(id)) continue;
+      available.set(id, { id, label: cardTableLinkService.getUnlinkActionLabel(detail, link, card.id) });
+    }
     if (canAct && card.definitionId !== null && this.getTokenTargetZones(detail, userId).length > 0) {
       add('copyToken');
       this.getSpecTokens(detail, card).forEach((token) => {
@@ -413,11 +420,13 @@ export class CardTableBoardService {
    */
   private orderCardActions(available: Map<CardTableCardActionId, CardTableCardAction>): CardTableCardAction[] {
     const specTokenIds = [...available.keys()].filter(isSpecTokenActionId);
+    const unlinkIds = [...available.keys()].filter(isUnlinkActionId);
     const primary: CardTableCardActionId[] = [
       'preview',
       'toGraveyard',
       'toExile',
       'toHand',
+      ...unlinkIds,
       'pushToStack',
       'rotate',
       'flip',

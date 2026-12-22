@@ -1,7 +1,8 @@
 /**
  * Идентификаторы действий меню карты.
  *
- * `token:<definitionId>` открывает создание фишки из спеки карты.
+ * `token:<definitionId>` открывает создание фишки из спеки карты,
+ * `unlink:<linkId>` разрывает конкретную связь карты.
  */
 export type CardTableCardActionId =
   | 'preview'
@@ -24,7 +25,8 @@ export type CardTableCardActionId =
   | 'deleteToken'
   | 'arrow'
   | 'other'
-  | `token:${number}`;
+  | `token:${number}`
+  | `unlink:${number}`;
 
 /**
  * Действие создания фишки из спеки карты.
@@ -42,4 +44,22 @@ export function isSpecTokenActionId(id: CardTableCardActionId): id is `token:${n
  */
 export function getSpecTokenDefinitionId(id: `token:${number}`): number {
   return Number(id.slice('token:'.length));
+}
+
+/**
+ * Действие разрыва конкретной связи карты.
+ *
+ * @param id Идентификатор.
+ */
+export function isUnlinkActionId(id: CardTableCardActionId): id is `unlink:${number}` {
+  return id.startsWith('unlink:');
+}
+
+/**
+ * Связь из идентификатора действия.
+ *
+ * @param id Идентификатор вида `unlink:<linkId>`.
+ */
+export function getUnlinkLinkId(id: `unlink:${number}`): number {
+  return Number(id.slice('unlink:'.length));
 }

@@ -26,6 +26,7 @@ const emit = defineEmits<{
 
 function iconFor(id: CardTableCardActionId): string {
   if (id.startsWith('token:')) return 'mdi-skull-outline';
+  if (id.startsWith('unlink:')) return 'mdi-link-off';
 
   return (CARD_TABLE_BOARD.cardActionIcons as Record<string, string>)[id] ?? 'mdi-dots-horizontal';
 }

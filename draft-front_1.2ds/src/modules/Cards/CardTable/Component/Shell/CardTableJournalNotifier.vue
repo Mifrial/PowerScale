@@ -63,7 +63,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <v-snackbar v-model="noticeOpen" :timeout="-1" location="bottom" color="surface" class="journal-notice">
+  <v-snackbar v-model="noticeOpen" :timeout="-1" location="top" color="surface" class="journal-notice">
     <span class="journal-notice__text">{{ notice }}</span>
     <template #actions>
       <v-btn size="small" variant="text" @click="openJournal">Открыть</v-btn>

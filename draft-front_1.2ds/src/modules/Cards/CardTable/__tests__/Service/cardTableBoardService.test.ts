@@ -396,6 +396,21 @@ describe('CardTableBoardService: перемещение и действия', ()
     expect(handActions).not.toContain('toHand');
   });
 
+  it('связь карт даёт прямое действие разрыва с подписью направления', () => {
+    const detail = runningDetail();
+    const field = detail.zones[3]!;
+    const wall = makeCard({ id: 30, zoneId: field.id, position: 1 });
+    const hero = makeCard({ id: 31, zoneId: field.id, position: 2 });
+    field.cards = [wall, hero];
+    field.count = 2;
+    detail.links = [{ id: 70, parentInstanceId: wall.id, childInstanceId: hero.id, kind: 'embed', position: 0 }];
+
+    const heroActions = cardTableBoardService.getCardActions(detail, hero, field, 1);
+    expect(heroActions.find((action) => action.id === 'unlink:70')?.label).toBe('Извлечь из-под «Тестовая карта»');
+    const wallActions = cardTableBoardService.getCardActions(detail, wall, field, 1);
+    expect(wallActions.find((action) => action.id === 'unlink:70')?.label).toBe('Извлечь «Тестовая карта»');
+  });
+
   it('действия зоны: своя колода берёт и перемешивает, общая раздаёт, скрытая только просмотр', () => {
     const detail = runningDetail();
     const ownDeck = detail.zones[1]!;

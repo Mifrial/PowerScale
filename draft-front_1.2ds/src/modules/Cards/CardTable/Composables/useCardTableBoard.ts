@@ -8,7 +8,9 @@ import type { CardTableMoveTarget } from '@/modules/Cards/CardTable/Dto/Board/Ca
 import type { CardTableCardActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
 import {
   getSpecTokenDefinitionId,
+  getUnlinkLinkId,
   isSpecTokenActionId,
+  isUnlinkActionId,
 } from '@/modules/Cards/CardTable/Dto/Board/CardTableCardActionId';
 import type { CardTableArrow } from '@/modules/Cards/CardTable/Dto/Board/CardTableArrow';
 import type { CardTableZoneActionId } from '@/modules/Cards/CardTable/Dto/Board/CardTableZoneActionId';
@@ -870,6 +872,14 @@ export function useCardTableBoard(
   function onCardAction(id: CardTableCardActionId, card: CardInstanceView, zone: CardTableZone): void {
     if (isSpecTokenActionId(id)) {
       openSpecToken(getSpecTokenDefinitionId(id));
+
+      return;
+    }
+    if (isUnlinkActionId(id)) {
+      const linkId = getUnlinkLinkId(id);
+      if (!detail().links.some((link) => link.id === linkId)) return;
+      const request = cardTableCommandService.buildUnlinkRequest(detail(), linkId);
+      run(() => getCardTableApi().unlinkCard(request));
 
       return;
     }
